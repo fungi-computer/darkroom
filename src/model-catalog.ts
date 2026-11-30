@@ -1,7 +1,7 @@
 import * as z from "zod";
 
 /** An explicitly requested image encoding; video is outside this contract. */
-export const mediaRequestedImageFormatSchema = z.enum({
+export const mediaRequestedImageFormatSchema = /* @__PURE__ */ z.enum({
   /** PNG image encoding. */
   png: "png",
   /** JPEG image encoding. */
@@ -15,7 +15,7 @@ export const mediaRequestedImageFormatSchema = z.enum({
  * premium for art the user will see, and max for the most expensive models.
  * One value per model; never a price.
  */
-export const mediaModelTierSchema = z.enum({
+export const mediaModelTierSchema = /* @__PURE__ */ z.enum({
   /** Cheap, fast draft model. */
   draft: "draft",
   /** Balanced model selection. */
@@ -29,7 +29,7 @@ export const mediaModelTierSchema = z.enum({
 export type MediaModelTier = z.output<typeof mediaModelTierSchema>;
 
 /** Media's provider catalog: Workers AI images plus gateway image, video and audio models. */
-export const mediaModelInputSchema = z.lazy(() =>
+export const mediaModelInputSchema = /* @__PURE__ */ z.lazy(() =>
   z
     .strictObject({
       /**
@@ -116,7 +116,7 @@ export const mediaModelInputSchema = z.lazy(() =>
 export const MAX_REFERENCE_COUNT = 30;
 
 /** Verified Unified AI video identifiers; no inferred family aliases. */
-export const mediaVideoModelIdSchema = z.enum({
+export const mediaVideoModelIdSchema = /* @__PURE__ */ z.enum({
   /** Seedance 2.5. */
   seedance25: "bytedance/seedance-2.5",
   /** Seedance 2.0. */
@@ -135,7 +135,7 @@ export const mediaVideoModelIdSchema = z.enum({
 /** Verified video model identifier. */
 export type MediaVideoModelId = z.output<typeof mediaVideoModelIdSchema>;
 /** Provider resolution selectors, refined against the selected catalog entry. */
-export const mediaVideoResolutionSchema = z.enum({
+export const mediaVideoResolutionSchema = /* @__PURE__ */ z.enum({
   /** 480p. */
   p480: "480p",
   /** 720p. */
@@ -150,7 +150,7 @@ export const mediaVideoResolutionSchema = z.enum({
 /** A video resolution selector. */
 export type MediaVideoResolution = z.output<typeof mediaVideoResolutionSchema>;
 /** Documented video aspect selectors, refined per model. */
-export const mediaVideoAspectRatioSchema = z.enum({
+export const mediaVideoAspectRatioSchema = /* @__PURE__ */ z.enum({
   /** Landscape widescreen. */
   wide: "16:9",
   /** Landscape standard. */
@@ -171,7 +171,7 @@ export type MediaVideoAspectRatio = z.output<
   typeof mediaVideoAspectRatioSchema
 >;
 /** Explicit reference meaning; frame mode and reference mode are exclusive. */
-export const mediaVideoReferenceRoleSchema = z.enum({
+export const mediaVideoReferenceRoleSchema = /* @__PURE__ */ z.enum({
   /** First frame; required when a last frame is supplied. */
   first: "first-frame",
   /** Last frame, supported by Seedance only (`last_frame_image`). */
@@ -185,7 +185,7 @@ export type MediaVideoReferenceRole = z.output<
 >;
 
 /** One nominal size used to select provider resolution and aspect. */
-export const mediaVideoFormatSchema = z.lazy(() =>
+export const mediaVideoFormatSchema = /* @__PURE__ */ z.lazy(() =>
   z
     .strictObject({
       /** Provider resolution. */
@@ -203,7 +203,7 @@ export const mediaVideoFormatSchema = z.lazy(() =>
 export type MediaVideoFormat = z.output<typeof mediaVideoFormatSchema>;
 
 /** Verified video parameters and provider costs, checked 2026-10-11. */
-export const mediaVideoSchema = z.lazy(() =>
+export const mediaVideoSchema = /* @__PURE__ */ z.lazy(() =>
   z
     .strictObject({
       /** Minimum duration, for callers displaying bounds. */
@@ -282,7 +282,7 @@ export type MediaVideoModel = z.output<typeof mediaVideoSchema>;
  * answered 403 code 2047 ("not available via unified billing. Please use
  * BYOK"), so they are not offered. Multilingual v2 is the default voice model.
  */
-export const mediaAudioModelIdSchema = z.enum({
+export const mediaAudioModelIdSchema = /* @__PURE__ */ z.enum({
   /** Eleven Multilingual v2 text to speech. */
   multilingual: "elevenlabs/eleven-multilingual-v2",
   /** Eleven v3 expressive text to speech. */
@@ -294,7 +294,7 @@ export const mediaAudioModelIdSchema = z.enum({
 export type MediaAudioModelId = z.output<typeof mediaAudioModelIdSchema>;
 
 /** One premade voice a speech model may speak with. */
-export const mediaAudioVoiceSchema = z.lazy(() =>
+export const mediaAudioVoiceSchema = /* @__PURE__ */ z.lazy(() =>
   z
     .strictObject({
       /** ElevenLabs voice identifier, exactly as Cloudflare's docs list it. */
@@ -308,7 +308,7 @@ export const mediaAudioVoiceSchema = z.lazy(() =>
 export type MediaAudioVoice = z.output<typeof mediaAudioVoiceSchema>;
 
 /** Verified audio parameters and provider cost, checked 2026-11-13. */
-export const mediaAudioSchema = z.lazy(() =>
+export const mediaAudioSchema = /* @__PURE__ */ z.lazy(() =>
   z
     .strictObject({
       /** Provider translation family. */
@@ -359,7 +359,7 @@ const UNDOCUMENTED_PROMPT_LENGTH = 2_048;
  * What a source-image operation does to its one reference image. Both write a
  * new image and never touch the source.
  */
-export const mediaTransformOperationSchema = z.enum({
+export const mediaTransformOperationSchema = /* @__PURE__ */ z.enum({
   /** Cut the foreground out onto a transparent PNG. */
   remove_background: "remove_background",
   /** Enlarge the image to a chosen output size in megapixels. */
@@ -375,7 +375,7 @@ export type MediaTransformOperation = z.output<
  * from a prompt. The source limits are Botanical's own conservative bounds, not
  * Cloudflare's: neither model page publishes an input size limit.
  */
-export const mediaTransformSchema = z.lazy(() =>
+export const mediaTransformSchema = /* @__PURE__ */ z.lazy(() =>
   z
     .strictObject({
       /** What the operation does. */
@@ -444,7 +444,7 @@ const TRANSFORM_SOURCE_MAX_PIXELS = 25_000_000;
  * blocks of {@link AUDIO_CHARACTER_BLOCK} speech characters (so a per-character
  * provider rate is marked up once per block, not rounded up per character).
  */
-export const mediaBillingUnitSchema = z.enum({
+export const mediaBillingUnitSchema = /* @__PURE__ */ z.enum({
   /** One image. */
   image: "image",
   /** One whole second of video. */
@@ -473,14 +473,14 @@ export const mediaBillingUnit = (
 };
 
 /** Public wire grammar for a catalog entry returned by the Media owner. */
-export const mediaModelSchema = z
+export const mediaModelSchema = /* @__PURE__ */ z
   .strictObject({
     /** Provider model identifier. */
-    id: z.string().min(1).max(256),
+    id: /* @__PURE__ */ z.string().min(1).max(256),
     /** Customer-visible model label. */
-    label: z.string().min(1).max(512),
+    label: /* @__PURE__ */ z.string().min(1).max(512),
     /** Outcome or model-kind discriminant. */
-    kind: z.enum({
+    kind: /* @__PURE__ */ z.enum({
       /** Still-image generation. */
       image: "image",
       /** Video generation. */
@@ -491,26 +491,33 @@ export const mediaModelSchema = z
     /** Model selection tier, independent of price. */
     tier: mediaModelTierSchema,
     /** Verified provider encodings; an empty list refuses pinned formats. */
-    outputFormats: z.array(mediaRequestedImageFormatSchema).max(3).readonly(),
+    outputFormats: /* @__PURE__ */ z
+      .array(mediaRequestedImageFormatSchema)
+      .max(3)
+      .readonly(),
     /**
      * Maximum prompt length in characters for this model: the provider's
      * documented limit, or the retained 2,048 host cap where none is documented.
      */
-    maxPromptLength: z.number().int().positive().max(MAX_MEDIA_PROMPT_LENGTH),
+    maxPromptLength: /* @__PURE__ */ z
+      .number()
+      .int()
+      .positive()
+      .max(MAX_MEDIA_PROMPT_LENGTH),
     /** Model-native input options and reference limits. */
     input: mediaModelInputSchema,
     /**
      * Image output sizes or nominal video selectors, as `WIDTHxHEIGHT`; null means
      * any size within the input bounds.
      */
-    sizes: z
-      .array(z.string().regex(/^\d+x\d+$/u))
+    sizes: /* @__PURE__ */ z
+      .array(/* @__PURE__ */ z.string().regex(/^\d+x\d+$/u))
       .readonly()
       .nullable(),
     /** Video length constraints, or null for a still-image model. */
-    video: mediaVideoSchema.nullable(),
+    video: /* @__PURE__ */ mediaVideoSchema.nullable(),
     /** Speech or music constraints, or null for an image or video model. */
-    audio: mediaAudioSchema.nullable(),
+    audio: /* @__PURE__ */ mediaAudioSchema.nullable(),
     /**
      * Price basis: the unit one generation bills in. The cost of those units
      * depends on the settings (size, steps, resolution, sound, references), so
@@ -519,7 +526,7 @@ export const mediaModelSchema = z
      */
     billingUnit: mediaBillingUnitSchema,
     /** Source-image operation facts, or null for a model that generates from a prompt. */
-    transform: mediaTransformSchema.nullable(),
+    transform: /* @__PURE__ */ mediaTransformSchema.nullable(),
   })
   .readonly();
 
@@ -585,7 +592,7 @@ const COMMON_IMAGE_RATIOS = [
   [9, 16],
   [21, 9],
 ] as const;
-const gptImageSizes: readonly string[] = (() => {
+const gptImageSizes: readonly string[] = /* @__PURE__ */ (() => {
   const keep = new Set(["1024x1024", "1024x1536", "1536x1024"]);
   const standard: string[] = [];
   const largest: string[] = [];
@@ -642,7 +649,7 @@ const commonRatioSizes = (area: number): readonly string[] =>
  * https://developers.cloudflare.com/ai/models/bytedance/seedream-5-pro/
  * https://developers.cloudflare.com/ai/models/bytedance/seedream-5-pro/schema-input.json
  */
-const seedreamSizes = commonRatioSizes(1536 * 864);
+const seedreamSizes = /* @__PURE__ */ commonRatioSizes(1536 * 864);
 
 const videoShortEdges = {
   "480p": 480,
@@ -677,7 +684,7 @@ const seedance25 = {
   audioReferences: { max: 10, totalSeconds: 30 },
   maxPromptLength: 25_000,
   resolutions: ["480p", "720p"],
-  aspects: mediaVideoAspectRatioSchema.options.filter(
+  aspects: /* @__PURE__ */ mediaVideoAspectRatioSchema.options.filter(
     (aspectRatio) => aspectRatio !== mediaVideoAspectRatioSchema.enum.ultratall,
   ),
 } as const;
@@ -930,9 +937,14 @@ function minimaxVideoModel(): MediaModel {
  * lists them.
  * https://developers.cloudflare.com/ai/models/elevenlabs/eleven-v3/
  */
-const premadeVoices: readonly MediaAudioVoice[] = Object.freeze([
-  Object.freeze({ id: "JBFqnCBsd6RMkjVDRZzb", label: "Default voice" }),
-]);
+const premadeVoices: readonly MediaAudioVoice[] = /* @__PURE__ */ Object.freeze(
+  [
+    /* @__PURE__ */ Object.freeze({
+      id: "JBFqnCBsd6RMkjVDRZzb",
+      label: "Default voice",
+    }),
+  ],
+);
 
 /**
  * An ElevenLabs speech model. Text is at most 10,000 characters and a
@@ -1087,12 +1099,12 @@ function transformModel(
   });
 }
 
-const models: readonly MediaModel[] = Object.freeze([
-  freezeModel({
+const models: readonly MediaModel[] = /* @__PURE__ */ Object.freeze([
+  /* @__PURE__ */ freezeModel({
     id: "@cf/black-forest-labs/flux-1-schnell",
     // 2,048 characters: input schema maxLength at developers.cloudflare.com/workers-ai/models/flux-1-schnell/.
     maxPromptLength: 2_048,
-    outputFormats: Object.freeze(["jpeg"]),
+    outputFormats: /* @__PURE__ */ Object.freeze(["jpeg"]),
     tier: "draft",
     label: "Flux 1 Schnell — cheap/fast sketches",
     input: {
@@ -1113,7 +1125,7 @@ const models: readonly MediaModel[] = Object.freeze([
       referenceFormat: "png",
     },
   }),
-  freezeModel({
+  /* @__PURE__ */ freezeModel({
     id: "@cf/black-forest-labs/flux-2-klein-4b",
     // Workers AI documents no prompt maxLength for this model; keep the 2,048 host cap.
     maxPromptLength: UNDOCUMENTED_PROMPT_LENGTH,
@@ -1137,7 +1149,7 @@ const models: readonly MediaModel[] = Object.freeze([
       referenceFormat: "png",
     },
   }),
-  freezeModel({
+  /* @__PURE__ */ freezeModel({
     id: "@cf/black-forest-labs/flux-2-klein-9b",
     // Workers AI documents no prompt maxLength for this model; keep the 2,048 host cap.
     maxPromptLength: UNDOCUMENTED_PROMPT_LENGTH,
@@ -1161,7 +1173,7 @@ const models: readonly MediaModel[] = Object.freeze([
       referenceFormat: "png",
     },
   }),
-  freezeModel({
+  /* @__PURE__ */ freezeModel({
     id: "@cf/black-forest-labs/flux-2-dev",
     // Workers AI documents no prompt maxLength for this model; keep the 2,048 host cap.
     maxPromptLength: UNDOCUMENTED_PROMPT_LENGTH,
@@ -1185,7 +1197,7 @@ const models: readonly MediaModel[] = Object.freeze([
       referenceFormat: "png",
     },
   }),
-  freezeModel({
+  /* @__PURE__ */ freezeModel({
     id: "@cf/leonardo/lucid-origin",
     // Workers AI documents no prompt maxLength for this model; keep the 2,048 host cap.
     maxPromptLength: UNDOCUMENTED_PROMPT_LENGTH,
@@ -1212,7 +1224,7 @@ const models: readonly MediaModel[] = Object.freeze([
       referenceFormat: "png",
     },
   }),
-  freezeModel({
+  /* @__PURE__ */ freezeModel({
     id: "@cf/leonardo/phoenix-1.0",
     // Workers AI documents no prompt maxLength for this model; keep the 2,048 host cap.
     maxPromptLength: UNDOCUMENTED_PROMPT_LENGTH,
@@ -1241,11 +1253,11 @@ const models: readonly MediaModel[] = Object.freeze([
   }),
   // Third-party models run through the AI Gateway (Unified Billing): OpenAI's
   // image model and ByteDance's video model return a result URL, not bytes.
-  freezeModel({
+  /* @__PURE__ */ freezeModel({
     id: "openai/gpt-image-2",
     // 32,000 characters: OpenAI's Images API reference gives GPT image models a 32000-character prompt limit.
     maxPromptLength: 32_000,
-    outputFormats: Object.freeze(["png", "jpeg", "webp"]),
+    outputFormats: /* @__PURE__ */ Object.freeze(["png", "jpeg", "webp"]),
     tier: "premium",
     label: "GPT Image 2 — strong text and layout, premium",
     sizes: gptImageSizes,
@@ -1277,13 +1289,13 @@ const models: readonly MediaModel[] = Object.freeze([
       referenceFormat: "webp",
     },
   }),
-  freezeModel({
+  /* @__PURE__ */ freezeModel({
     id: "bytedance/seedream-5-pro",
     // The page documents no prompt maxLength (schema-input.json has none):
     // keep the 2,048 host cap.
     maxPromptLength: UNDOCUMENTED_PROMPT_LENGTH,
     // The page's example results are .jpeg URLs; the schema has no format field.
-    outputFormats: Object.freeze(["jpeg"]),
+    outputFormats: /* @__PURE__ */ Object.freeze(["jpeg"]),
     tier: "premium",
     label: "Seedream 5 Pro — ByteDance, high-quality images",
     sizes: seedreamSizes,
@@ -1308,7 +1320,7 @@ const models: readonly MediaModel[] = Object.freeze([
       referenceFormat: "png",
     },
   }),
-  transformModel({
+  /* @__PURE__ */ transformModel({
     id: "bria/remove-background",
     label: "Remove background — Bria RMBG 2.0",
     tier: "draft",
@@ -1318,7 +1330,7 @@ const models: readonly MediaModel[] = Object.freeze([
     sizes: [],
     defaultMegapixels: null,
   }),
-  transformModel({
+  /* @__PURE__ */ transformModel({
     id: "pruna/p-image-upscale",
     label: "Upscale — Pruna P-Image-Upscale",
     tier: "draft",
@@ -1327,13 +1339,13 @@ const models: readonly MediaModel[] = Object.freeze([
     // WebP keeps transparency.
     outputFormat: "webp",
     flatUsd: null,
-    sizes: UPSCALE_TARGET_MEGAPIXELS.map((megapixels) => ({
+    sizes: /* @__PURE__ */ UPSCALE_TARGET_MEGAPIXELS.map((megapixels) => ({
       megapixels,
       usd: upscaleTierUsd(megapixels),
     })),
     defaultMegapixels: 4,
   }),
-  videoModel(
+  /* @__PURE__ */ videoModel(
     mediaVideoModelIdSchema.enum.seedance25,
     "Seedance 2.5",
     "balanced",
@@ -1344,7 +1356,7 @@ const models: readonly MediaModel[] = Object.freeze([
     ],
     seedance25,
   ),
-  videoModel(
+  /* @__PURE__ */ videoModel(
     mediaVideoModelIdSchema.enum.seedance,
     "Seedance 2.0",
     "balanced",
@@ -1356,7 +1368,7 @@ const models: readonly MediaModel[] = Object.freeze([
       ["4k", 78_000, 78_000],
     ],
   ),
-  videoModel(
+  /* @__PURE__ */ videoModel(
     mediaVideoModelIdSchema.enum.seedanceFast,
     "Seedance 2.0 Fast",
     "draft",
@@ -1366,7 +1378,7 @@ const models: readonly MediaModel[] = Object.freeze([
       ["720p", 12_000, 12_000],
     ],
   ),
-  videoModel(
+  /* @__PURE__ */ videoModel(
     mediaVideoModelIdSchema.enum.seedanceMini,
     "Seedance 2.0 Mini",
     "draft",
@@ -1376,11 +1388,17 @@ const models: readonly MediaModel[] = Object.freeze([
       ["720p", 9_000, 9_000],
     ],
   ),
-  videoModel(mediaVideoModelIdSchema.enum.veo, "Veo 3.1", "premium", "veo", [
-    ["720p", 20_000, 40_000],
-    ["1080p", 20_000, 40_000],
-  ]),
-  videoModel(
+  /* @__PURE__ */ videoModel(
+    mediaVideoModelIdSchema.enum.veo,
+    "Veo 3.1",
+    "premium",
+    "veo",
+    [
+      ["720p", 20_000, 40_000],
+      ["1080p", 20_000, 40_000],
+    ],
+  ),
+  /* @__PURE__ */ videoModel(
     mediaVideoModelIdSchema.enum.veoFast,
     "Veo 3.1 Fast",
     "balanced",
@@ -1390,21 +1408,21 @@ const models: readonly MediaModel[] = Object.freeze([
       ["1080p", 10_000, 12_000],
     ],
   ),
-  minimaxVideoModel(),
+  /* @__PURE__ */ minimaxVideoModel(),
   // ElevenLabs on Unified Billing: URL results, like the video models.
-  speechModel(
+  /* @__PURE__ */ speechModel(
     mediaAudioModelIdSchema.enum.multilingual,
     "Eleven Multilingual v2 — natural speech",
     "balanced",
     10,
   ),
-  speechModel(
+  /* @__PURE__ */ speechModel(
     mediaAudioModelIdSchema.enum.v3,
     "Eleven v3 — expressive speech",
     "premium",
     10,
   ),
-  musicModel(),
+  /* @__PURE__ */ musicModel(),
 ]);
 
 /** The Fungi gateway provider's own immutable image, video and audio model catalog. */
@@ -1414,27 +1432,30 @@ export const mediaModels: readonly MediaModel[] = models;
  * video model may name `host` as its provider family: the injected provider
  * owns that model's wire grammar and Darkroom builds no gateway request for it.
  */
-export const mediaCatalogueModelSchema = mediaModelSchema
+export const mediaCatalogueModelSchema = /* @__PURE__ */ mediaModelSchema
   .unwrap()
   .extend({
     /** Optional on a host's entry because Darkroom derives it; a stated value must match. */
-    billingUnit: mediaBillingUnitSchema.optional(),
+    billingUnit: /* @__PURE__ */ mediaBillingUnitSchema.optional(),
     /** Speech or music constraints; a host's catalogue omits it unless it lists audio models. */
-    audio: mediaAudioSchema.unwrap().nullable().default(null),
+    audio: /* @__PURE__ */ mediaAudioSchema.unwrap().nullable().default(null),
     /** Source-image operation facts; a host's catalogue omits it unless it lists such models. */
-    transform: mediaTransformSchema.unwrap().nullable().default(null),
+    transform: /* @__PURE__ */ mediaTransformSchema
+      .unwrap()
+      .nullable()
+      .default(null),
     /** Video length constraints, or null for a still-image model. */
-    video: mediaVideoSchema
+    video: /* @__PURE__ */ mediaVideoSchema
       .unwrap()
       .unwrap()
       .extend({
         /** Audio reference limits; a host's catalogue omits it unless its model takes audio references. */
-        audioReferences: mediaVideoSchema
+        audioReferences: /* @__PURE__ */ mediaVideoSchema
           .unwrap()
           .unwrap()
           .shape.audioReferences.default(null),
         /** Provider translation family, or `host` for a host-injected provider. */
-        provider: z.enum({
+        provider: /* @__PURE__ */ z.enum({
           /** Seedance integer duration and data-URI image fields. */
           seedance: "seedance",
           /** Veo duration string and base64 image_input. */
@@ -1462,7 +1483,7 @@ const MAX_CATALOGUE_MODELS = 256;
  * validator relies on (unique ids, video metadata iff `kind` is video, defaults
  * inside their own bounds).
  */
-export const mediaCatalogueSchema = z
+export const mediaCatalogueSchema = /* @__PURE__ */ z
   .array(mediaCatalogueModelSchema)
   .min(1)
   .max(MAX_CATALOGUE_MODELS)

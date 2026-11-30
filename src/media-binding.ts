@@ -25,30 +25,30 @@ import {
 } from "./app-media-contracts.js";
 
 /** The App owns its folder; the host owns Computer identity and the output filename. */
-const mediaBindingLibraryPathSchema = z
+const mediaBindingLibraryPathSchema = /* @__PURE__ */ z
   .string()
   .refine(
-    Schema.is(mediaLibraryPathSchema),
+    /* @__PURE__ */ Schema.is(mediaLibraryPathSchema),
     "Select an absolute library folder",
   );
 /** Image settings and path references crossing a scoped MEDIA binding. */
-export const mediaImageBindingInputSchema = z.strictObject({
+export const mediaImageBindingInputSchema = /* @__PURE__ */ z.strictObject({
   /** Select image generation rather than video. */
-  kind: z.literal("image"),
+  kind: /* @__PURE__ */ z.literal("image"),
   /** Attempt identity retained through polling and replay. */
   requestId: mediaRequestIdSchema,
   /** App-owned absolute folder; the host supplies Computer authority. */
   libraryPath: mediaBindingLibraryPathSchema,
   /** Image model selection, references and inference settings. */
-  settings: mediaGenerationSelectionSchema
+  settings: /* @__PURE__ */ mediaGenerationSelectionSchema
     .omit({ durationSeconds: true, voiceId: true, audioReferences: true })
     .extend({
       /** Output width in pixels; an image always names its size. */
-      width: z.number().int().min(1).max(5_040),
+      width: /* @__PURE__ */ z.number().int().min(1).max(5_040),
       /** Output height in pixels; an image always names its size. */
-      height: z.number().int().min(1).max(5_040),
+      height: /* @__PURE__ */ z.number().int().min(1).max(5_040),
       /** Optional inference-step count for models that support it. */
-      steps: z
+      steps: /* @__PURE__ */ z
         .number()
         .int()
         .nonnegative()
@@ -60,12 +60,12 @@ export const mediaImageBindingInputSchema = z.strictObject({
       "Select an image model from listModels",
     ),
   /** Requested image encoding, validated against the selected model. */
-  outputFormat: mediaRequestedImageFormatSchema.optional(),
+  outputFormat: /* @__PURE__ */ mediaRequestedImageFormatSchema.optional(),
 });
 /** Video settings and path references crossing the same scoped binding. */
-export const mediaVideoBindingInputSchema = z.strictObject({
+export const mediaVideoBindingInputSchema = /* @__PURE__ */ z.strictObject({
   /** Select video generation rather than an image. */
-  kind: z.literal("video"),
+  kind: /* @__PURE__ */ z.literal("video"),
   /** Attempt identity retained through polling and replay. */
   requestId: mediaRequestIdSchema,
   /** App-owned absolute folder; the host supplies Computer authority. */
@@ -74,9 +74,9 @@ export const mediaVideoBindingInputSchema = z.strictObject({
   settings: mediaVideoSelectionSchema,
 });
 /** Speech or music settings crossing the same scoped binding; audio takes no references. */
-export const mediaAudioBindingInputSchema = z.strictObject({
+export const mediaAudioBindingInputSchema = /* @__PURE__ */ z.strictObject({
   /** Select speech or music generation. */
-  kind: z.literal("audio"),
+  kind: /* @__PURE__ */ z.literal("audio"),
   /** Attempt identity retained through polling and replay. */
   requestId: mediaRequestIdSchema,
   /** App-owned absolute folder; the host supplies Computer authority. */
@@ -85,34 +85,38 @@ export const mediaAudioBindingInputSchema = z.strictObject({
   settings: mediaAudioSelectionSchema,
 });
 /** One generation identity, including the App-owned folder captured for replay. */
-export const mediaBindingGenerationSchema = z.discriminatedUnion("kind", [
-  mediaImageBindingInputSchema,
-  mediaVideoBindingInputSchema,
-  mediaAudioBindingInputSchema,
-]);
+export const mediaBindingGenerationSchema =
+  /* @__PURE__ */ z.discriminatedUnion("kind", [
+    mediaImageBindingInputSchema,
+    mediaVideoBindingInputSchema,
+    mediaAudioBindingInputSchema,
+  ]);
 /** Parsed generation command consumed by either host. */
 export type MediaBindingGeneration = z.output<
   typeof mediaBindingGenerationSchema
 >;
 /** Maintained MEDIA grammar; reference selectors carry no Computer authority. */
-export const mediaBindingCallSchema = z.discriminatedUnion("operation", [
-  z.strictObject({
-    /** Read the model catalog without dispatching generation. */
-    operation: z.literal("models"),
-    /** Catalog reads carry no guest authority or generation settings. */
-    input: z.strictObject({}),
-  }),
-  z.strictObject({
-    /** Execute or poll one admitted generation identity. */
-    operation: z.literal("generate"),
-    /** The App's captured generation selection and library folder. */
-    input: mediaBindingGenerationSchema,
-  }),
-]);
+export const mediaBindingCallSchema = /* @__PURE__ */ z.discriminatedUnion(
+  "operation",
+  [
+    /* @__PURE__ */ z.strictObject({
+      /** Read the model catalog without dispatching generation. */
+      operation: /* @__PURE__ */ z.literal("models"),
+      /** Catalog reads carry no guest authority or generation settings. */
+      input: /* @__PURE__ */ z.strictObject({}),
+    }),
+    /* @__PURE__ */ z.strictObject({
+      /** Execute or poll one admitted generation identity. */
+      operation: /* @__PURE__ */ z.literal("generate"),
+      /** The App's captured generation selection and library folder. */
+      input: mediaBindingGenerationSchema,
+    }),
+  ],
+);
 /** Parsed call consumed by host admission and transport. */
 export type MediaBindingCall = z.output<typeof mediaBindingCallSchema>;
 /** Background-generation reply emitted by the durable service. */
-export const mediaPendingSchema = z.lazy(() =>
+export const mediaPendingSchema = /* @__PURE__ */ z.lazy(() =>
   z.strictObject({
     /** Background work has been accepted but is not yet delivered. */
     status: z.literal("pending"),

@@ -6,45 +6,49 @@ import { mediaFailureSchema } from "./browser-failure.js";
 import { mediaGenerationSettingsSchema } from "./index.js";
 
 /** A labelled estimate for one explicitly described generation, never a receipt. */
-export const mediaModelPriceEstimateSchema = z.strictObject({
+export const mediaModelPriceEstimateSchema = /* @__PURE__ */ z.strictObject({
   /** Quotes are indicative; the admitted generation owns its charge. */
-  kind: z.literal("estimate"),
+  kind: /* @__PURE__ */ z.literal("estimate"),
   /** Unmetered hosts pay provider cost; funded hosts apply their billing policy. */
-  basis: z.enum({
+  basis: /* @__PURE__ */ z.enum({
     /** Provider cost before the host's billing policy. */
     "provider-cost": "provider-cost",
     /** Team charge estimate after the host's billing policy. */
     "team-price": "team-price",
   }),
   /** Milliunits of a cent, at the quoted settings. */
-  costMilliunits: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  costMilliunits: /* @__PURE__ */ z
+    .number()
+    .int()
+    .nonnegative()
+    .max(Number.MAX_SAFE_INTEGER),
   /** Defaults, a one-character prompt and no references; varying these changes cost. */
   settings: mediaGenerationSettingsSchema,
 });
 /** Host catalog projection; provider metadata remains owned by the sole catalog. */
-export const mediaCatalogModelSchema = mediaModelSchema
+export const mediaCatalogModelSchema = /* @__PURE__ */ mediaModelSchema
   .unwrap()
   .extend({
     /** Optional host estimate with explicit assumptions and funding basis. */
-    priceEstimate: mediaModelPriceEstimateSchema.optional(),
+    priceEstimate: /* @__PURE__ */ mediaModelPriceEstimateSchema.optional(),
   })
   .readonly();
 
 /** Bounded catalog decoded by the App media broker before host filtering. */
-export const mediaModelsSchema = z.lazy(() =>
+export const mediaModelsSchema = /* @__PURE__ */ z.lazy(() =>
   z.array(mediaCatalogModelSchema).max(listMediaModels().length),
 );
 
 /** An absolute output path on the Computer admitted by the App host. */
-export const destinationSchema = z.strictObject({
+export const destinationSchema = /* @__PURE__ */ z.strictObject({
   /** Computer admitted by the host. */
-  computerId: z.string().min(1).max(256),
+  computerId: /* @__PURE__ */ z.string().min(1).max(256),
   /** Absolute Computer output path. */
-  path: z.string().startsWith("/").max(1_024),
+  path: /* @__PURE__ */ z.string().startsWith("/").max(1_024),
 });
 
 /** Completed App generation output, with its admitted Computer destination. */
-export const appMediaGenerationResultSchema = mediaResultSchema
+export const appMediaGenerationResultSchema = /* @__PURE__ */ mediaResultSchema
   .omit({ path: true })
   .extend({
     /** Admitted Computer and absolute output path. */
@@ -52,9 +56,9 @@ export const appMediaGenerationResultSchema = mediaResultSchema
   });
 
 /** Authority refusals emitted by Media admission before a host call. */
-export const appMediaAdmissionErrorSchema = z.strictObject({
+export const appMediaAdmissionErrorSchema = /* @__PURE__ */ z.strictObject({
   /** Existing admission refusal code. */
-  error: z.enum({
+  error: /* @__PURE__ */ z.enum({
     /** The captured App selection or attachment changed. */
     revoked: "revoked",
     /** The caller does not hold this Media grant. */
@@ -67,7 +71,7 @@ export const appMediaAdmissionErrorSchema = z.strictObject({
 });
 
 /** Attachment budget refusal emitted by the Media reservation owner. */
-export const appMediaBudgetRefusalSchema = z.lazy(() =>
+export const appMediaBudgetRefusalSchema = /* @__PURE__ */ z.lazy(() =>
   z.strictObject({
     /** The attachment's operation budget refused this request. */
     error: z.literal("attachment_budget_exceeded"),
@@ -79,25 +83,26 @@ export const appMediaBudgetRefusalSchema = z.lazy(() =>
 );
 
 /** Existing Media admission refusals, without an admitted selector or callable. */
-export const appMediaAdmissionRefusalSchema = z.union([
+export const appMediaAdmissionRefusalSchema = /* @__PURE__ */ z.union([
   appMediaAdmissionErrorSchema,
   appMediaBudgetRefusalSchema,
 ]);
 
 /** Admission errors plus invalid/oversized inputs emitted directly by the broker. */
-export const appMediaBrokerErrorSchema = appMediaAdmissionErrorSchema.extend({
-  /** Existing broker refusal code. */
-  error: z.enum({
-    ...appMediaAdmissionErrorSchema.shape.error.enum,
-    /** The broker refused the input representation or selection. */
-    invalid: "invalid",
-    /** The input exceeds the existing broker byte ceiling. */
-    too_large: "too_large",
-  }),
-});
+export const appMediaBrokerErrorSchema =
+  /* @__PURE__ */ appMediaAdmissionErrorSchema.extend({
+    /** Existing broker refusal code. */
+    error: /* @__PURE__ */ z.enum({
+      ...appMediaAdmissionErrorSchema.shape.error.enum,
+      /** The broker refused the input representation or selection. */
+      invalid: "invalid",
+      /** The input exceeds the existing broker byte ceiling. */
+      too_large: "too_large",
+    }),
+  });
 
 /** Missing-library refusal decoded and returned by the App media broker. */
-export const agentAppMediaLibraryFailureSchema = z.lazy(() =>
+export const agentAppMediaLibraryFailureSchema = /* @__PURE__ */ z.lazy(() =>
   z.strictObject({
     /** The calling Installation's library is unavailable. */
     error: z.literal("library_unavailable"),
@@ -107,7 +112,7 @@ export const agentAppMediaLibraryFailureSchema = z.lazy(() =>
 );
 
 /** Broker projection of an HTTP failure: code becomes error and error becomes message. */
-export const appMediaBrokerFailureSchema = z.strictObject({
+export const appMediaBrokerFailureSchema = /* @__PURE__ */ z.strictObject({
   /** Original typed HTTP failure code. */
   error: mediaFailureSchema.shape.code,
   /** Original HTTP failure presentation copy. */
@@ -121,7 +126,7 @@ export const appMediaBrokerFailureSchema = z.strictObject({
 });
 
 /** Refusal payloads emitted by the App media broker, separate from transport errors. */
-export const appMediaRefusalSchema = z.union([
+export const appMediaRefusalSchema = /* @__PURE__ */ z.union([
   appMediaBrokerErrorSchema,
   appMediaBudgetRefusalSchema,
   agentAppMediaLibraryFailureSchema,
@@ -129,13 +134,13 @@ export const appMediaRefusalSchema = z.union([
 ]);
 
 /** Model-list payload or an existing broker refusal. */
-export const appMediaModelsOutcomeSchema = z.union([
+export const appMediaModelsOutcomeSchema = /* @__PURE__ */ z.union([
   mediaModelsSchema,
   appMediaRefusalSchema,
 ]);
 
 /** Completed generation, Agar polling result, or an existing broker refusal. */
-export const appMediaGenerationOutcomeSchema = z.union([
+export const appMediaGenerationOutcomeSchema = /* @__PURE__ */ z.union([
   appMediaGenerationResultSchema,
   pendingSchema,
   appMediaRefusalSchema,

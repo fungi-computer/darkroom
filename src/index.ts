@@ -181,7 +181,7 @@ export const MIN_VIEW_DIMENSION = 256;
 /** Maximum long-edge size accepted by an image viewer, in pixels. */
 export const MAX_VIEW_DIMENSION = 512;
 /** Decode a viewer long-edge size within the supported pixel bounds. */
-export const viewDimensionSchema = z.lazy(() =>
+export const viewDimensionSchema = /* @__PURE__ */ z.lazy(() =>
   z.number().int().min(MIN_VIEW_DIMENSION).max(MAX_VIEW_DIMENSION),
 );
 /**
@@ -243,57 +243,57 @@ const normalizeReference = (value: {
 export const MAX_AUDIO_REFERENCE_COUNT = 10;
 
 /** Structural wire grammar for one Media generation request. */
-export const mediaGenerationSettingsSchema = z
+export const mediaGenerationSettingsSchema = /* @__PURE__ */ z
   .object({
     /** Provider catalog model identifier. */
-    model: z.string().min(1).max(256),
+    model: /* @__PURE__ */ z.string().min(1).max(256),
     /** Generation prompt; each model's `maxPromptLength` is enforced on top of this ceiling. */
-    prompt: z.string().min(1).max(MAX_MEDIA_PROMPT_LENGTH),
+    prompt: /* @__PURE__ */ z.string().min(1).max(MAX_MEDIA_PROMPT_LENGTH),
     /** Requested image width or nominal video selector; absent for audio. */
-    width: z.number().int().min(1).max(5_040).optional(),
+    width: /* @__PURE__ */ z.number().int().min(1).max(5_040).optional(),
     /** Requested image height or nominal video selector; absent for audio. */
-    height: z.number().int().min(1).max(5_040).optional(),
+    height: /* @__PURE__ */ z.number().int().min(1).max(5_040).optional(),
     /** Model-specific inference step count. */
-    steps: z.number().int().optional(),
+    steps: /* @__PURE__ */ z.number().int().optional(),
     /** Prompt guidance; models without a catalog guidance range refuse it. */
-    guidance: z.number().optional(),
+    guidance: /* @__PURE__ */ z.number().optional(),
     /** Requested video or music length in whole seconds. */
-    durationSeconds: z.number().int().optional(),
+    durationSeconds: /* @__PURE__ */ z.number().int().optional(),
     /** Upscale only: the output size in megapixels, one of the model's offered sizes. */
-    targetMegapixels: z.number().int().optional(),
+    targetMegapixels: /* @__PURE__ */ z.number().int().optional(),
     /** Speech models only: a premade voice from the catalog; the default when omitted. */
-    voiceId: z.string().min(1).max(64).optional(),
+    voiceId: /* @__PURE__ */ z.string().min(1).max(64).optional(),
     /** Video resolution; must match the nominal width/height selector. */
-    resolution: mediaVideoResolutionSchema.optional(),
+    resolution: /* @__PURE__ */ mediaVideoResolutionSchema.optional(),
     /** Video aspect; must match the nominal width/height selector. */
-    aspectRatio: mediaVideoAspectRatioSchema.optional(),
+    aspectRatio: /* @__PURE__ */ mediaVideoAspectRatioSchema.optional(),
     /** Video audio selection. */
-    generateAudio: z.boolean().optional(),
+    generateAudio: /* @__PURE__ */ z.boolean().optional(),
     /** Host-authorized reference images. */
-    references: z
+    references: /* @__PURE__ */ z
       .array(
-        z
+        /* @__PURE__ */ z
           .object({
             /** Host-admitted destination or reference identity. */
-            computerId: z.string().min(1).max(256),
+            computerId: /* @__PURE__ */ z.string().min(1).max(256),
             /** Fixed destination or reference file path. */
-            path: z.string().min(1).max(4_096),
+            path: /* @__PURE__ */ z.string().min(1).max(4_096),
             /** Video-only reference role. */
-            role: mediaVideoReferenceRoleSchema.optional(),
+            role: /* @__PURE__ */ mediaVideoReferenceRoleSchema.optional(),
           })
           .strict(),
       )
       .max(MAX_REFERENCE_COUNT)
       .optional(),
     /** Host-authorized reference audio clips; only a model declaring `audioReferences` takes them. */
-    audioReferences: z
+    audioReferences: /* @__PURE__ */ z
       .array(
-        z
+        /* @__PURE__ */ z
           .object({
             /** Host-admitted destination or reference identity. */
-            computerId: z.string().min(1).max(256),
+            computerId: /* @__PURE__ */ z.string().min(1).max(256),
             /** Fixed reference file path. */
-            path: z.string().min(1).max(4_096),
+            path: /* @__PURE__ */ z.string().min(1).max(4_096),
           })
           .strict(),
       )
@@ -307,32 +307,32 @@ export type MediaGenerationSettingsInput = z.input<
 >;
 /** A reference may select another Computer; identity never grants access. */
 export const mediaGenerationSelectionSchema =
-  mediaGenerationSettingsSchema.extend({
+  /* @__PURE__ */ mediaGenerationSettingsSchema.extend({
     /** Host-authorized reference images. */
-    references: z
+    references: /* @__PURE__ */ z
       .array(
-        z
+        /* @__PURE__ */ z
           .object({
             /** Omit for the selected Computer; the host authorizes every named Computer. */
-            computerId: z.string().min(1).max(256).optional(),
+            computerId: /* @__PURE__ */ z.string().min(1).max(256).optional(),
             /** Fixed destination or reference file path. */
-            path: z.string().min(1).max(4_096),
+            path: /* @__PURE__ */ z.string().min(1).max(4_096),
             /** Video-only reference role. */
-            role: mediaVideoReferenceRoleSchema.optional(),
+            role: /* @__PURE__ */ mediaVideoReferenceRoleSchema.optional(),
           })
           .strict(),
       )
       .max(MAX_REFERENCE_COUNT)
       .optional(),
     /** Host-authorized reference audio clips. */
-    audioReferences: z
+    audioReferences: /* @__PURE__ */ z
       .array(
-        z
+        /* @__PURE__ */ z
           .object({
             /** Omit for the selected Computer; the host authorizes every named Computer. */
-            computerId: z.string().min(1).max(256).optional(),
+            computerId: /* @__PURE__ */ z.string().min(1).max(256).optional(),
             /** Fixed reference file path. */
-            path: z.string().min(1).max(4_096),
+            path: /* @__PURE__ */ z.string().min(1).max(4_096),
           })
           .strict(),
       )
@@ -715,7 +715,7 @@ function normalizeAudioSettings<Reference>(
 }
 
 /** Path-only video reference; the host supplies authority and reads its bytes. */
-export const mediaVideoReferenceSchema = z.lazy(() =>
+export const mediaVideoReferenceSchema = /* @__PURE__ */ z.lazy(() =>
   z.strictObject({
     /** Selected image path, trimmed and nonblank after validation. */
     path: z.string().min(1).max(4_096),
@@ -726,7 +726,7 @@ export const mediaVideoReferenceSchema = z.lazy(() =>
 /** One path-only video reference. */
 export type MediaVideoReference = z.output<typeof mediaVideoReferenceSchema>;
 /** Path-only audio reference; the host supplies authority and reads its bytes. */
-export const mediaAudioReferenceSelectionSchema = z.lazy(() =>
+export const mediaAudioReferenceSelectionSchema = /* @__PURE__ */ z.lazy(() =>
   z.strictObject({
     /** Selected audio file path, trimmed and nonblank after validation. */
     path: z.string().min(1).max(4_096),
@@ -737,7 +737,7 @@ export type MediaAudioReferenceSelection = z.output<
   typeof mediaAudioReferenceSelectionSchema
 >;
 /** Neutral video selection; model-specific combinations are checked by validateMediaVideoSelection. */
-export const mediaVideoSelectionSchema = z.lazy(() =>
+export const mediaVideoSelectionSchema = /* @__PURE__ */ z.lazy(() =>
   z.strictObject({
     /** Verified catalog model identifier. */
     model: mediaVideoModelIdSchema,
@@ -768,9 +768,9 @@ export const mediaVideoSelectionSchema = z.lazy(() =>
  * The same selection for a host's own catalogue: the model is any id that
  * catalogue lists, checked by `validateMediaVideoSelection`.
  */
-const catalogueVideoSelectionSchema = mediaVideoSelectionSchema
+const catalogueVideoSelectionSchema = /* @__PURE__ */ mediaVideoSelectionSchema
   .unwrap()
-  .extend({ model: z.string().min(1).max(256) });
+  .extend({ model: /* @__PURE__ */ z.string().min(1).max(256) });
 /** Caller video selection before defaults and model-specific refinements. */
 export type MediaVideoSelectionInput = z.input<
   typeof mediaVideoSelectionSchema
@@ -916,7 +916,7 @@ function normalizeTransformSettings<
 }
 
 /** Neutral audio selection: speech takes a voice, music a length; model-specific limits are checked by validateMediaGenerationSettings. */
-export const mediaAudioSelectionSchema = z.lazy(() =>
+export const mediaAudioSelectionSchema = /* @__PURE__ */ z.lazy(() =>
   z.strictObject({
     /** Verified catalog audio model identifier. */
     model: mediaAudioModelIdSchema,
@@ -941,7 +941,12 @@ export type MediaReferenceReader = Readonly<{
     model: string,
   ) => Promise<MediaReferenceBytes>;
 }>;
-const imageFormats = new Set<ImageFormat>(["png", "jpeg", "gif", "webp"]);
+const imageFormats = /* @__PURE__ */ new Set<ImageFormat>([
+  "png",
+  "jpeg",
+  "gif",
+  "webp",
+]);
 
 /**
  * Refuse a source image the operation cannot take, with plain copy, before any
@@ -1157,7 +1162,7 @@ export type MediaProviderOutput =
       /** Provider output image entries. */
       entries: readonly MediaProviderImageEntry[];
     }>;
-const providerEntrySchema = z.lazy(() =>
+const providerEntrySchema = /* @__PURE__ */ z.lazy(() =>
   z
     .object({
       /** Base64-encoded image data. */
@@ -1175,7 +1180,7 @@ const providerEntrySchema = z.lazy(() =>
     })
     .strict(),
 );
-const providerEnvelopeSchema = z.lazy(() =>
+const providerEnvelopeSchema = /* @__PURE__ */ z.lazy(() =>
   z.union([
     z.object({
       /** Encoded provider image. */
@@ -1193,7 +1198,7 @@ const providerEnvelopeSchema = z.lazy(() =>
 );
 
 /** Decode the Workers AI binding's raw output at the provider boundary. */
-export const mediaProviderWireSchema = z.lazy(() =>
+export const mediaProviderWireSchema = /* @__PURE__ */ z.lazy(() =>
   z.union([
     providerEnvelopeSchema,
     z.instanceof(Uint8Array),

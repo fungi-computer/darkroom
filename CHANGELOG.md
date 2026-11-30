@@ -1,5 +1,17 @@
 # @fungi.computer/darkroom
 
+## 0.11.35
+
+### Patch Changes
+
+- Changes since 0.11.34:
+
+  - fix(agar): mark contract construction pure so unused schemas drop from App
+    backends
+
+- Updated dependencies
+  - @fungi.computer/agar@0.31.0
+
 ## 0.11.34
 
 ### Patch Changes
