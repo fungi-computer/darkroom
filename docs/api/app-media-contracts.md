@@ -47,19 +47,6 @@ const mediaModelPriceEstimateSchema: ZodObject<{
         ultratall: "9:21";
      }>>;
      generateAudio: ZodOptional<ZodBoolean>;
-     references: ZodOptional<ZodArray<ZodObject<{
-        computerId: ZodString;
-        path: ZodString;
-        role: ZodOptional<ZodEnum<{
-           first: ...;
-           last: ...;
-           reference: ...;
-        }>>;
-     }, $strict>>>;
-     audioReferences: ZodOptional<ZodArray<ZodObject<{
-        computerId: ZodString;
-        path: ZodString;
-     }, $strict>>>;
   }, $strict>;
 }, $strict>;
 ```
@@ -106,8 +93,6 @@ const mediaCatalogModelSchema: ZodReadonly<ZodObject<{
            ultratall: ...;
         }>>;
         generateAudio: ZodOptional<ZodBoolean>;
-        references: ZodOptional<ZodArray<ZodObject<..., ...>>>;
-        audioReferences: ZodOptional<ZodArray<ZodObject<..., ...>>>;
      }, $strict>;
   }, $strict>>;
   id: ZodString;
@@ -256,8 +241,6 @@ const mediaModelsSchema: ZodLazy<ZodArray<ZodReadonly<ZodObject<{
         resolution: ZodOptional<...>;
         aspectRatio: ZodOptional<...>;
         generateAudio: ZodOptional<...>;
-        references: ZodOptional<...>;
-        audioReferences: ZodOptional<...>;
      }, $strict>;
   }, $strict>>;
   id: ZodString;

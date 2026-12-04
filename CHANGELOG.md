@@ -1,5 +1,16 @@
 # @fungi.computer/darkroom
 
+## 0.11.40
+
+### Patch Changes
+
+- Changes since 0.11.39:
+
+  - fix(apps): give agent connector results schema headroom
+
+- Updated dependencies
+  - @fungi.computer/agar@0.33.0
+
 ## 0.11.39
 
 ### Patch Changes

@@ -22,8 +22,11 @@ export const mediaModelPriceEstimateSchema = /* @__PURE__ */ z.strictObject({
     .int()
     .nonnegative()
     .max(Number.MAX_SAFE_INTEGER),
-  /** Defaults, a one-character prompt and no references; varying these changes cost. */
-  settings: mediaGenerationSettingsSchema,
+  /** Defaults and a one-character prompt; catalog estimates never include references. */
+  settings: mediaGenerationSettingsSchema.omit({
+    references: true,
+    audioReferences: true,
+  }),
 });
 /** Host catalog projection; provider metadata remains owned by the sole catalog. */
 export const mediaCatalogModelSchema = /* @__PURE__ */ mediaModelSchema

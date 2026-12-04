@@ -13,6 +13,7 @@ import {
   generate,
   type MediaAiPort,
 } from "../src/cloudflare/provider.js";
+import { mediaModelPriceEstimateSchema } from "../src/app-media-contracts.js";
 import { quoteMediaGeneration } from "../src/media-quote.js";
 import { createMediaService } from "../src/server.js";
 import { mediaOperationFixture } from "./fixtures/media-operation.fixture.js";
@@ -387,6 +388,14 @@ describe("providers", () => {
 });
 
 describe("catalog price estimates", () => {
+  it("describes every model's default quote without reference inputs", () => {
+    for (const model of listMediaModels()) {
+      const quote = estimateMediaModel(model);
+      expect(mediaModelPriceEstimateSchema.parse(quote)).toEqual(quote);
+      expect(quote.settings).not.toHaveProperty("references");
+      expect(quote.settings).not.toHaveProperty("audioReferences");
+    }
+  });
   it("estimates each operation at its default output size", () => {
     expect(
       estimateMediaModel(requireModel(removeBackground)).costMilliunits,
