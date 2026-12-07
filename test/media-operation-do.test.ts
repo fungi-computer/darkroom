@@ -1046,7 +1046,12 @@ describe("MediaOperationOwner internal durable owner", () => {
         expect(write).not.toHaveBeenCalled();
         expect(report).toHaveBeenCalledExactlyOnceWith(
           "Media service operation failed",
-          { operation: "media-operation-interrupt", errorKind: "error" },
+          {
+            operation: "media-operation-interrupt",
+            errorKind: "error",
+            errorName: "MediaExecutionError",
+            causeName: "Error",
+          },
           expect.anything(),
         );
         const retained: unknown = report.mock.calls[0]?.[2];
@@ -1443,9 +1448,143 @@ describe("MediaOperationOwner internal durable owner", () => {
       await test.owner.alarm();
       expect(aiRun).toHaveBeenCalledOnce();
       expect(test.owner.read()).toMatchObject({ state: "interrupted" });
+      // The replay names the interruption: no unexplained provider failure.
       await expect(
         executeVideo(test.owner, billing.metering, write),
-      ).rejects.toMatchObject({ stage: "provider" });
+      ).rejects.toMatchObject({
+        stage: "provider",
+        provider: { category: "media_service", failure: "interrupted" },
+        customerCharge: "none",
+      });
+      test.close();
+    });
+
+    it("reads as interrupted when the alarm dies after the provider answered but before retention", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const aiRun = vi.fn(() =>
+        Promise.resolve({
+          state: "Completed",
+          result: { video: "https://results.example/fern.mp4" },
+        }),
+      );
+      const results = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(new Response(mp4));
+      const test = fixture(":memory:", new Map(), { run: aiRun });
+      // Retention never answers: the first alarm is stuck there when it dies.
+      vi.spyOn(test.bucket, "put").mockImplementation(
+        () => new Promise<never>(() => undefined),
+      );
+      const billing = perSecondLedger();
+      const write = vi.fn(() => Promise.resolve());
+      await executeVideo(test.owner, billing.metering, write);
+      void test.owner.alarm();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(aiRun).toHaveBeenCalledOnce();
+      // The second alarm runs while the first is still pending in retention.
+      // The platform retries the alarm: the provider has answered, yet nothing
+      // can say the video was or was not ready, so the cause stays neutral.
+      await test.owner.alarm();
+      expect(aiRun).toHaveBeenCalledOnce();
+      await expect(
+        executeVideo(test.owner, billing.metering, write),
+      ).rejects.toMatchObject({
+        stage: "provider",
+        provider: { category: "media_service", failure: "interrupted" },
+        customerCharge: "none",
+      });
+      results.mockRestore();
+      test.close();
+    });
+
+    it("removes the stored output when the commit step fails", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const aiRun = vi.fn(() =>
+        Promise.resolve({
+          state: "Completed",
+          result: { video: "https://results.example/fern.mp4" },
+        }),
+      );
+      const results = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(new Response(mp4));
+      const outputs = new Map<string, Uint8Array>();
+      const test = fixture(":memory:", outputs, { run: aiRun });
+      const billing = perSecondLedger();
+      const write = vi.fn(() => Promise.resolve());
+      await executeVideo(test.owner, billing.metering, write);
+      const remove = vi.spyOn(test.bucket, "delete");
+      // The first transaction in the alarm is the commit that points at the output.
+      vi.spyOn(test.context.storage, "transactionSync").mockImplementationOnce(
+        () => {
+          throw new Error("commit failed");
+        },
+      );
+      await test.owner.alarm();
+      expect(remove).toHaveBeenCalledWith(
+        expect.stringMatching(/^media-output\/v1\//u),
+      );
+      expect(
+        [...outputs.keys()].filter((key) => key.startsWith("media-output/")),
+      ).toEqual([]);
+      // The operation ends as not stored, uncharged.
+      await expect(
+        executeVideo(test.owner, billing.metering, write),
+      ).rejects.toMatchObject({
+        provider: { category: "media_service", failure: "not_saved" },
+        customerCharge: "none",
+      });
+      results.mockRestore();
+      test.close();
+    });
+
+    it("names a finished video that could not be stored instead of leaving the alarm to die", async () => {
+      const report = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const aiRun = vi.fn(() =>
+        Promise.resolve({
+          state: "Completed",
+          result: { video: "https://results.example/fern.mp4" },
+        }),
+      );
+      const results = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(new Response(mp4));
+      const test = fixture(":memory:", new Map(), { run: aiRun });
+      // The bucket call that keeps the finished video throws.
+      vi.spyOn(test.bucket, "put").mockRejectedValue(
+        new TypeError("synthetic-private-marker"),
+      );
+      const billing = perSecondLedger();
+      const write = vi.fn(() => Promise.resolve());
+      await executeVideo(test.owner, billing.metering, write);
+      // The alarm settles itself; a throw here would be retried by the platform.
+      await expect(test.owner.alarm()).resolves.toBeUndefined();
+      expect(aiRun).toHaveBeenCalledOnce();
+      expect(test.owner.read()).toMatchObject({ state: "interrupted" });
+      await expect(
+        executeVideo(test.owner, billing.metering, write),
+      ).rejects.toMatchObject({
+        stage: "provider",
+        provider: { category: "media_service", failure: "not_saved" },
+        customerCharge: "none",
+      });
+      expect(billing.settlements).toEqual([
+        { operationId: "media-operation-a", units: 0 },
+      ]);
+      // The log names the store call that failed and the error it threw, never its message.
+      expect(report).toHaveBeenCalledWith(
+        "Media service operation failed",
+        {
+          operation: "media-operation-retain",
+          errorKind: "error",
+          errorName: "TypeError",
+          step: "store",
+        },
+        expect.anything(),
+      );
+      results.mockRestore();
       test.close();
     });
 

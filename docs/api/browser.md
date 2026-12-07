@@ -129,10 +129,10 @@ Read and decode one Media host failure at the browser HTTP boundary.
 
 #### Parameters
 
-| Parameter    | Type                                                      | Default value        |
-| ------------ | --------------------------------------------------------- | -------------------- |
-| `response`   | `Response`                                                | `undefined`          |
-| `diagnostic` | [`MediaGenerationDiagnostic`](#mediagenerationdiagnostic) | `reportCatchFailure` |
+| Parameter    | Type                                                      |
+| ------------ | --------------------------------------------------------- |
+| `response`   | `Response`                                                |
+| `diagnostic` | [`MediaGenerationDiagnostic`](#mediagenerationdiagnostic) |
 
 #### Returns
 

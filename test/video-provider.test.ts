@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import * as ts from "typescript";
 import { generate, type MediaAiPort } from "../src/cloudflare/provider.js";
@@ -46,6 +46,54 @@ describe("video provider failure diagnostics", () => {
       generate(completed, settings, [], undefined, undefined, fetchResult),
     ).resolves.toEqual({ bytes: mp4, format: "mp4" });
     expect(downloaded).toEqual([resultUrl]);
+  });
+
+  it("sends Seedance 2.0 Mini the request its Cloudflare schema documents", async () => {
+    // https://developers.cloudflare.com/ai/models/bytedance/seedance-2.0-mini/
+    // prompt, integer duration (4-12), resolution 480p|720p, aspect_ratio, and
+    // an optional generate_audio; the answer is {state, result: {video}}.
+    const run = vi.fn<MediaAiPort["run"]>(() =>
+      Promise.resolve({ state: "Completed", result: { video: resultUrl } }),
+    );
+    const prompt = validateMediaGenerationSettings({
+      model: "bytedance/seedance-2.0-mini",
+      prompt: "a tiny house made of mushrooms",
+      width: 1280,
+      height: 720,
+      durationSeconds: 5,
+    });
+    await generate({ run }, prompt, [], undefined, undefined, () =>
+      Promise.resolve(new Response(mp4)),
+    );
+    expect(run).toHaveBeenCalledExactlyOnceWith(
+      "bytedance/seedance-2.0-mini",
+      {
+        prompt: "a tiny house made of mushrooms",
+        duration: 5,
+        resolution: "720p",
+        aspect_ratio: "16:9",
+        generate_audio: true,
+      },
+      undefined,
+    );
+  });
+
+  it("names the unsupported setting from the gateway's own refusal", async () => {
+    // The gateway's documented "7003: Model execution failed (User Input
+    // Error): <reason>" refusal; its reason is plain words.
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const refusal = new Error(
+      "7003: Model execution failed (User Input Error): resolution 1080p is not supported",
+    );
+    const ai: MediaAiPort = { run: () => Promise.reject(refusal) };
+    await expect(generate(ai, settings, [])).rejects.toMatchObject({
+      stage: "provider",
+      provider: {
+        code: 7003,
+        reason: "invalid_input",
+        detail: "resolution 1080p is not supported",
+      },
+    });
   });
 
   it("retains a bounded provider category and code without the upstream message", async () => {

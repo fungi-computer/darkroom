@@ -63,7 +63,9 @@ function parseMediaFailureJson(json: string): MediaFailure | null {
 /** Read and decode one Media host failure at the browser HTTP boundary. */
 export async function readMediaFailure(
   response: Response,
-  diagnostic: MediaGenerationDiagnostic = reportCatchFailure,
+  diagnostic: MediaGenerationDiagnostic = (operation, cause) => {
+    reportCatchFailure(operation, cause);
+  },
 ): Promise<MediaFailure | null> {
   const json = await response.text().catch((cause: unknown) => {
     diagnostic("media_failure_body_read_failed", cause);

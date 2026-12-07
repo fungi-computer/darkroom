@@ -476,6 +476,7 @@ describe("retained Media provider output boundary", () => {
         {
           operation: "provider-entry-fetch",
           errorKind: "error",
+          errorName: "Error",
         },
         expect.anything(),
       );

@@ -1,5 +1,22 @@
 # @fungi.computer/darkroom
 
+## 0.11.48
+
+### Patch Changes
+
+- Changes since 0.11.47:
+
+  - fix(prints): tile a gateway-credits failure and test the output cleanup
+  - fix(prints): offer Retry only where it can help and word an interruption
+    neutrally
+  - fix(prints): derive the failed tile from the stored reason and show a
+    failure once
+  - fix(darkroom): name a video generation that was interrupted or could not be
+    stored
+
+- Updated dependencies
+  - @fungi.computer/agar@0.38.0
+
 ## 0.11.47
 
 ### Patch Changes

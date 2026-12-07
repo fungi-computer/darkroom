@@ -42,6 +42,41 @@ it.each([failure, marker])(
   },
 );
 
+it("names the failure's own error name and code, never its message", () => {
+  const report = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const cause = Object.assign(
+    new TypeError(`Bad ${marker}`, { cause: new RangeError(marker) }),
+    { code: "lease_lost" },
+  );
+  reportCatchFailure("fixture.read", cause);
+  expect(report).toHaveBeenCalledWith(
+    "Media service operation failed",
+    {
+      operation: "fixture.read",
+      errorKind: "error",
+      errorName: "TypeError",
+      errorCode: "lease_lost",
+      causeName: "RangeError",
+    },
+    expect.anything(),
+  );
+  expect(JSON.stringify(report.mock.calls)).not.toContain(marker);
+});
+
+it("drops an error name or code that is not a short identifier", () => {
+  const report = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const cause = Object.assign(new Error("x"), {
+    name: `Name with ${marker} spaces`,
+    code: `${marker} code`,
+  });
+  reportCatchFailure("fixture.read", cause);
+  expect(report).toHaveBeenCalledWith(
+    "Media service operation failed",
+    { operation: "fixture.read", errorKind: "error" },
+    expect.anything(),
+  );
+});
+
 it.each(["@cf/black-forest-labs/flux-1-schnell", "openai/gpt-image-2"])(
   "provider reporter retains its original failure for %s",
   async (model) => {

@@ -543,6 +543,8 @@ export class MediaOperationOwner {
    * wall-clock limit, so a live alarm is never mistaken for a lost one.
    */
   private readonly backgroundLeaseMs = 20 * 60 * 1_000;
+  /** The retention call that ran last (validate, store, commit); the failure log names it. */
+  private retentionStep: "validate" | "store" | "commit" = "validate";
   private initialized = false;
 
   /**
@@ -1381,6 +1383,7 @@ export class MediaOperationOwner {
         this.interruptGeneration(leaseId, {
           stage: "provider",
           safetyRefused: false,
+          provider: { category: "media_service", failure: "interrupted" },
         });
       } catch (cause) {
         reportCatchFailure("media-operation-interrupt", cause);
@@ -1486,7 +1489,26 @@ export class MediaOperationOwner {
       }
       return;
     }
-    await this.recordGenerated(leaseId, output.bytes, output.format);
+    try {
+      await this.recordGenerated(leaseId, output.bytes, output.format);
+    } catch (cause) {
+      // The provider answered but its output could not be kept. Log which
+      // call failed and record the cause: an alarm that throws here is
+      // retried and later reads as an unexplained interruption.
+      reportCatchFailure("media-operation-retain", cause, {
+        step: this.retentionStep,
+      });
+      try {
+        this.interruptGeneration(leaseId, {
+          stage: "provider",
+          safetyRefused: false,
+          provider: { category: "media_service", failure: "not_saved" },
+        });
+      } catch (interruptCause) {
+        reportCatchFailure("media-operation-interrupt", interruptCause);
+      }
+      return;
+    }
     await Promise.all([
       ...(record.input.references ?? []).map((_reference, index) =>
         this.env.APP_ARTIFACTS.delete(referenceKey(record.operationId, index)),
@@ -1543,6 +1565,7 @@ export class MediaOperationOwner {
     bytes: Uint8Array,
     formatInput: string,
   ): Promise<MediaRetentionResult> {
+    this.retentionStep = "validate";
     const image = mediaImageSchema.safeParse({
       bytes: bytes.byteLength,
       format: formatInput,
@@ -1578,25 +1601,35 @@ export class MediaOperationOwner {
       } as const;
     }
     const key = `media-output/v1/${record.operationId}`;
+    this.retentionStep = "store";
     const stored = await this.retaining([key], () =>
       this.env.APP_ARTIFACTS.put(key, bytes, {
         onlyIf: { etagDoesNotMatch: "*" },
         httpMetadata: { contentType: outputMime(image.data.format) },
       }),
     );
+    this.retentionStep = "commit";
     if (stored === null) throw new MediaOperationError("conflict");
-    return this.transition(leaseId, "generating", "writing", {
-      estimatedCostMilliunits: record.estimatedCostMilliunits,
-      image: image.data,
-      output: {
-        key,
-        version: stored.version,
-        bytes: image.data.bytes,
-        format: image.data.format,
-      },
-      writeReceipt: null,
-      result: null,
-    });
+    try {
+      return this.transition(leaseId, "generating", "writing", {
+        estimatedCostMilliunits: record.estimatedCostMilliunits,
+        image: image.data,
+        output: {
+          key,
+          version: stored.version,
+          bytes: image.data.bytes,
+          format: image.data.format,
+        },
+        writeReceipt: null,
+        result: null,
+      });
+    } catch (cause) {
+      // The object is stored but no state points at it: remove the orphan.
+      await this.env.APP_ARTIFACTS.delete(key).catch((failed: unknown) => {
+        reportCatchFailure("media-output-orphan-delete", failed);
+      });
+      throw cause;
+    }
   }
 
   /** Read exact retained bytes under the current save lease. */
