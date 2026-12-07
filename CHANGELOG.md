@@ -1,5 +1,17 @@
 # @fungi.computer/darkroom
 
+## 0.11.50
+
+### Patch Changes
+
+- Changes since 0.11.49:
+
+  - fix(darkroom): withhold slash and dot split opaque runs from provider detail
+  - fix(darkroom): log and carry the provider's own rejection reason
+
+- Updated dependencies
+  - @fungi.computer/agar@0.38.1
+
 ## 0.11.49
 
 ### Patch Changes

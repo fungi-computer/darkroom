@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { generate, type MediaAiPort } from "../src/cloudflare/provider.js";
 import { MediaExecutionError } from "../src/execution-error.js";
+import { reportCatchFailure } from "../src/failure.js";
 import { validateMediaGenerationSettings } from "../src/index.js";
 
 afterEach(() => vi.restoreAllMocks());
@@ -135,4 +136,105 @@ it.each([
   const cause = await failed("Error", message);
   expect(cause).toMatchObject({ provider: { code: 3999 } });
   expect(JSON.stringify(cause.provider)).not.toContain("detail");
+});
+
+it("logs and carries a 7003 schema rejection's own words, still redacting the cause", async () => {
+  const report = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const secret = "synthetic-signed-url-marker";
+  const rejection = new Error(
+    `7003: Model execution failed (User Input Error): must have required property 'camera_fixed' ${secret}`,
+  );
+  const ai: MediaAiPort = { run: () => Promise.reject(rejection) };
+  const failure = await generate(ai, settings, []).catch(
+    (error: unknown) => error,
+  );
+  expect(failure).toBeInstanceOf(MediaExecutionError);
+  // The sentence ends in a long private-looking token, so it is withheld whole.
+  expect(JSON.stringify(report.mock.calls)).not.toContain(secret);
+  report.mockClear();
+
+  const plain = new Error(
+    "7003: Model execution failed (User Input Error): must have required property 'camera_fixed'",
+  );
+  const rejected = await generate(
+    { run: () => Promise.reject(plain) },
+    settings,
+    [],
+  ).catch((error: unknown) => error);
+  const detail = "must have required property 'camera_fixed'";
+  // The failure reason Prints reads.
+  expect(rejected).toMatchObject({
+    provider: { code: 7003, reason: "invalid_input", detail },
+  });
+  // Provider log fields.
+  expect(report).toHaveBeenCalledWith(
+    "Media provider request failed",
+    expect.objectContaining({
+      providerCode: 7003,
+      reason: "invalid_input",
+      detail,
+    }),
+    expect.anything(),
+  );
+  // The service operation log.
+  report.mockClear();
+  reportCatchFailure("media-operation-provider", rejected);
+  expect(report).toHaveBeenCalledWith(
+    "Media service operation failed",
+    expect.objectContaining({
+      provider: {
+        category: "Error",
+        code: 7003,
+        reason: "invalid_input",
+        detail,
+      },
+    }),
+    expect.anything(),
+  );
+});
+
+it.each([
+  "invalid value 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYzzzzzzzzzz'",
+  "cannot fetch storage.example.com/u/9f8e7d6c5b4a/a1b2c3d4e5f6/out.png",
+  "invalid value 'AbCdEfGhIjKlMnOpQr.StUvWxYz01234567.89abcdefGhIjKlMn'",
+])("withholds a slash-split opaque run: %s", async (sentence) => {
+  const report = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const failure = await generate(
+    {
+      run: () =>
+        Promise.reject(
+          new Error(
+            `7003: Model execution failed (User Input Error): ${sentence}`,
+          ),
+        ),
+    },
+    settings,
+    [],
+  ).catch((error: unknown) => error);
+  expect(failure).toMatchObject({
+    provider: { code: 7003, reason: "invalid_input" },
+  });
+  expect(failure).not.toHaveProperty("provider.detail");
+  const logged = JSON.stringify(report.mock.calls);
+  for (const secret of ["K7MDENG", "9f8e7d6c5b4a", "StUvWxYz01234567"])
+    expect(logged).not.toContain(secret);
+});
+
+it("keeps an ordinary sentence with periods", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const failure = await generate(
+    {
+      run: () =>
+        Promise.reject(
+          new Error(
+            "7003: Model execution failed (User Input Error): the image is too small. Use a larger one.",
+          ),
+        ),
+    },
+    settings,
+    [],
+  ).catch((error: unknown) => error);
+  expect(failure).toMatchObject({
+    provider: { detail: "the image is too small. Use a larger one." },
+  });
 });

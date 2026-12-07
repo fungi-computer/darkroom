@@ -55,8 +55,11 @@ const safeSentence = z
   .trim()
   .min(1)
   .max(mediaProviderDetailMax)
-  .regex(/^[\p{L}\p{N} .,'’:;()-]+$/u)
-  .refine((text) => !/[A-Za-z0-9_-]{20,}/u.test(text))
+  // Quotes, slashes and underscores carry validation sentences such as
+  // "must have required property 'fps'"; query, fragment and URL syntax stay out.
+  .regex(/^[\p{L}\p{N} .,'’":;()/_-]+$/u)
+  .refine((text) => !text.includes("//"))
+  .refine((text) => !/[A-Za-z0-9_./-]{20,}/u.test(text))
   .refine(
     (text) => !/key|token|secret|bearer|password|authorization/iu.test(text),
   );

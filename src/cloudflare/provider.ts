@@ -231,6 +231,8 @@ function providerFailure(model: string, cause: unknown): MediaExecutionError {
       model,
       providerCode: provider.code,
       category: provider.category,
+      ...(reason !== undefined && { reason }),
+      ...(detail !== undefined && { detail }),
       providerMessage: safeMessage.success ? safeMessage.data : undefined,
     },
     Redacted.make(cause),

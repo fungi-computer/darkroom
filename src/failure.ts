@@ -1,5 +1,6 @@
 import * as Redacted from "effect/Redacted";
 import { z } from "zod";
+import { MediaExecutionError } from "./execution-error.js";
 
 /** Short identifiers only: a name or code is never prompt, key or customer text. */
 const identifier = z
@@ -18,6 +19,10 @@ function safeFacts(cause: unknown) {
   if (!(cause instanceof Error)) return {};
   const { name, code, cause: inner } = errorFacts.parse(cause);
   return {
+    // The provider's own decoded code, reason and bounded plain sentence; the
+    // diagnostic is already decoded and bounded by MediaExecutionError.
+    ...(cause instanceof MediaExecutionError &&
+      cause.provider !== undefined && { provider: cause.provider }),
     ...(name !== undefined && { errorName: name }),
     ...(code !== undefined && { errorCode: code }),
     ...(inner?.name !== undefined && { causeName: inner.name }),
