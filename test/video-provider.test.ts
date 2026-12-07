@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { readFile } from "node:fs/promises";
 import * as ts from "typescript";
 import { generate, type MediaAiPort } from "../src/cloudflare/provider.js";
@@ -73,10 +74,66 @@ describe("video provider failure diagnostics", () => {
         resolution: "720p",
         aspect_ratio: "16:9",
         generate_audio: true,
+        // Required by every Seedance input schema (additionalProperties: false).
+        camera_fixed: false,
+        fps: 24,
+        use_virtual_avatar: false,
+        watermark: false,
       },
       undefined,
     );
   });
+
+  it.each([
+    ["bytedance/seedance-2.0", false],
+    ["bytedance/seedance-2.0-fast", false],
+    ["bytedance/seedance-2.0-mini", false],
+    ["bytedance/seedance-2.5", true],
+  ] as const)(
+    "%s sends every field its input schema requires",
+    async (model, container) => {
+      // Each Seedance schema.json lists these in `required` and sets
+      // additionalProperties false; the gateway answers a body without them
+      // with its 7003 "User Input Error" refusal.
+      const required = [
+        "prompt",
+        "duration",
+        "resolution",
+        "aspect_ratio",
+        "fps",
+        "camera_fixed",
+        "watermark",
+        "use_virtual_avatar",
+        ...(container ? ["output_format"] : []),
+      ];
+      const run = vi.fn<MediaAiPort["run"]>((_model, input) => {
+        const body = z.record(z.string(), z.unknown()).parse(input);
+        const missing = required.filter((field) => !Object.hasOwn(body, field));
+        return missing.length > 0
+          ? Promise.reject(
+              new Error(
+                `7003: Model execution failed (User Input Error): ${missing.join(", ")} is required`,
+              ),
+            )
+          : Promise.resolve({
+              state: "Completed",
+              result: { video: resultUrl },
+            });
+      });
+      const checked = validateMediaGenerationSettings({
+        model,
+        prompt: "a tiny house made of mushrooms",
+        width: 1280,
+        height: 720,
+        durationSeconds: 5,
+      });
+      await expect(
+        generate({ run }, checked, [], undefined, undefined, () =>
+          Promise.resolve(new Response(mp4)),
+        ),
+      ).resolves.toEqual({ bytes: mp4, format: "mp4" });
+    },
+  );
 
   it("names the unsupported setting from the gateway's own refusal", async () => {
     // The gateway's documented "7003: Model execution failed (User Input

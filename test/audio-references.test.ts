@@ -188,11 +188,16 @@ describe("Seedance 2.5 reference_audios", () => {
     expect(Object.keys(body).sort()).toEqual(
       [
         "aspect_ratio",
+        "camera_fixed",
         "duration",
+        "fps",
         "generate_audio",
+        "output_format",
         "prompt",
         "reference_audios",
         "resolution",
+        "use_virtual_avatar",
+        "watermark",
       ].sort(),
     );
     expect(gatewayInput(video(seedance25))).not.toHaveProperty(

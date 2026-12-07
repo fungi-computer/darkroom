@@ -1,5 +1,13 @@
 # @fungi.computer/darkroom
 
+## 0.11.49
+
+### Patch Changes
+
+- Changes since 0.11.48:
+
+  - fix(darkroom): send every field the Seedance input schemas require
+
 ## 0.11.48
 
 ### Patch Changes

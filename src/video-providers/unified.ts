@@ -18,6 +18,11 @@ export type UnifiedGatewayInput = {
   reference_images?: string[];
   reference_audios?: string[];
   image_input?: string;
+  fps?: 24;
+  camera_fixed?: boolean;
+  watermark?: boolean;
+  use_virtual_avatar?: boolean;
+  output_format?: "mp4";
 };
 
 /**
@@ -36,6 +41,18 @@ export const unifiedVideoAdapter: VideoProviderAdapter = {
       resolution: checked.resolution,
       aspect_ratio: checked.aspectRatio,
     };
+    if (!veo) {
+      // Every Seedance input schema lists these in `required`, with
+      // `additionalProperties: false`; the gateway refuses a body without
+      // them. Send the documented defaults (24 fps, fixed camera off, no
+      // watermark, no virtual avatar); Seedance 2.5 also requires the
+      // container. https://developers.cloudflare.com/ai/models/bytedance/seedance-2.5/schema-input.json
+      input.fps = 24;
+      input.camera_fixed = false;
+      input.watermark = false;
+      input.use_virtual_avatar = false;
+      if (model.id === "bytedance/seedance-2.5") input.output_format = "mp4";
+    }
     if (checked.generateAudio !== undefined)
       input.generate_audio = checked.generateAudio;
     const referenceImages: string[] = [];

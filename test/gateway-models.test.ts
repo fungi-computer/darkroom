@@ -108,6 +108,10 @@ describe("gateway Media models", () => {
       aspect_ratio: "9:16",
       // Seedance sound defaults On (Botanical's choice; the provider has none).
       generate_audio: true,
+      camera_fixed: false,
+      fps: 24,
+      use_virtual_avatar: false,
+      watermark: false,
     });
     expect(
       gatewayInput(
@@ -679,6 +683,12 @@ describe("Seedance 2.5", () => {
         resolution: "720p",
         aspect_ratio: "9:16",
         generate_audio: true,
+        // Seedance 2.5 also requires the container.
+        output_format: "mp4",
+        camera_fixed: false,
+        fps: 24,
+        use_virtual_avatar: false,
+        watermark: false,
       },
     );
     const framed = z

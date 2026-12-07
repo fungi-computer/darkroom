@@ -1321,6 +1321,10 @@ describe("MediaOperationOwner internal durable owner", () => {
           resolution: "720p",
           aspect_ratio: "16:9",
           generate_audio: true,
+          camera_fixed: false,
+          fps: 24,
+          use_virtual_avatar: false,
+          watermark: false,
         },
         expect.objectContaining({
           gateway: { id: "fungi-hub" },
