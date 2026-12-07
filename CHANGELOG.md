@@ -1,5 +1,11 @@
 # @fungi.computer/darkroom
 
+## 0.11.47
+
+### Patch Changes
+
+- @fungi.computer/agar@0.37.1
+
 ## 0.11.46
 
 ### Patch Changes
