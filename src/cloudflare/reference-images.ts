@@ -1,6 +1,11 @@
 import { z } from "zod";
 import {
   MAX_REFERENCE_BYTES,
+  MAX_IMAGE_PREVIEW_BYTES,
+  MAX_IMAGE_PREVIEW_PIXELS,
+  readResponseBytes,
+  imageResizeSettingsSchema,
+  type ImageResizer,
   MediaSettingsError,
   viewDimensionSchema,
   type ImageViewFitter,
@@ -181,6 +186,55 @@ export function createImagesViewFitter(
       });
     const bytes = new Uint8Array(await output.response().arrayBuffer());
     if (bytes.byteLength === 0 || bytes.byteLength > MAX_REFERENCE_BYTES)
+      throw new MediaSettingsError("image exceeds the byte limit");
+    const info = metadata.parse(await images.info(stream(bytes)));
+    return {
+      bytes,
+      format: formats[info.format],
+      width: info.width,
+      height: info.height,
+    };
+  };
+}
+
+/** Private App previews use the same decoder and native transform as Media. */
+export function createImagesResizer(images: MediaImagePort): ImageResizer {
+  return async (input, settings) => {
+    const options = imageResizeSettingsSchema.parse(settings);
+    if (input.byteLength === 0 || input.byteLength > MAX_IMAGE_PREVIEW_BYTES)
+      throw new MediaSettingsError("image exceeds the byte limit");
+    let dimensions: { width: number; height: number };
+    try {
+      dimensions = metadata
+        .unwrap()
+        .omit({ format: true })
+        .parse(await images.info(stream(input)));
+    } catch (cause) {
+      throw (
+        legacyBillingRefusal(cause) ??
+        new MediaSettingsError("image is not a supported image")
+      );
+    }
+    if (dimensions.width * dimensions.height > MAX_IMAGE_PREVIEW_PIXELS)
+      throw new MediaSettingsError("image exceeds the preview pixel limit");
+    const format = `image/${options.format}` as const;
+    const output = await images
+      .input(stream(input))
+      .transform({
+        width: options.width,
+        height: 4096,
+        fit: "scale-down",
+      })
+      .output(
+        format === "image/png"
+          ? { format }
+          : { format, quality: options.quality },
+      );
+    const bytes = await readResponseBytes(
+      output.response(),
+      MAX_IMAGE_PREVIEW_BYTES,
+    );
+    if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_PREVIEW_BYTES)
       throw new MediaSettingsError("image exceeds the byte limit");
     const info = metadata.parse(await images.info(stream(bytes)));
     return {

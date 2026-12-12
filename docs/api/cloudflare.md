@@ -969,6 +969,26 @@ so its metadata describes the bytes actually returned.
 
 [`ImageViewFitter`](index.md#imageviewfitter)
 
+---
+
+### createImagesResizer()
+
+```ts
+function createImagesResizer(images): ImageResizer;
+```
+
+Private App previews use the same decoder and native transform as Media.
+
+#### Parameters
+
+| Parameter | Type                                |
+| --------- | ----------------------------------- |
+| `images`  | [`MediaImagePort`](#mediaimageport) |
+
+#### Returns
+
+[`ImageResizer`](index.md#imageresizer)
+
 ## References
 
 ### MediaOperationCoordinates

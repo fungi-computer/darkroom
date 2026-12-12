@@ -12,6 +12,7 @@ export type { MediaAiResult } from "./index.js";
 export {
   createImagesReferenceFitter,
   createImagesViewFitter,
+  createImagesResizer,
   type MediaImagePort,
 } from "./cloudflare/reference-images.js";
 export {

@@ -7,6 +7,7 @@ import {
   getGatewayModel,
   getMediaModel,
   mediaAudioModelIdSchema,
+  mediaRequestedImageFormatSchema,
   MAX_REFERENCE_COUNT,
   MediaSettingsError,
   mediaModels,
@@ -192,6 +193,36 @@ export const viewDimensionSchema = /* @__PURE__ */ z.lazy(() =>
 export type ImageViewFitter = (
   bytes: Uint8Array,
   maxDimension: number,
+) => Promise<FittedReferenceImage>;
+
+/** Maximum encoded source or output bytes admitted by an App image preview. */
+export const MAX_IMAGE_PREVIEW_BYTES = 12 * 1024 * 1024;
+/** Maximum decoded source pixels admitted before an App preview transform. */
+export const MAX_IMAGE_PREVIEW_PIXELS = 25_000_000;
+
+/** Resize options for private App previews; source bytes are always decoded. */
+export const imageResizeSettingsSchema = /* @__PURE__ */ z.lazy(() =>
+  z.object({
+    /** Target width in pixels, clamped to 64–4096; defaults to 1024. */
+    width: z
+      .number()
+      .transform((value) => Math.min(4096, Math.max(64, Math.round(value))))
+      .default(1024),
+    /** Encoding quality, clamped to 1–100; defaults to 82. */
+    quality: z
+      .number()
+      .transform((value) => Math.min(100, Math.max(1, Math.round(value))))
+      .default(82),
+    /** Raster output encoding; defaults to JPEG. */
+    format: mediaRequestedImageFormatSchema.default("jpeg"),
+  }),
+);
+/** Requested width, quality and encoding for an App image preview. */
+export type ImageResizeSettings = z.input<typeof imageResizeSettingsSchema>;
+/** Decode and resize an image through the runtime's Images provider. */
+export type ImageResizer = (
+  bytes: Uint8Array,
+  settings: ImageResizeSettings,
 ) => Promise<FittedReferenceImage>;
 
 /** Reference images in one video request: every verified video model's catalog value. */
@@ -1288,8 +1319,12 @@ export const readResponseBytes = async (
   const claimedLength = response.headers.get("content-length");
   if (claimedLength !== null) {
     const length = Number(claimedLength);
-    if (!Number.isSafeInteger(length) || length < 0 || length > maximumBytes)
+    if (!Number.isSafeInteger(length) || length < 0 || length > maximumBytes) {
+      await response.body?.cancel().catch((cause: unknown) => {
+        reportCatchFailure("provider-response-reader-cancel", cause);
+      });
       throw new Error("provider response exceeds the byte bound");
+    }
   }
   if (response.body === null) throw new Error("provider response had no body");
   const reader = new ReadableStreamDefaultReader<Uint8Array>(response.body);

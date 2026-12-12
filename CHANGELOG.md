@@ -1,5 +1,19 @@
 # @fungi.computer/darkroom
 
+## 0.12.0
+
+### Minor Changes
+
+- Changes since 0.11.60:
+
+  - fix(media): bound computer image preview resources
+  - feat(media): resize private computer image previews
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/agar@0.41.0
+
 ## 0.11.60
 
 ### Patch Changes

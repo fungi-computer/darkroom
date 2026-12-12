@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
 import {
   resolveMediaReferences,
+  MAX_IMAGE_PREVIEW_BYTES,
   validateMediaGenerationSettings,
   type MediaReference,
   type FittedReferenceImage,
@@ -12,6 +13,7 @@ import { mediaOperationFixture } from "./fixtures/media-operation.fixture.js";
 import {
   createImagesReferenceFitter,
   createImagesViewFitter,
+  createImagesResizer,
   type MediaImagePort,
 } from "../src/cloudflare/reference-images.js";
 
@@ -395,5 +397,79 @@ describe("Images view fitting", () => {
     });
     await expect(fit(source, 1_024)).rejects.toThrow("out of bounds");
     await expect(fit(source, 128)).rejects.toThrow("out of bounds");
+  });
+});
+
+describe("private App image previews", () => {
+  it("refuses decompression-bomb dimensions before starting a transform", async () => {
+    const input = vi.fn(() => {
+      throw new Error("must not transform");
+    });
+    const fit = createImagesResizer({
+      info: () =>
+        Promise.resolve({
+          format: "image/png",
+          width: 10000,
+          height: 10000,
+          fileSize: 3,
+        }),
+      input,
+    });
+    await expect(fit(source, { width: 512 })).rejects.toThrow("pixel limit");
+    expect(input).not.toHaveBeenCalled();
+  });
+
+  it("cancels oversized encoded output without buffering its body", async () => {
+    const cancel = vi.fn();
+    const response = new Response(new ReadableStream<Uint8Array>({ cancel }), {
+      headers: { "Content-Length": String(MAX_IMAGE_PREVIEW_BYTES + 1) },
+    });
+    const fit = createImagesResizer({
+      info: () =>
+        Promise.resolve({
+          format: "image/jpeg",
+          width: 4096,
+          height: 4096,
+          fileSize: 3,
+        }),
+      input: () => ({
+        transform: () => ({
+          output: () => Promise.resolve({ response: () => response }),
+        }),
+      }),
+    });
+    await expect(fit(source, { width: 4096, format: "png" })).rejects.toThrow(
+      "byte bound",
+    );
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("decodes source bytes rather than trusting a file extension, and clamps size and quality", async () => {
+    const input = new Uint8Array(
+      await sharp({
+        create: { width: 1400, height: 700, channels: 3, background: "red" },
+      })
+        .png()
+        .toBuffer(),
+    );
+    const fit = createImagesResizer(pixelImages);
+    const tile = await fit(input, { width: 512, format: "webp" });
+    expect(tile).toMatchObject({ format: "webp", width: 512, height: 256 });
+    expect(await sharp(tile.bytes).metadata()).toMatchObject({
+      format: "webp",
+      width: 512,
+      height: 256,
+    });
+    const minimum = await fit(input, { width: -1, quality: 0, format: "webp" });
+    expect(minimum.width).toBe(64);
+    const maximum = await fit(input, {
+      width: 99999,
+      quality: 999,
+      format: "webp",
+    });
+    expect(maximum.width).toBe(1400);
+    await expect(
+      fit(new TextEncoder().encode("not an image"), { width: 512 }),
+    ).rejects.toThrow("not a supported image");
   });
 });

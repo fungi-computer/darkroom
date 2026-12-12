@@ -460,6 +460,37 @@ step the dimension down to meet a byte budget.
 
 ---
 
+### ImageResizeSettings
+
+```ts
+type ImageResizeSettings = z.input<typeof imageResizeSettingsSchema>;
+```
+
+Requested width, quality and encoding for an App image preview.
+
+---
+
+### ImageResizer
+
+```ts
+type ImageResizer = (bytes, settings) => Promise<FittedReferenceImage>;
+```
+
+Decode and resize an image through the runtime's Images provider.
+
+#### Parameters
+
+| Parameter  | Type                                          |
+| ---------- | --------------------------------------------- |
+| `bytes`    | `Uint8Array`                                  |
+| `settings` | [`ImageResizeSettings`](#imageresizesettings) |
+
+#### Returns
+
+`Promise`\<[`FittedReferenceImage`](#fittedreferenceimage)\>
+
+---
+
 ### MediaGenerationSettingsInput
 
 ```ts
@@ -932,6 +963,51 @@ const viewDimensionSchema: ZodLazy<ZodNumber>;
 ```
 
 Decode a viewer long-edge size within the supported pixel bounds.
+
+---
+
+### MAX\_IMAGE\_PREVIEW\_BYTES
+
+```ts
+const MAX_IMAGE_PREVIEW_BYTES: number;
+```
+
+Maximum encoded source or output bytes admitted by an App image preview.
+
+---
+
+### MAX\_IMAGE\_PREVIEW\_PIXELS
+
+```ts
+const MAX_IMAGE_PREVIEW_PIXELS: 25000000 = 25_000_000;
+```
+
+Maximum decoded source pixels admitted before an App preview transform.
+
+---
+
+### imageResizeSettingsSchema
+
+```ts
+const imageResizeSettingsSchema: ZodLazy<
+  ZodObject<
+    {
+      width: ZodDefault<ZodPipe<ZodNumber, ZodTransform<number, number>>>;
+      quality: ZodDefault<ZodPipe<ZodNumber, ZodTransform<number, number>>>;
+      format: ZodDefault<
+        ZodEnum<{
+          png: "png";
+          jpeg: "jpeg";
+          webp: "webp";
+        }>
+      >;
+    },
+    $strip
+  >
+>;
+```
+
+Resize options for private App previews; source bytes are always decoded.
 
 ---
 
