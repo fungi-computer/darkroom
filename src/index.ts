@@ -1,3 +1,4 @@
+import { readResponseBytes } from "./preview-response.js";
 import * as z from "zod";
 import { reportCatchFailure } from "./failure.js";
 import type { MediaAudioReferenceBytes } from "./audio-reference-types.js";
@@ -7,7 +8,6 @@ import {
   getGatewayModel,
   getMediaModel,
   mediaAudioModelIdSchema,
-  mediaRequestedImageFormatSchema,
   MAX_REFERENCE_COUNT,
   MediaSettingsError,
   mediaModels,
@@ -193,36 +193,6 @@ export const viewDimensionSchema = /* @__PURE__ */ z.lazy(() =>
 export type ImageViewFitter = (
   bytes: Uint8Array,
   maxDimension: number,
-) => Promise<FittedReferenceImage>;
-
-/** Maximum encoded source or output bytes admitted by an App image preview. */
-export const MAX_IMAGE_PREVIEW_BYTES = 12 * 1024 * 1024;
-/** Maximum decoded source pixels admitted before an App preview transform. */
-export const MAX_IMAGE_PREVIEW_PIXELS = 25_000_000;
-
-/** Resize options for private App previews; source bytes are always decoded. */
-export const imageResizeSettingsSchema = /* @__PURE__ */ z.lazy(() =>
-  z.object({
-    /** Target width in pixels, clamped to 64–4096; defaults to 1024. */
-    width: z
-      .number()
-      .transform((value) => Math.min(4096, Math.max(64, Math.round(value))))
-      .default(1024),
-    /** Encoding quality, clamped to 1–100; defaults to 82. */
-    quality: z
-      .number()
-      .transform((value) => Math.min(100, Math.max(1, Math.round(value))))
-      .default(82),
-    /** Raster output encoding; defaults to JPEG. */
-    format: mediaRequestedImageFormatSchema.default("jpeg"),
-  }),
-);
-/** Requested width, quality and encoding for an App image preview. */
-export type ImageResizeSettings = z.input<typeof imageResizeSettingsSchema>;
-/** Decode and resize an image through the runtime's Images provider. */
-export type ImageResizer = (
-  bytes: Uint8Array,
-  settings: ImageResizeSettings,
 ) => Promise<FittedReferenceImage>;
 
 /** Reference images in one video request: every verified video model's catalog value. */
@@ -1309,51 +1279,6 @@ const declaredDataUrlFormat = (value: string): ImageFormat | undefined => {
   if (mime === "image/webp") return "webp";
   return undefined;
 };
-/** Read a successful provider response within an explicit byte bound, closing its reader. */
-export const readResponseBytes = async (
-  response: Response,
-  maximumBytes: number,
-): Promise<Uint8Array> => {
-  if (!response.ok)
-    throw new Error(`provider response status ${String(response.status)}`);
-  const claimedLength = response.headers.get("content-length");
-  if (claimedLength !== null) {
-    const length = Number(claimedLength);
-    if (!Number.isSafeInteger(length) || length < 0 || length > maximumBytes) {
-      await response.body?.cancel().catch((cause: unknown) => {
-        reportCatchFailure("provider-response-reader-cancel", cause);
-      });
-      throw new Error("provider response exceeds the byte bound");
-    }
-  }
-  if (response.body === null) throw new Error("provider response had no body");
-  const reader = new ReadableStreamDefaultReader<Uint8Array>(response.body);
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    let item = await reader.read();
-    while (!item.done) {
-      total += item.value.byteLength;
-      if (total > maximumBytes)
-        throw new Error("provider response exceeds the byte bound");
-      chunks.push(item.value);
-      item = await reader.read();
-    }
-  } finally {
-    // Closing a rejected stream must not hide its original read/bound failure.
-    await reader.cancel().catch((cause: unknown) => {
-      reportCatchFailure("provider-response-reader-cancel", cause);
-    });
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
-};
 /** Host-supplied URL fetching and maximum output bytes for normalization. */
 export type MediaProviderOutputOptions = Readonly<{
   /** Fetch a provider image URL through host-owned transport. */
@@ -1492,3 +1417,14 @@ export function estimateVideoMilliunits(
       : price.silentMilliunitsPerSecond;
   return rate * checked.durationSeconds;
 }
+
+export {
+  createFilePreview,
+  MAX_IMAGE_PREVIEW_BYTES,
+  MAX_IMAGE_PREVIEW_PIXELS,
+  imageResizeSettingsSchema,
+  readResponseBytes,
+  type FilePreview,
+  type ImageResizeSettings,
+  type ImageResizer,
+} from "./preview-response.js";

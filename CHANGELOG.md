@@ -1,5 +1,17 @@
 # @fungi.computer/darkroom
 
+## 0.12.8
+
+### Patch Changes
+
+- Changes since 0.12.7:
+
+  - fix(files): apply readfile review corrections
+  - fix(files): keep originals and preview refusals uncached
+
+- Updated dependencies
+  - @fungi.computer/agar@0.43.2
+
 ## 0.12.7
 
 ### Patch Changes
