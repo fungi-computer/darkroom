@@ -768,3 +768,157 @@ const appMediaGenerationOutcomeSchema: ZodUnion<readonly [ZodObject<{
 ```
 
 Completed generation, Agar polling result, or an existing broker refusal.
+
+---
+
+### appMediaVoiceListOutcomeSchema
+
+```ts
+const appMediaVoiceListOutcomeSchema: ZodUnion<readonly [ZodUnion<readonly [ZodObject<{
+  kind: ZodLiteral<"accepted">;
+  value: ZodArray<ZodObject<{
+     voiceRef: ZodType<CairnId<..., ..., ...>, string, $ZodTypeInternals<..., ...>>;
+     kind: ZodLiteral<"preset">;
+     label: ZodString;
+     samplePath: ZodNullable<ZodString>;
+     createdAt: ZodNumber;
+     lastUsedAt: ZodNullable<ZodNumber>;
+     status: ZodEnum<{
+        active: ...;
+        parked: ...;
+        suspended: ...;
+     }>;
+  }, $strict>>;
+}, $strict>, ZodObject<{
+  kind: ZodLiteral<"refused">;
+  code: ZodEnum<{
+     INVALID_ARGUMENT: "INVALID_ARGUMENT";
+     VOICE_NOT_FOUND: "VOICE_NOT_FOUND";
+     VOICE_UNAVAILABLE: "VOICE_UNAVAILABLE";
+     HOST_FAILURE: "HOST_FAILURE";
+  }>;
+  message: ZodString;
+}, $strict>]>, ZodUnion<readonly [ZodObject<{
+  error: ZodEnum<{
+     revoked: "revoked";
+     not_granted: "not_granted";
+     grantor_lost_authority: "grantor_lost_authority";
+     unavailable: "unavailable";
+     invalid: "invalid";
+     too_large: "too_large";
+  }>;
+}, $strict>, ZodLazy<ZodObject<{
+  error: ZodLiteral<"attachment_budget_exceeded">;
+  kind: ZodLiteral<"media">;
+  retryAfterMs: ZodNumber;
+}, $strict>>, ZodLazy<ZodObject<{
+  error: ZodLiteral<"library_unavailable">;
+  message: ZodString;
+}, $strict>>, ZodObject<{
+  error: ZodEnum<{
+     CAPABILITY_DENIED: "CAPABILITY_DENIED";
+     DAILY_LIMIT_REACHED: "DAILY_LIMIT_REACHED";
+     INSUFFICIENT_CREDIT: "INSUFFICIENT_CREDIT";
+     HOST_FAILURE: "HOST_FAILURE";
+     INVALID_ARGUMENT: "INVALID_ARGUMENT";
+     MEDIA_PROVIDER_FAILURE: "MEDIA_PROVIDER_FAILURE";
+     MEDIA_PROVIDER_FAILURE_UNCHARGED: "MEDIA_PROVIDER_FAILURE_UNCHARGED";
+     SAFETY_FILTER_REFUSED: "SAFETY_FILTER_REFUSED";
+  }>;
+  message: ZodString;
+  stage: ZodEnum<{
+     admission: "admission";
+     generation-authorization: "generation-authorization";
+     settings: "settings";
+     estimate: "estimate";
+     billing: "billing";
+     operation: "operation";
+     provider: "provider";
+     normalization: "normalization";
+     artifact: "artifact";
+     destination-authorization: "destination-authorization";
+     destination-write: "destination-write";
+  }>;
+  retryable: ZodBoolean;
+  provider: ZodOptional<ZodType<MediaProviderDiagnostic, unknown, $ZodTypeInternals<MediaProviderDiagnostic, unknown>>>;
+}, $strict>]>]>;
+```
+
+Team voice library or a typed Media admission refusal.
+
+---
+
+### appMediaVoiceKeepOutcomeSchema
+
+```ts
+const appMediaVoiceKeepOutcomeSchema: ZodUnion<readonly [ZodUnion<readonly [ZodObject<{
+  kind: ZodLiteral<"accepted">;
+  value: ZodObject<{
+     voiceRef: ZodType<CairnId<"media-voice", "voice", 1>, string, $ZodTypeInternals<CairnId<..., ..., ...>, string>>;
+     kind: ZodLiteral<"preset">;
+     label: ZodString;
+     samplePath: ZodNullable<ZodString>;
+     createdAt: ZodNumber;
+     lastUsedAt: ZodNullable<ZodNumber>;
+     status: ZodEnum<{
+        active: "active";
+        parked: "parked";
+        suspended: "suspended";
+     }>;
+  }, $strict>;
+}, $strict>, ZodObject<{
+  kind: ZodLiteral<"refused">;
+  code: ZodEnum<{
+     INVALID_ARGUMENT: "INVALID_ARGUMENT";
+     VOICE_NOT_FOUND: "VOICE_NOT_FOUND";
+     VOICE_UNAVAILABLE: "VOICE_UNAVAILABLE";
+     HOST_FAILURE: "HOST_FAILURE";
+  }>;
+  message: ZodString;
+}, $strict>]>, ZodUnion<readonly [ZodObject<{
+  error: ZodEnum<{
+     revoked: "revoked";
+     not_granted: "not_granted";
+     grantor_lost_authority: "grantor_lost_authority";
+     unavailable: "unavailable";
+     invalid: "invalid";
+     too_large: "too_large";
+  }>;
+}, $strict>, ZodLazy<ZodObject<{
+  error: ZodLiteral<"attachment_budget_exceeded">;
+  kind: ZodLiteral<"media">;
+  retryAfterMs: ZodNumber;
+}, $strict>>, ZodLazy<ZodObject<{
+  error: ZodLiteral<"library_unavailable">;
+  message: ZodString;
+}, $strict>>, ZodObject<{
+  error: ZodEnum<{
+     CAPABILITY_DENIED: "CAPABILITY_DENIED";
+     DAILY_LIMIT_REACHED: "DAILY_LIMIT_REACHED";
+     INSUFFICIENT_CREDIT: "INSUFFICIENT_CREDIT";
+     HOST_FAILURE: "HOST_FAILURE";
+     INVALID_ARGUMENT: "INVALID_ARGUMENT";
+     MEDIA_PROVIDER_FAILURE: "MEDIA_PROVIDER_FAILURE";
+     MEDIA_PROVIDER_FAILURE_UNCHARGED: "MEDIA_PROVIDER_FAILURE_UNCHARGED";
+     SAFETY_FILTER_REFUSED: "SAFETY_FILTER_REFUSED";
+  }>;
+  message: ZodString;
+  stage: ZodEnum<{
+     admission: "admission";
+     generation-authorization: "generation-authorization";
+     settings: "settings";
+     estimate: "estimate";
+     billing: "billing";
+     operation: "operation";
+     provider: "provider";
+     normalization: "normalization";
+     artifact: "artifact";
+     destination-authorization: "destination-authorization";
+     destination-write: "destination-write";
+  }>;
+  retryable: ZodBoolean;
+  provider: ZodOptional<ZodType<MediaProviderDiagnostic, unknown, $ZodTypeInternals<MediaProviderDiagnostic, unknown>>>;
+}, $strict>]>]>;
+```
+
+Kept preset voice or a typed Media admission refusal.

@@ -209,7 +209,11 @@ const settings = validateMediaGenerationSettings({
   height: 768,
 });
 const body = { path: "picture.gif", settings };
-const generate = (service, requestId = "first-picture", input = body) =>
+const generate = (
+  service,
+  requestId = "media_request_ppppppppppppppppppppp",
+  input = body,
+) =>
   service.request("/generate", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Request-Id": requestId },
@@ -233,7 +237,7 @@ try {
   assert.equal(providerCalls, 1);
   assert.equal(saved.length, 1);
   assert.deepEqual(saved[0].bytes, image);
-  const owner = owners.get("media:first-picture");
+  const owner = owners.get("media:media_request_ppppppppppppppppppppp");
   assert.equal(owner.read().namespace, "studio");
   assert.equal(owner.read().owner, "illustrator");
   assert.deepEqual(
@@ -247,8 +251,12 @@ try {
     { team_id: "studio", installation_id: "illustrator" },
   );
   assert.equal(
-    (await generate(service, "first-picture", { ...body, path: "other.gif" }))
-      .status,
+    (
+      await generate(service, "media_request_ppppppppppppppppppppp", {
+        ...body,
+        path: "other.gif",
+      })
+    ).status,
     409,
   );
   const exported = await stripPrivateProvenance(image);
@@ -272,7 +280,10 @@ try {
         daily_limit_reached: "Studio daily limit reached.",
       },
     });
-    const response = await generate(metered, reason);
+    const response = await generate(
+      metered,
+      `media_request_${String(status).padStart(21, "0")}`,
+    );
     assert.equal(response.status, status);
     assert.equal(
       (await response.json()).error,
@@ -286,12 +297,15 @@ try {
   assert.equal(providerCalls, 1);
   assert.equal(saved.length, 1);
   // Erasure reports the kept file so the host can remove it.
-  assert.deepEqual(await owner.erase("studio", "first-picture"), {
-    clear: true,
-    abandonedGeneration: false,
-    destinationPath: "picture.gif",
-    writtenSha256: createHash("sha256").update(saved[0].bytes).digest("hex"),
-  });
+  assert.deepEqual(
+    await owner.erase("studio", "media_request_ppppppppppppppppppppp"),
+    {
+      clear: true,
+      abandonedGeneration: false,
+      destinationPath: "picture.gif",
+      writtenSha256: createHash("sha256").update(saved[0].bytes).digest("hex"),
+    },
+  );
   assert.equal(owner.read(), null);
   console.log(
     "Darkroom packed consumer: catalog, exact save retry, namespace, host refusals, provenance and erasure pass",

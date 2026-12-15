@@ -19,6 +19,16 @@ import {
 export { mediaResultSchema } from "./media-operation-contract.js";
 import { mediaFailureSchema } from "./browser-failure.js";
 import {
+  voicePresetSelectionSchema,
+  voiceListReplySchema,
+  voiceKeepReplySchema,
+} from "./voice-operations.js";
+export {
+  voiceListReplySchema,
+  voiceKeepReplySchema,
+  voiceRefSchema,
+} from "./voice-operations.js";
+import {
   appMediaBrokerFailureSchema,
   appMediaGenerationResultSchema,
   mediaModelsSchema,
@@ -111,10 +121,49 @@ export const mediaBindingCallSchema = /* @__PURE__ */ z.discriminatedUnion(
       /** The App's captured generation selection and library folder. */
       input: mediaBindingGenerationSchema,
     }),
+    /* @__PURE__ */ z.strictObject({
+      /** Read the host-admitted Team voice library. */
+      operation: z.literal("voices.list"),
+      /** No guest identity or settings are accepted. */
+      input: z.strictObject({}),
+    }),
+    /* @__PURE__ */ z.strictObject({
+      /** Keep one verified preset in that Team library. */
+      operation: z.literal("voices.keep"),
+      /** Supported preset selected by the App. */
+      input: voicePresetSelectionSchema,
+    }),
   ],
 );
 /** Parsed call consumed by host admission and transport. */
 export type MediaBindingCall = z.output<typeof mediaBindingCallSchema>;
+/** A voice request carries no Computer, actor or Team authority. */
+export type MediaVoiceBindingCall = Extract<
+  MediaBindingCall,
+  {
+    /** Operations admitted by the voice transport. */
+    operation: "voices.list" | "voices.keep";
+  }
+>;
+/** Shared transport mapping for host-admitted voice calls. */
+export function mediaVoiceBindingRequest(
+  call: MediaVoiceBindingCall,
+  signal?: AbortSignal,
+): Request {
+  return new Request(
+    call.operation === "voices.list"
+      ? "https://media.internal/voices/list"
+      : "https://media.internal/voices/keep",
+    call.operation === "voices.list"
+      ? { signal: signal ?? null }
+      : {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(call.input),
+          signal: signal ?? null,
+        },
+  );
+}
 /** Background-generation reply emitted by the durable service. */
 export const mediaPendingSchema = /* @__PURE__ */ z.lazy(() =>
   z.strictObject({
@@ -228,6 +277,14 @@ export async function readMediaBindingReply(
     240 * 1024,
   );
   const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
+  if (input.operation === "voices.list" || input.operation === "voices.keep") {
+    const voice = (
+      input.operation === "voices.list"
+        ? voiceListReplySchema
+        : voiceKeepReplySchema
+    ).safeParse(value);
+    if (voice.success) return z.json().parse(voice.data);
+  }
   if (!response.ok) {
     const failure = mediaFailureSchema.safeParse(value);
     if (!failure.success) return { error: "unavailable" };
@@ -241,6 +298,8 @@ export async function readMediaBindingReply(
       projected.provider = failure.data.provider;
     return z.json().parse(appMediaBrokerFailureSchema.parse(projected));
   }
+  if (input.operation === "voices.list" || input.operation === "voices.keep")
+    return { error: "unavailable" };
   if (input.operation === "models")
     return z.json().parse(mediaModelsSchema.parse(value));
   if (response.status === 202) {

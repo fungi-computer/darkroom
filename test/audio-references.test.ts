@@ -341,7 +341,7 @@ describe("reference audio through the durable background service", () => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Request-Id": "audio-reference-video",
+          "X-Request-Id": "media_request_ggggggggggggggggggggg",
         },
         body: JSON.stringify({
           path: "generated/fern.mp4",
@@ -409,7 +409,7 @@ describe("reference audio through the durable background service", () => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Request-Id": "audio-reference-over",
+          "X-Request-Id": "media_request_hhhhhhhhhhhhhhhhhhhhh",
         },
         body: JSON.stringify({
           path: "generated/fern.mp4",

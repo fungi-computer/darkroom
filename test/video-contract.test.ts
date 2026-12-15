@@ -501,8 +501,8 @@ describe("video refinements and provider prices", () => {
         const service = createMediaService(host);
         await expect(
           generateMedia(host, {
-            requestId: "invalid-video-promise",
-            path: "prints-invalid-video.mp4",
+            requestId: "media_request_iiiiiiiiiiiiiiiiiiiii-promise",
+            path: "prints-media_request_iiiiiiiiiiiiiiiiiiiii.mp4",
             settings: invalidSettings,
           }),
         ).rejects.toBeInstanceOf(MediaSettingsError);
@@ -510,10 +510,10 @@ describe("video refinements and provider prices", () => {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "X-Request-Id": "invalid-video",
+            "X-Request-Id": "media_request_iiiiiiiiiiiiiiiiiiiii",
           },
           body: JSON.stringify({
-            path: "prints-invalid-video.mp4",
+            path: "prints-media_request_iiiiiiiiiiiiiiiiiiiii.mp4",
             settings: invalidSettings,
           }),
         });

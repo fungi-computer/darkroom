@@ -7,6 +7,7 @@ import type {
 import type { MediaRemoval } from "./media-written.js";
 import type { MediaUnits } from "./gateway-models.js";
 import type {
+  MediaGenerationSettings,
   MediaAudioReferenceBytes,
   MediaCatalogue,
   MediaReferenceBytes,
@@ -121,6 +122,8 @@ export type MediaExecution = Readonly<{
     /** Resolve references and price before provider dispatch. */
     prepare: () => Promise<
       Readonly<{
+        /** Validated provider inputs, captured durably for an alarm dispatch. */
+        settings: MediaGenerationSettings;
         /** Estimated provider cost in milliunits, where 1 cent is 1,000 milliunits. */
         costMilliunits: number;
         /** Host-authorized reference images. */

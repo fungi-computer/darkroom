@@ -106,7 +106,7 @@ describe("Images reference fitting", () => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Request-Id": "first-frame-sizing",
+          "X-Request-Id": "media_request_fffffffffffffffffffff",
         },
         body: JSON.stringify({
           path: "/video.mp4",

@@ -1,4 +1,8 @@
 import * as z from "zod";
+import {
+  voiceListReplySchema,
+  voiceKeepReplySchema,
+} from "./voice-operations.js";
 import { listMediaModels, mediaModelSchema } from "./model-catalog.js";
 import { mediaResultSchema } from "./media-operation-contract.js";
 import { pendingSchema } from "@fungi.computer/agar/backend-definition";
@@ -146,5 +150,16 @@ export const appMediaModelsOutcomeSchema = /* @__PURE__ */ z.union([
 export const appMediaGenerationOutcomeSchema = /* @__PURE__ */ z.union([
   appMediaGenerationResultSchema,
   pendingSchema,
+  appMediaRefusalSchema,
+]);
+
+/** Team voice library or a typed Media admission refusal. */
+export const appMediaVoiceListOutcomeSchema = /* @__PURE__ */ z.union([
+  voiceListReplySchema,
+  appMediaRefusalSchema,
+]);
+/** Kept preset voice or a typed Media admission refusal. */
+export const appMediaVoiceKeepOutcomeSchema = /* @__PURE__ */ z.union([
+  voiceKeepReplySchema,
   appMediaRefusalSchema,
 ]);

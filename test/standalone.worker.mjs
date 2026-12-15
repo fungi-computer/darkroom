@@ -54,6 +54,7 @@ export class MediaOperationDO extends NativeMediaOperationDO {
     super(state, {
       ...env,
       APP_ARTIFACTS: {
+        delete: env.APP_ARTIFACTS.delete.bind(env.APP_ARTIFACTS),
         get: env.APP_ARTIFACTS.get.bind(env.APP_ARTIFACTS),
         head: env.APP_ARTIFACTS.head.bind(env.APP_ARTIFACTS),
         put: async (key, bytes, options) => {

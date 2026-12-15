@@ -112,11 +112,11 @@ function readMediaFailure(
     | "destination-authorization"
     | "destination-write";
   code:
+    | "INVALID_ARGUMENT"
+    | "HOST_FAILURE"
     | "CAPABILITY_DENIED"
     | "DAILY_LIMIT_REACHED"
     | "INSUFFICIENT_CREDIT"
-    | "HOST_FAILURE"
-    | "INVALID_ARGUMENT"
     | "MEDIA_PROVIDER_FAILURE"
     | "MEDIA_PROVIDER_FAILURE_UNCHARGED"
     | "SAFETY_FILTER_REFUSED";
@@ -140,10 +140,10 @@ Read and decode one Media host failure at the browser HTTP boundary.
 \| `"admission"` \| `"generation-authorization"` \| `"settings"` \| `"estimate"`
 \| `"billing"` \| `"normalization"` \| `"artifact"` \|
 `"destination-authorization"` \| `"destination-write"`; `code`: \|
-`"CAPABILITY_DENIED"` \| `"DAILY_LIMIT_REACHED"` \| `"INSUFFICIENT_CREDIT"` \|
-`"HOST_FAILURE"` \| `"INVALID_ARGUMENT"` \| `"MEDIA_PROVIDER_FAILURE"` \|
-`"MEDIA_PROVIDER_FAILURE_UNCHARGED"` \| `"SAFETY_FILTER_REFUSED"`; `retryable`:
-`boolean`; `provider?`: `MediaProviderDiagnostic`; \} \| `null`\>
+`"INVALID_ARGUMENT"` \| `"HOST_FAILURE"` \| `"CAPABILITY_DENIED"` \|
+`"DAILY_LIMIT_REACHED"` \| `"INSUFFICIENT_CREDIT"` \| `"MEDIA_PROVIDER_FAILURE"`
+\| `"MEDIA_PROVIDER_FAILURE_UNCHARGED"` \| `"SAFETY_FILTER_REFUSED"`;
+`retryable`: `boolean`; `provider?`: `MediaProviderDiagnostic`; \} \| `null`\>
 
 ## References
 

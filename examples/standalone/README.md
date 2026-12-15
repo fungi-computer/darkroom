@@ -33,7 +33,8 @@ Use the bearer token on every request:
   `"references":[{"computerId":"outputs","path":"<key>"}]` in the settings of a
   model that takes references. `computerId` must equal the host's destination id
   (`outputs`); any other value is refused before the provider is called.
-- `POST /generate` accepts `X-Request-Id` and JSON such as
+- `POST /generate` accepts `X-Request-Id` (`media_request_` followed by 21
+  lowercase letters or digits) and JSON such as
   `{"path":"greenhouse.png","settings":{"model":"@cf/black-forest-labs/flux-1-schnell","prompt":"a greenhouse","width":1024,"height":768,"steps":4}}`.
 - `GET /object?key=greenhouse.png` reads the saved bytes.
 

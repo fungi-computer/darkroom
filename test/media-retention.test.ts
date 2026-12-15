@@ -1,3 +1,7 @@
+import {
+  mediaGenerationSettingsSchema,
+  validateMediaGenerationSettings,
+} from "../src/index.js";
 import sharp from "sharp";
 import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -87,6 +91,9 @@ function run(
       generation: {
         prepare: () =>
           Promise.resolve({
+            settings: validateMediaGenerationSettings(
+              mediaGenerationSettingsSchema.strip().parse(request),
+            ),
             costMilliunits: 125,
             references: [],
             audioReferences: [],
@@ -407,11 +414,65 @@ describe("erasing retained results", () => {
           },
         ],
         [],
+        validateMediaGenerationSettings(
+          mediaGenerationSettingsSchema.strip().parse(request),
+        ),
       );
       expect(outputs.size).toBe(1);
       expect((await test.owner.erase("team-a", "request-a")).clear).toBe(true);
       expect(outputs.size).toBe(0);
     } finally {
+      test.close();
+    }
+  });
+
+  it("cannot schedule an interrupted background lease after a reference write resumes", async () => {
+    const test = make();
+    const entered = Promise.withResolvers<undefined>();
+    const paused = Promise.withResolvers<undefined>();
+    const slow = {
+      ...test.bucket,
+      put: async (...input: Parameters<typeof test.bucket.put>) => {
+        entered.resolve(undefined);
+        await paused.promise;
+        return test.bucket.put(...input);
+      },
+    };
+    const owner = new MediaOperationOwner(test.context, {
+      APP_ARTIFACTS: slow,
+    });
+    try {
+      owner.admit("actor-a", coordinates, "request-a", {
+        ...request,
+        references: [{ computerId: "computer-a", path: "/Pictures/panel.png" }],
+      });
+      const claimed = await owner.claim();
+      if (claimed.leaseId === undefined) throw new Error("Expected lease");
+      owner.recordEstimate(claimed.leaseId, 125);
+      const dispatch = owner.dispatchInBackground(
+        claimed.leaseId,
+        [
+          {
+            bytes: generated,
+            format: "png",
+            width: 1,
+            height: 1,
+            filename: "panel.png",
+          },
+        ],
+        [],
+        validateMediaGenerationSettings(
+          mediaGenerationSettingsSchema.strip().parse(request),
+        ),
+      );
+      await entered.promise;
+      owner.interruptGeneration(claimed.leaseId);
+      paused.resolve(undefined);
+      await expect(dispatch).rejects.toThrow("lease_lost");
+      expect(await test.context.storage.getAlarm()).toBeNull();
+      expect(owner.read()?.state).toBe("interrupted");
+    } finally {
+      paused.resolve(undefined);
       test.close();
     }
   });

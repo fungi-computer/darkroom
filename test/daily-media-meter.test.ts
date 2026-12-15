@@ -1,3 +1,7 @@
+import {
+  mediaGenerationSettingsSchema,
+  validateMediaGenerationSettings,
+} from "../src/index.js";
 import sharp from "sharp";
 import { createMediaService } from "../src/server.js";
 import * as Effect from "effect/Effect";
@@ -71,6 +75,9 @@ function execute(
       generation: {
         prepare: () =>
           Promise.resolve({
+            settings: validateMediaGenerationSettings(
+              mediaGenerationSettingsSchema.strip().parse(request),
+            ),
             costMilliunits: 600,
             references: [],
             audioReferences: [],
@@ -259,7 +266,10 @@ it.each([
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Request-Id": `daily-rpc-${operation}`,
+          "X-Request-Id":
+            operation === "admit"
+              ? "media_request_aaaaaaaaaaaaaaaaaaaaa"
+              : "media_request_sssssssssssssssssssss",
         },
         body: JSON.stringify({
           path: request.path,

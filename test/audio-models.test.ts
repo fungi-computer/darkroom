@@ -20,7 +20,7 @@ import {
   parseMediaBindingCall,
 } from "../src/media-binding.js";
 
-/** The only voice Cloudflare's ElevenLabs pages list. */
+/** The default member of the recorded preset cast. */
 const voice = "JBFqnCBsd6RMkjVDRZzb";
 const speechModels = [
   "elevenlabs/eleven-multilingual-v2",
@@ -47,7 +47,7 @@ describe("ElevenLabs audio models", () => {
     for (const id of speechModels) {
       const model = getMediaModel(id);
       expect(model?.maxPromptLength).toBe(10_000);
-      expect(model?.audio?.voices.map((entry) => entry.id)).toEqual([voice]);
+      expect(model?.audio?.voices.map((entry) => entry.id)).toContain(voice);
     }
     // Multilingual v2 and v3 list $0.0001 per character.
     expect(getMediaModel(speechModels[0])?.audio?.milliunitsPerUnit).toBe(10);
@@ -74,7 +74,7 @@ describe("ElevenLabs audio models", () => {
         prompt: "x",
         voiceId: "not-a-listed-voice",
       }),
-    ).toThrow("accepts only these voices");
+    ).toThrow("Choose a preset voice");
     for (const extra of [
       { width: 1024 },
       { height: 1024 },
@@ -386,7 +386,7 @@ describe("audio through the durable service", () => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Request-Id": "audio-speech",
+          "X-Request-Id": "media_request_sssssssssssssssssssss",
         },
         body: JSON.stringify({
           path: "generated/fern.mp3",

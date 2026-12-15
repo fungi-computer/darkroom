@@ -49,6 +49,87 @@ DurableObject<MediaOperationCloudflareEnvironment>.constructor
 
 #### Methods
 
+##### voicesList()
+
+```ts
+voicesList():
+  | VoiceReply<readonly object[]>
+| Promise<VoiceReply<readonly object[]>>;
+```
+
+Read the voice library in this host-selected Team object.
+
+###### Returns
+
+\| [`VoiceReply`](server.md#voicereply)\<readonly `object`[]\> \|
+`Promise`\<[`VoiceReply`](server.md#voicereply)\<readonly `object`[]\>\>
+
+##### voicesKeep()
+
+```ts
+voicesKeep(input):
+  | VoiceReply<{
+  voiceRef: CairnId<"media-voice", "voice", 1>;
+  kind: "preset";
+  label: string;
+  samplePath: string | null;
+  createdAt: number;
+  lastUsedAt: number | null;
+  status: "active" | "parked" | "suspended";
+}>
+  | Promise<VoiceReply<{
+  voiceRef: CairnId<"media-voice", "voice", 1>;
+  kind: "preset";
+  label: string;
+  samplePath: string | null;
+  createdAt: number;
+  lastUsedAt: number | null;
+  status: "active" | "parked" | "suspended";
+}>>;
+```
+
+Keep one verified preset, idempotently across Apps in this Team.
+
+###### Parameters
+
+| Parameter         | Type                                               | Description                                              |
+| ----------------- | -------------------------------------------------- | -------------------------------------------------------- |
+| `input`           | \{ `presetId`: `string`; `createdBy`: `string`; \} | -                                                        |
+| `input.presetId`  | `string`                                           | One supported preset from the model catalog.             |
+| `input.createdBy` | `string`                                           | Identity supplied by the admitted host, never by an App. |
+
+###### Returns
+
+\| [`VoiceReply`](server.md#voicereply)\<\{ `voiceRef`:
+`CairnId`\<`"media-voice"`, `"voice"`, `1`\>; `kind`: `"preset"`; `label`:
+`string`; `samplePath`: `string` \| `null`; `createdAt`: `number`; `lastUsedAt`:
+`number` \| `null`; `status`: `"active"` \| `"parked"` \| `"suspended"`; \}\> \|
+`Promise`\<[`VoiceReply`](server.md#voicereply)\<\{ `voiceRef`:
+`CairnId`\<`"media-voice"`, `"voice"`, `1`\>; `kind`: `"preset"`; `label`:
+`string`; `samplePath`: `string` \| `null`; `createdAt`: `number`; `lastUsedAt`:
+`number` \| `null`; `status`: `"active"` \| `"parked"` \| `"suspended"`; \}\>\>
+
+##### voicesResolve()
+
+```ts
+voicesResolve(voiceRef):
+  | VoiceReply<string>
+| Promise<VoiceReply<string>>;
+```
+
+Resolve a Team voice only at the server's provider boundary.
+
+###### Parameters
+
+| Parameter  | Type     |
+| ---------- | -------- |
+| `voiceRef` | `string` |
+
+###### Returns
+
+\| [`VoiceReply`](server.md#voicereply)\<`string`\> \|
+`Promise`\<[`VoiceReply`](server.md#voicereply)\<`string`\>\>
+
 ##### dailyAdmit()
 
 ```ts
@@ -466,9 +547,9 @@ output, and releases the lease so a later retry saves and charges it.
 
 ###### Parameters
 
-| Parameter  | Type                                                                                                                                                                                                                                                                                                                                                                   | Description |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| ...`input` | \[`string`, readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `format`: [`ImageFormat`](index.md#imageformat); `width`: `number`; `height`: `number`; `filename?`: `string`; \}\>[], readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `mimeType`: [`AudioReferenceMimeType`](index.md#audioreferencemimetype); `durationSeconds`: `number`; `filename?`: `string`; \}\>[]\] | -           |
+| Parameter  | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Description |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| ...`input` | \[`string`, readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `format`: [`ImageFormat`](index.md#imageformat); `width`: `number`; `height`: `number`; `filename?`: `string`; \}\>[], readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `mimeType`: [`AudioReferenceMimeType`](index.md#audioreferencemimetype); `durationSeconds`: `number`; `filename?`: `string`; \}\>[], `Readonly`\<\{ `model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`; `steps?`: `number`; `guidance?`: `number`; `durationSeconds?`: `number`; `targetMegapixels?`: `number`; `voiceId?`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `references?`: readonly `Readonly`\<\{ `computerId`: `string`; `path`: `string`; `role?`: `"first-frame"` \| `"last-frame"` \| `"reference"`; \}\>[]; `audioReferences?`: readonly `Readonly`\<\{ `computerId`: `string`; `path`: `string`; `role?`: `"first-frame"` \| `"last-frame"` \| `"reference"`; \}\>[]; \}\>\] | -           |
 
 ###### Returns
 

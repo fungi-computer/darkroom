@@ -1,5 +1,22 @@
 # @fungi.computer/darkroom
 
+## 0.13.0
+
+### Minor Changes
+
+- Changes since 0.12.12:
+
+  - fix(darkroom): tree-shake voice schema imports
+  - fix(darkroom): roster the voice object before resolution
+  - fix(darkroom): isolate voice lookups and request identities
+  - feat(darkroom): retain team preset voices behind shared media hosts
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/puffball@0.24.0
+  - @fungi.computer/agar@0.43.7
+
 ## 0.12.12
 
 ### Patch Changes

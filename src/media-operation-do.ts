@@ -1,6 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 import { z } from "zod";
 import {
+  VoiceOperations,
+  VoiceError,
+  voiceReply,
+  type VoicePort,
+} from "./voice-operations.js";
+import {
   createWorkersAiMediaProvider,
   type MediaAiPort,
 } from "./cloudflare/provider.js";
@@ -45,11 +51,16 @@ export class MediaOperationDO
 {
   protected readonly owner: MediaOperationOwner;
   private readonly dailyMeter: DailyMediaMeter;
+  private readonly voices: VoiceOperations;
   constructor(
     ctx: DurableObjectState,
     env: MediaOperationCloudflareEnvironment,
   ) {
     super(ctx, env);
+    this.voices = new VoiceOperations({
+      sql: ctx.storage.sql,
+      transactionSync: (body) => ctx.storage.transactionSync(body),
+    });
     this.dailyMeter = new DailyMediaMeter({
       sql: ctx.storage.sql,
       transactionSync: (body) => ctx.storage.transactionSync(body),
@@ -101,7 +112,32 @@ export class MediaOperationDO
   }
   /** A host may pin the namespace through its own local lifecycle facts. */
   protected retainedNamespace(): string | null {
-    return null;
+    const name = this.ctx.id.name;
+    return name?.startsWith("media:voices:")
+      ? name.slice("media:voices:".length)
+      : null;
+  }
+  private voiceOwner(): VoiceOperations {
+    if (!this.ctx.id.name?.startsWith("media:voices:") || this.owner.isErased())
+      throw new VoiceError(
+        "VOICE_UNAVAILABLE",
+        "The Team voice library is unavailable.",
+      );
+    return this.voices;
+  }
+  /** Read the voice library in this host-selected Team object. */
+  voicesList(): ReturnType<VoicePort["voicesList"]> {
+    return voiceReply(() => this.voiceOwner().list());
+  }
+  /** Keep one verified preset, idempotently across Apps in this Team. */
+  voicesKeep(
+    input: Parameters<VoicePort["voicesKeep"]>[0],
+  ): ReturnType<VoicePort["voicesKeep"]> {
+    return voiceReply(() => this.voiceOwner().keep(input));
+  }
+  /** Resolve a Team voice only at the server's provider boundary. */
+  voicesResolve(voiceRef: string): ReturnType<VoicePort["voicesResolve"]> {
+    return voiceReply(() => this.voiceOwner().ensureVoice(voiceRef));
   }
   /**
    * A host that overrides `mediaProvider` also overrides this with that

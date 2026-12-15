@@ -298,7 +298,7 @@ describe("providers", () => {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "X-Request-Id": "upscale-retry",
+            "X-Request-Id": "media_request_uuuuuuuuuuuuuuuuuuuuu",
           },
           body: JSON.stringify({
             path: "/print-up.webp",
@@ -367,7 +367,7 @@ describe("providers", () => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Request-Id": "refuse-webp",
+          "X-Request-Id": "media_request_wwwwwwwwwwwwwwwwwwwww",
         },
         body: JSON.stringify({
           path: "/cut.png",

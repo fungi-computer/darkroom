@@ -1,4 +1,8 @@
 import {
+  ownedSqlTables,
+  dropOwnedSqlTables,
+} from "@fungi.computer/puffball/sql-storage";
+import {
   mediaModels,
   mediaRequestedImageFormatSchema,
   type MediaCatalogue,
@@ -6,6 +10,7 @@ import {
 import { defineIdFamily } from "@fungi.computer/cairn/id";
 import {
   mediaGenerationSettingsSchema,
+  mediaSettingsInput,
   validateMediaGenerationSettings,
   type MediaGenerationSettings,
 } from "./index.js";
@@ -711,6 +716,11 @@ export class MediaOperationOwner {
     return record === null ? null : this.project(record);
   }
 
+  /** Shared lifecycle fence, set synchronously before erasure can suspend. */
+  public isErased(): boolean {
+    return this.erased;
+  }
+
   /**
    * A settled operation's retained output and recipe, for a host that lets
    * its owner share it publicly. Null before success or for another namespace,
@@ -844,17 +854,7 @@ export class MediaOperationOwner {
     this.lateDeletes.clear();
     await this.ctx.storage.deleteAlarm();
     // Never deleteAll: it would remove the marker and its facts.
-    const tables = z
-      .array(z.strictObject({ name: z.string() }))
-      .parse(
-        this.ctx.storage.sql
-          .exec(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
-          )
-          .toArray(),
-      );
-    for (const { name } of tables)
-      this.ctx.storage.sql.exec(`DROP TABLE "${name.replaceAll('"', '""')}"`);
+    dropOwnedSqlTables(this.ctx.storage.sql);
     await this.ctx.storage.deleteKeys(
       (await this.ctx.storage.listKeys()).filter(
         (key) => !key.startsWith("botanical:erased"),
@@ -866,11 +866,7 @@ export class MediaOperationOwner {
   /** Read back empty SQL, alarm and retained output with the durable erasure marker. */
   public async readErasure(): Promise<MediaErasureReadback> {
     const keys = await this.ctx.storage.listKeys();
-    const tables = this.ctx.storage.sql
-      .exec(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
-      )
-      .toArray();
+    const tables = ownedSqlTables(this.ctx.storage.sql);
     return {
       clear:
         keys.includes("botanical:erased") &&
@@ -1312,10 +1308,20 @@ export class MediaOperationOwner {
     leaseId: string,
     references: readonly MediaReferenceBytes[],
     audioReferences: readonly MediaAudioReferenceBytes[],
+    settings: MediaGenerationSettings,
   ): Promise<MediaOperationProjection> {
     const record = this.requireRecord();
     if (record.state !== "generating" || record.leaseId !== leaseId)
       throw new MediaOperationError("lease_lost");
+    const prepared = validateMediaGenerationSettings(
+      mediaSettingsInput(settings),
+      this.catalogue(),
+    );
+    if (
+      prepared.model !== record.input.model ||
+      prepared.prompt !== record.input.prompt
+    )
+      throw new MediaOperationError("invalid_input");
     await this.retaining(referenceKeys(record), async () => {
       for (const [index, reference] of references.entries()) {
         await this.env.APP_ARTIFACTS.put(
@@ -1344,12 +1350,25 @@ export class MediaOperationOwner {
       }
     });
     const timestamp = Date.now();
-    this.ctx.storage.sql.exec(
-      "UPDATE hub_media_operation SET background=1, lease_expires_at=?, updated_at=? WHERE singleton=1 AND state='generating' AND lease_id=?",
-      timestamp + this.backgroundLeaseMs,
-      timestamp,
-      leaseId,
-    );
+    this.ctx.storage.transactionSync(() => {
+      // Retaining references suspends; erasure or recovery may have won meanwhile.
+      const current = this.requireRecord();
+      if (current.state !== "generating" || current.leaseId !== leaseId)
+        throw new MediaOperationError("lease_lost");
+      this.ctx.storage.sql.exec(
+        "CREATE TABLE IF NOT EXISTS hub_media_prepared (singleton INTEGER PRIMARY KEY CHECK(singleton=1), settings TEXT NOT NULL) STRICT",
+      );
+      this.ctx.storage.sql.exec(
+        "INSERT OR REPLACE INTO hub_media_prepared (singleton,settings) VALUES (1,?)",
+        JSON.stringify(prepared),
+      );
+      this.ctx.storage.sql.exec(
+        "UPDATE hub_media_operation SET background=1, lease_expires_at=?, updated_at=? WHERE singleton=1 AND state='generating' AND lease_id=?",
+        timestamp + this.backgroundLeaseMs,
+        timestamp,
+        leaseId,
+      );
+    });
     await this.ctx.storage.setAlarm(timestamp);
     return this.project(this.requireRecord());
   }
@@ -1432,9 +1451,17 @@ export class MediaOperationOwner {
           };
         }),
       );
-      // The captured request includes destination authority; providers receive settings only.
+      // Provider inputs were authorized and captured before durable dispatch.
+      // The original request retains the opaque voice for replay identity.
+      const prepared = z
+        .strictObject({ settings: z.string() })
+        .parse(
+          this.ctx.storage.sql
+            .exec("SELECT settings FROM hub_media_prepared WHERE singleton=1")
+            .toArray()[0],
+        );
       const settings = validateMediaGenerationSettings(
-        mediaGenerationSettingsSchema.strip().parse(record.input),
+        this.decodeJson(prepared.settings, mediaGenerationSettingsSchema),
         this.catalogue(),
       );
       const controller = new AbortController();

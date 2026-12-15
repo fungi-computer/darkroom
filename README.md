@@ -11,6 +11,29 @@ flowchart LR
   Darkroom --> DO[(Operation record)]
 ```
 
+## Saved preset voices
+
+The speech catalog contains twelve premade voices verified against recorded
+Unified Billing responses. `test/fixtures/voices` holds the sanitized listing,
+requests and MP3 recordings; tests replay those bytes without provider keys.
+
+Hosts can supply `voices: openVoiceLibrary(admittedTeamId, env.MEDIA_OPERATION)`
+to `createMediaService`. `GET /voices/list` and `POST /voices/keep` (body
+`{ "presetId": "<catalog voice id>" }`) return an accepted/refused reply. Keep
+reuses one opaque `voiceRef` per preset in that Team. Apps never receive the
+private recipe or provider routing. Generation accepts this reference in
+`settings.voiceId`; the host resolves it before dispatch and captures the
+resolved settings for the durable alarm. Retried saves use retained audio and do
+not resolve or charge again.
+
+The library uses `media:voices:<Team>` in the existing Media namespace. Hosts
+with Team erasure must register `voiceLibraryRequestId(admittedTeamId)` in their
+Media roster before accessing it. Hub does this through the existing
+`beforeAdmit` hook. The library shares Media's permanent erasure fence,
+including concurrent writes and object eviction. Preset selection itself makes
+no provider call and holds no generation quota slot; speech keeps its existing
+metering.
+
 ## Quick start
 
 Save this as `worker.ts`. TypeScript hosts use
@@ -95,9 +118,13 @@ Run `npx wrangler dev --local`, then:
 ```sh
 curl http://localhost:8787/models
 curl http://localhost:8787/generate \
-  -H 'Content-Type: application/json' -H 'X-Request-Id: first-picture' \
+  -H 'Content-Type: application/json' -H 'X-Request-Id: media_request_111111111111111111111' \
   -d '{"path":"picture.gif","settings":{"model":"@cf/black-forest-labs/flux-1-schnell","prompt":"a quiet greenhouse","width":1024,"height":768}}'
 ```
+
+The shared server requires `media_request_` followed by 21 lowercase letters or
+digits, the Agar request-ID grammar. Voice-library names are never generation
+request IDs. A missing saved-voice lookup reads without creating tables.
 
 Repeat the same request to replay its saved result. Change the input with the
 same ID and the service returns 409. This example admits one local owner. Add

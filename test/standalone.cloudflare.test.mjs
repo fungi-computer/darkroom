@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { listMediaModels } from "../dist/index.js";
 import { imageBytes } from "./standalone.worker.mjs";
 
-const requestId = "standalone-retry";
+const requestId = "media_request_000000000000000000001";
 const body = {
   path: "greenhouse.gif",
   settings: {
@@ -105,7 +105,7 @@ it("retains native output across DO eviction and retries without another provide
 });
 
 it("adopts native output after acknowledgement loss and owner restart", async () => {
-  const id = "standalone-output-gap";
+  const id = "media_request_000000000000000000002";
   const input = { ...body, path: "recovered-greenhouse.gif" };
   const before = await env.PROOF.get("provider-count");
   const expectedCalls = (before === null ? 0 : Number(await before.text())) + 1;
@@ -173,7 +173,7 @@ it("writes enriched bytes through the actual generation destination and reports 
   );
   await env.PROOF.put("provider-image", original);
   try {
-    const id = "native-enriched-write";
+    const id = "media_request_000000000000000000003";
     const path = "enriched.png";
     const response = await generate({ ...body, path }, id);
     expect(response.status).toBe(200);
@@ -226,7 +226,7 @@ describe("R2 references and destination", () => {
     const before = await providerCalls();
     const response = await generate(
       withReference("with-reference.gif", stored),
-      "r2-reference-read",
+      "media_request_000000000000000000004",
     );
     expect(response.status).toBe(200);
     expect(await providerCalls()).toBe(before + 1);
@@ -239,8 +239,12 @@ describe("R2 references and destination", () => {
     await env.OUTPUTS.put(referenceKey, referenceBytes);
     // Control: the same reference under the admitted destination id is accepted.
     expect(
-      (await generate(withReference("control-b.gif", stored), "r2-control-b"))
-        .status,
+      (
+        await generate(
+          withReference("control-b.gif", stored),
+          "media_request_000000000000000000005",
+        )
+      ).status,
     ).toBe(200);
     const before = await providerCalls();
     const response = await generate(
@@ -248,7 +252,7 @@ describe("R2 references and destination", () => {
         ...stored,
         computerId: "someone-else",
       }),
-      "r2-reference-wrong-destination",
+      "media_request_000000000000000000006",
     );
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ stage: "settings" });
@@ -260,8 +264,12 @@ describe("R2 references and destination", () => {
     await env.OUTPUTS.put(referenceKey, referenceBytes);
     // Control: a stored, in-limit reference is accepted by the same host.
     expect(
-      (await generate(withReference("control-c.gif", stored), "r2-control-c"))
-        .status,
+      (
+        await generate(
+          withReference("control-c.gif", stored),
+          "media_request_000000000000000000007",
+        )
+      ).status,
     ).toBe(200);
     await env.OUTPUTS.put(
       "references/too-big.gif",
@@ -269,8 +277,8 @@ describe("R2 references and destination", () => {
     );
     const before = await providerCalls();
     for (const [id, path] of [
-      ["r2-reference-missing", "references/absent.gif"],
-      ["r2-reference-oversized", "references/too-big.gif"],
+      ["media_request_000000000000000000008", "references/absent.gif"],
+      ["media_request_000000000000000000009", "references/too-big.gif"],
     ]) {
       const response = await generate(
         withReference(`${id}.gif`, { computerId: "outputs", path }),
@@ -287,12 +295,103 @@ describe("R2 references and destination", () => {
     await env.OUTPUTS.put(referenceKey, referenceBytes);
     const input = withReference("results/from-reference.gif", stored);
     const before = await providerCalls();
-    expect((await generate(input, "r2-output-retry")).status).toBe(200);
+    expect(
+      (await generate(input, "media_request_000000000000000000010")).status,
+    ).toBe(200);
     const object = await env.OUTPUTS.get("results/from-reference.gif");
     expect(new Uint8Array(await object.arrayBuffer())).toEqual(imageBytes);
     expect(object.httpMetadata.contentType).toBe("image/gif");
     expect(await providerCalls()).toBe(before + 1);
-    expect((await generate(input, "r2-output-retry")).status).toBe(200);
+    expect(
+      (await generate(input, "media_request_000000000000000000010")).status,
+    ).toBe(200);
     expect(await providerCalls()).toBe(before + 1);
   });
+});
+
+it("keeps Team voice identities across native RPC and eviction without crossing Teams or exposing provider ids", async () => {
+  const first = env.MEDIA_OPERATION.getByName("media:voices:voice-team-one");
+  const second = env.MEDIA_OPERATION.getByName("media:voices:voice-team-two");
+  const presetId = "JBFqnCBsd6RMkjVDRZzb";
+  const selections = await Promise.all(
+    Array.from({ length: 12 }, (_, i) =>
+      first.voicesKeep({ presetId, createdBy: `member-${i}` }),
+    ),
+  );
+  expect(selections.every((reply) => reply.kind === "accepted")).toBe(true);
+  const kept = selections[0];
+  expect(kept.kind).toBe("accepted");
+  const voiceRef = kept.value.voiceRef;
+  expect(new Set(selections.map((reply) => reply.value.voiceRef)).size).toBe(1);
+  expect(JSON.stringify(kept)).not.toContain(presetId);
+  await evictDurableObject(first);
+  expect(await first.voicesList()).toEqual({
+    kind: "accepted",
+    value: [kept.value],
+  });
+  expect(await first.voicesResolve(voiceRef)).toEqual({
+    kind: "accepted",
+    value: presetId,
+  });
+  expect(await second.voicesResolve(voiceRef)).toMatchObject({
+    kind: "refused",
+    code: "VOICE_NOT_FOUND",
+  });
+  expect(
+    await first.voicesKeep({ presetId: "not-listed", createdBy: "member" }),
+  ).toMatchObject({ kind: "refused", code: "INVALID_ARGUMENT" });
+  const operation = env.MEDIA_OPERATION.getByName("media:not-a-voice-library");
+  expect(await operation.voicesList()).toMatchObject({
+    kind: "refused",
+    code: "VOICE_UNAVAILABLE",
+  });
+});
+
+it("erases the voice library through the existing media roster contract and cannot resurrect after eviction", async () => {
+  const namespace = "voice-team-erased";
+  const requestId = `voices:${namespace}`;
+  const library = env.MEDIA_OPERATION.getByName(`media:${requestId}`);
+  expect(
+    (
+      await library.voicesKeep({
+        presetId: "JBFqnCBsd6RMkjVDRZzb",
+        createdBy: "member",
+      })
+    ).kind,
+  ).toBe("accepted");
+  expect(
+    await runInDurableObject(library, (instance) => {
+      try {
+        instance.preflightErasure("another-team", "voices:voice-team-erased");
+        return false;
+      } catch (cause) {
+        return (
+          cause instanceof Error && cause.message.includes("scope mismatch")
+        );
+      }
+    }),
+  ).toBe(true);
+  await library.preflightErasure(namespace, requestId);
+  await Promise.all([
+    library.voicesKeep({
+      presetId: "EXAVITQu4vr4xnSDxMaL",
+      createdBy: "member",
+    }),
+    library.erase(namespace, requestId),
+  ]);
+  expect(await library.readErasure()).toMatchObject({ clear: true });
+  expect(
+    await library.voicesKeep({
+      presetId: "JBFqnCBsd6RMkjVDRZzb",
+      createdBy: "member",
+    }),
+  ).toMatchObject({ kind: "refused", code: "VOICE_UNAVAILABLE" });
+  await evictDurableObject(library);
+  expect(
+    await library.voicesKeep({
+      presetId: "JBFqnCBsd6RMkjVDRZzb",
+      createdBy: "member",
+    }),
+  ).toMatchObject({ kind: "refused", code: "VOICE_UNAVAILABLE" });
+  expect(await library.readErasure()).toMatchObject({ clear: true });
 });

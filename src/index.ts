@@ -1,4 +1,6 @@
 import { readResponseBytes } from "./preview-response.js";
+import { voiceRefSchema } from "./voice-operations.js";
+export { voiceSchema, voiceRefSchema, type Voice } from "./voice-operations.js";
 import * as z from "zod";
 import { reportCatchFailure } from "./failure.js";
 import type { MediaAudioReferenceBytes } from "./audio-reference-types.js";
@@ -695,9 +697,13 @@ function normalizeAudioSettings<Reference>(
     if (input.durationSeconds !== undefined)
       throw new MediaSettingsError(`${model.id} does not take a duration`);
     const voiceId = input.voiceId ?? audio.defaultVoiceId;
-    if (voiceId === null || !audio.voices.some((voice) => voice.id === voiceId))
+    if (
+      voiceId === null ||
+      (!audio.voices.some((voice) => voice.id === voiceId) &&
+        !voiceRefSchema.safeParse(voiceId).success)
+    )
       throw new MediaSettingsError(
-        `${model.id} accepts only these voices: ${audio.voices.map((voice) => voice.id).join(", ")}`,
+        "Choose a preset voice from the list or a saved character voice.",
       );
     normalized.voiceId = voiceId;
     return Object.freeze(normalized);

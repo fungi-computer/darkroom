@@ -8,6 +8,13 @@ import {
 import { resolveMediaAudioReferences } from "./audio-references.js";
 import { estimate } from "./cloudflare/provider.js";
 import { mediaModels } from "./model-catalog.js";
+import {
+  voiceRefSchema,
+  voiceResolveReplySchema,
+  voiceLibraryRequestId,
+  VoiceResolutionError,
+  callVoice,
+} from "./voice-operations.js";
 import { executeMediaOperation } from "./media-operation.js";
 import type { MediaExecution } from "./media-operation-contract.js";
 import { MediaExecutionError } from "./execution-error.js";
@@ -36,7 +43,10 @@ export function runMediaGeneration(
   return Effect.gen(function* () {
     const settings = yield* Effect.try({
       try: () => validateMediaGenerationSettings(request.settings, catalogue),
-      catch: () => new MediaSettingsError("invalid generation settings"),
+      catch: (cause) =>
+        cause instanceof MediaSettingsError
+          ? cause
+          : new MediaSettingsError("Invalid generation settings."),
     });
     if (
       request.outputFormat !== undefined &&
@@ -83,6 +93,45 @@ export function runMediaGeneration(
       },
       generation: {
         prepare: async () => {
+          let dispatchSettings = settings;
+          if (
+            settings.voiceId !== undefined &&
+            voiceRefSchema.safeParse(settings.voiceId).success
+          ) {
+            const voices = host.voices;
+            const voiceRef = settings.voiceId;
+            if (voices === undefined)
+              throw new VoiceResolutionError({
+                kind: "refused",
+                code: "VOICE_UNAVAILABLE",
+                message:
+                  "Saved character voices are unavailable on this media host.",
+              });
+            // The native voice object also owns lifecycle state: roster it before any RPC can open it.
+            try {
+              await host.beforeAdmit?.(
+                voiceLibraryRequestId(host.scope.namespace),
+              );
+            } catch (cause) {
+              throw new MediaExecutionError("generation-authorization", {
+                cause,
+              });
+            }
+            const resolved = await callVoice(
+              () => voices.voicesResolve(voiceRef),
+              (wire) => voiceResolveReplySchema.parse(wire),
+            );
+            if (resolved.kind === "refused")
+              throw new VoiceResolutionError(resolved);
+            dispatchSettings = validateMediaGenerationSettings(
+              {
+                model: settings.model,
+                prompt: settings.prompt,
+                voiceId: resolved.value,
+              },
+              catalogue,
+            );
+          }
           const references = await resolveMediaReferences(
             settings,
             {
@@ -120,12 +169,13 @@ export function runMediaGeneration(
             });
           }
           return {
+            settings: dispatchSettings,
             costMilliunits,
             references,
             audioReferences,
             run: (runSignal?: AbortSignal) =>
               host.provider(
-                settings,
+                dispatchSettings,
                 references,
                 runSignal,
                 request.outputFormat,

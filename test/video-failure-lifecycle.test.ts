@@ -24,6 +24,7 @@ describe("background video diagnostic contract", () => {
   it.each(["dispatch", "download", "safety", "credits"])(
     "retains a %s diagnostic through alarm, restart and HTTP replay without redispatch",
     async (failureKind) => {
+      const requestId = mediaRequestIds.request.generate();
       const marker = "synthetic-private-background-video-details";
       const failure = new Error(
         failureKind === "credits"
@@ -104,7 +105,7 @@ describe("background video diagnostic contract", () => {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "X-Request-Id": `video-${failureKind}`,
+            "X-Request-Id": requestId,
           },
           body: JSON.stringify({ settings, path: "generated/fern.mp4" }),
         };

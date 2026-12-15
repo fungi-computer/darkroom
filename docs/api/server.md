@@ -214,6 +214,18 @@ erasure.
 `string`; `bytes`: `number`; `format`: `string`; `costMilliunits`: `number`; \}
 \| `null`; `createdAt`: `number`; `updatedAt`: `number`; \}\> \| `null`
 
+##### isErased()
+
+```ts
+isErased(): boolean;
+```
+
+Shared lifecycle fence, set synchronously before erasure can suspend.
+
+###### Returns
+
+`boolean`
+
 ##### readShare()
 
 ```ts
@@ -507,7 +519,8 @@ Pin the admitted price and begin the generation lease.
 dispatchInBackground(
    leaseId,
    references,
-   audioReferences
+   audioReferences,
+   settings
 ): Promise<Readonly<{
   operationId: string;
   requestId: string;
@@ -557,6 +570,7 @@ output, and releases the lease so a later retry saves and charges it.
 | `leaseId`         | `string`                                                                                                                                                                           |
 | `references`      | readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `format`: [`ImageFormat`](index.md#imageformat); `width`: `number`; `height`: `number`; `filename?`: `string`; \}\>[]               |
 | `audioReferences` | readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `mimeType`: [`AudioReferenceMimeType`](index.md#audioreferencemimetype); `durationSeconds`: `number`; `filename?`: `string`; \}\>[] |
+| `settings`        | [`MediaGenerationSettings`](index.md#mediagenerationsettings)                                                                                                                      |
 
 ###### Returns
 
@@ -912,6 +926,136 @@ Release preparation or refused admission so the same request can retry.
 
 [`MediaOperationProjection`](#mediaoperationprojection)
 
+---
+
+### VoiceError
+
+A bounded refusal that the host can expose without provider credentials.
+
+#### Extends
+
+- `Error`
+
+#### Constructors
+
+##### Constructor
+
+```ts
+new VoiceError(code, message): VoiceError;
+```
+
+###### Parameters
+
+| Parameter | Type                                                                 | Description                                         |
+| --------- | -------------------------------------------------------------------- | --------------------------------------------------- |
+| `code`    | `"INVALID_ARGUMENT"` \| `"VOICE_NOT_FOUND"` \| `"VOICE_UNAVAILABLE"` | Stable reason the selection or library was refused. |
+| `message` | `string`                                                             | -                                                   |
+
+###### Returns
+
+[`VoiceError`](#voiceerror)
+
+###### Overrides
+
+```ts
+Error.constructor;
+```
+
+#### Properties
+
+##### code
+
+```ts
+readonly code: "INVALID_ARGUMENT" | "VOICE_NOT_FOUND" | "VOICE_UNAVAILABLE";
+```
+
+Stable reason the selection or library was refused.
+
+---
+
+### VoiceOperations
+
+Preset identity, reuse and routing, shared unchanged by Hub and Oyster.
+
+#### Constructors
+
+##### Constructor
+
+```ts
+new VoiceOperations(storage, now?): VoiceOperations;
+```
+
+###### Parameters
+
+| Parameter | Type                            | Default value |
+| --------- | ------------------------------- | ------------- |
+| `storage` | [`VoiceStorage`](#voicestorage) | `undefined`   |
+| `now`     | () => `number`                  | `Date.now`    |
+
+###### Returns
+
+[`VoiceOperations`](#voiceoperations)
+
+#### Methods
+
+##### list()
+
+```ts
+list(): readonly object[];
+```
+
+List saved voices without exposing provider ids or recipes.
+
+###### Returns
+
+readonly `object`[]
+
+##### keep()
+
+```ts
+keep(input): object;
+```
+
+Reuse one verified preset per Team, across characters and installations.
+
+###### Parameters
+
+| Parameter         | Type                                               | Description                                              |
+| ----------------- | -------------------------------------------------- | -------------------------------------------------------- |
+| `input`           | \{ `presetId`: `string`; `createdBy`: `string`; \} | -                                                        |
+| `input.presetId`  | `string`                                           | One supported preset from the model catalog.             |
+| `input.createdBy` | `string`                                           | Identity supplied by the admitted host, never by an App. |
+
+###### Returns
+
+| Name         | Type                                         | Default value    | Description                                                         |
+| ------------ | -------------------------------------------- | ---------------- | ------------------------------------------------------------------- |
+| `voiceRef`   | `CairnId`\<`"media-voice"`, `"voice"`, `1`\> | `voiceRefSchema` | Opaque identity shared by characters in this Team.                  |
+| `kind`       | `"preset"`                                   | -                | Preset recipe kind.                                                 |
+| `label`      | `string`                                     | -                | Short name shown in the character editor.                           |
+| `samplePath` | `string` \| `null`                           | -                | Optional saved sample in the Prints library.                        |
+| `createdAt`  | `number`                                     | -                | Creation time in Unix milliseconds.                                 |
+| `lastUsedAt` | `number` \| `null`                           | -                | Last dispatch preparation in Unix milliseconds, or null before use. |
+| `status`     | `"active"` \| `"parked"` \| `"suspended"`    | -                | Whether the saved voice can be used.                                |
+
+##### ensureVoice()
+
+```ts
+ensureVoice(voiceRef): string;
+```
+
+Resolve immediately before dispatch; no App chooses a provider route.
+
+###### Parameters
+
+| Parameter  | Type     |
+| ---------- | -------- |
+| `voiceRef` | `string` |
+
+###### Returns
+
+`string`
+
 ## Type Aliases
 
 ### DailyMediaMeterStorage
@@ -1018,6 +1162,21 @@ type MediaBindingCall = z.output<typeof mediaBindingCallSchema>;
 ```
 
 Parsed call consumed by host admission and transport.
+
+---
+
+### MediaVoiceBindingCall
+
+```ts
+type MediaVoiceBindingCall = Extract<
+  MediaBindingCall,
+  {
+    operation: "voices.list" | "voices.keep";
+  }
+>;
+```
+
+A voice request carries no Computer, actor or Team authority.
 
 ---
 
@@ -1781,6 +1940,7 @@ Customer-visible refusal text owned by a metered host.
 
 ```ts
 type MediaServiceHost = Readonly<{
+  voices?: VoicePort;
   scope: MediaScope;
   operations: {
      getByName: MediaOperation;
@@ -1880,6 +2040,72 @@ type MediaOperationErasure = MediaErasure &
 ```
 
 Erasure of one generation, with what happened to its destination file.
+
+---
+
+### VoiceReply
+
+```ts
+type VoiceReply<T> =
+  | Readonly<{
+      kind: "accepted";
+      value: T;
+    }>
+  | z.output<typeof voiceRefusalSchema>;
+```
+
+A serializable voice operation result.
+
+#### Type Parameters
+
+| Type Parameter |
+| -------------- |
+| `T`            |
+
+---
+
+### VoicePort
+
+```ts
+type VoicePort = Readonly<{
+  voicesList:
+    VoiceReply<readonly object[]> | Promise<VoiceReply<readonly object[]>>;
+  voicesKeep:
+    | VoiceReply<{
+        voiceRef: CairnId<"media-voice", "voice", 1>;
+        kind: "preset";
+        label: string;
+        samplePath: string | null;
+        createdAt: number;
+        lastUsedAt: number | null;
+        status: "active" | "parked" | "suspended";
+      }>
+    | Promise<
+        VoiceReply<{
+          voiceRef: CairnId<"media-voice", "voice", 1>;
+          kind: "preset";
+          label: string;
+          samplePath: string | null;
+          createdAt: number;
+          lastUsedAt: number | null;
+          status: "active" | "parked" | "suspended";
+        }>
+      >;
+  voicesResolve: VoiceReply<string> | Promise<VoiceReply<string>>;
+}>;
+```
+
+Trusted host RPC port to the already selected Team voice object.
+
+---
+
+### VoiceStorage
+
+```ts
+type VoiceStorage = Pick<MediaOperationStorage, "sql" | "transactionSync">;
+```
+
+SQLite in the host-selected Team object, never selected by a guest request.
 
 ## Variables
 
@@ -2144,6 +2370,15 @@ const mediaBindingCallSchema: ZodDiscriminatedUnion<[ZodObject<{
         durationSeconds: ...;
      }, $strict>>;
   }, $strict>], "kind">;
+}, $strict>, ZodObject<{
+  operation: ZodLiteral<"voices.list">;
+  input: ZodObject<{
+  }, $strict>;
+}, $strict>, ZodObject<{
+  operation: ZodLiteral<"voices.keep">;
+  input: ZodObject<{
+     presetId: ZodString;
+  }, $strict>;
 }, $strict>], "operation">;
 ```
 
@@ -2351,6 +2586,29 @@ const mediaRequestSchema: ZodObject<{
 
 Decode relative service generation input. Identity comes from the host.
 
+---
+
+### voiceRefusalSchema
+
+```ts
+const voiceRefusalSchema: ZodObject<
+  {
+    kind: ZodLiteral<"refused">;
+    code: ZodEnum<{
+      INVALID_ARGUMENT: "INVALID_ARGUMENT";
+      VOICE_NOT_FOUND: "VOICE_NOT_FOUND";
+      VOICE_UNAVAILABLE: "VOICE_UNAVAILABLE";
+      HOST_FAILURE: "HOST_FAILURE";
+    }>;
+    message: ZodString;
+  },
+  $strict
+>;
+```
+
+Refusals cross RPC as data, preserving their cause through native Error
+serialization.
+
 ## Functions
 
 ### estimateMediaModel()
@@ -2433,6 +2691,27 @@ Billing units for validated settings; video bills its requested length.
 
 ---
 
+### mediaVoiceBindingRequest()
+
+```ts
+function mediaVoiceBindingRequest(call, signal?): Request;
+```
+
+Shared transport mapping for host-admitted voice calls.
+
+#### Parameters
+
+| Parameter | Type                                              |
+| --------- | ------------------------------------------------- |
+| `call`    | [`MediaVoiceBindingCall`](#mediavoicebindingcall) |
+| `signal?` | `AbortSignal`                                     |
+
+#### Returns
+
+`Request`
+
+---
+
 ### parseMediaBindingCall()
 
 ```ts
@@ -2504,6 +2783,16 @@ function parseMediaBindingCall(raw):
                     durationSeconds?: number;
                   };
                 };
+          }
+        | {
+            operation: "voices.list";
+            input: Record<string, never>;
+          }
+        | {
+            operation: "voices.keep";
+            input: {
+              presetId: string;
+            };
           };
     }>
   | Readonly<{
@@ -2542,7 +2831,9 @@ Parsing and model refusal stay shared; authorization remains host-owned.
 `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{
 `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \|
 `"elevenlabs/music-v2"`; `prompt`: `string`; `voiceId?`: `string`;
-`durationSeconds?`: `number`; \}; \}; \}; \}\> \| `Readonly`\<\{ `kind`:
+`durationSeconds?`: `number`; \}; \}; \} \| \{ `operation`: `"voices.list"`;
+`input`: `Record`\<`string`, `never`\>; \} \| \{ `operation`: `"voices.keep"`;
+`input`: \{ `presetId`: `string`; \}; \}; \}\> \| `Readonly`\<\{ `kind`:
 `"refused"`; `result`: `JSONType`; \}\>
 
 ---
@@ -2578,11 +2869,11 @@ Decode bounded service replies once for both MEDIA host bindings.
 
 #### Parameters
 
-| Parameter    | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `input`      | \| \{ `operation`: `"models"`; `input`: `Record`\<`string`, `never`\>; \} \| \{ `operation`: `"generate"`; `input`: \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `references?`: `object`[]; `width`: `number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"` \| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \| `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"` \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \}; \} \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`; `voiceId?`: `string`; `durationSeconds?`: `number`; \}; \}; \} |
-| `computerId` | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `response`   | `Response`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Parameter    | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `input`      | \| \{ `operation`: `"models"`; `input`: `Record`\<`string`, `never`\>; \} \| \{ `operation`: `"generate"`; `input`: \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `references?`: `object`[]; `width`: `number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"` \| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \| `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"` \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \}; \} \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`; `voiceId?`: `string`; `durationSeconds?`: `number`; \}; \}; \} \| \{ `operation`: `"voices.list"`; `input`: `Record`\<`string`, `never`\>; \} \| \{ `operation`: `"voices.keep"`; `input`: \{ `presetId`: `string`; \}; \} |
+| `computerId` | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `response`   | `Response`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 #### Returns
 
@@ -2871,7 +3162,113 @@ access.
 
 `Hono`\<`BlankEnv`, `BlankSchema`, `"/"`\>
 
+---
+
+### voiceReply()
+
+```ts
+function voiceReply<T>(operation): VoiceReply<T>;
+```
+
+Preserve expected refusals and log unexpected failures once with a public
+reference.
+
+#### Type Parameters
+
+| Type Parameter |
+| -------------- |
+| `T`            |
+
+#### Parameters
+
+| Parameter   | Type      |
+| ----------- | --------- |
+| `operation` | () => `T` |
+
+#### Returns
+
+[`VoiceReply`](#voicereply)\<`T`\>
+
+---
+
+### voiceStoreName()
+
+```ts
+function voiceStoreName(namespace): string;
+```
+
+Team object address, derived only from host-admitted namespace identity.
+
+#### Parameters
+
+| Parameter   | Type     |
+| ----------- | -------- |
+| `namespace` | `string` |
+
+#### Returns
+
+`string`
+
+---
+
+### voiceLibraryRequestId()
+
+```ts
+function voiceLibraryRequestId(namespace): string;
+```
+
+Stable resource identity used by the existing media erasure roster.
+
+#### Parameters
+
+| Parameter   | Type     |
+| ----------- | -------- |
+| `namespace` | `string` |
+
+#### Returns
+
+`string`
+
+---
+
+### openVoiceLibrary()
+
+```ts
+function openVoiceLibrary(namespace, objects): VoicePort;
+```
+
+Adapt either host's native namespace without opening an object until it is used.
+
+#### Parameters
+
+| Parameter   | Type                                                        |
+| ----------- | ----------------------------------------------------------- |
+| `namespace` | `string`                                                    |
+| `objects`   | `Readonly`\<\{ `getByName`: [`VoicePort`](#voiceport); \}\> |
+
+#### Returns
+
+[`VoicePort`](#voiceport)
+
 ## References
+
+### voiceSchema
+
+Re-exports [voiceSchema](index.md#voiceschema)
+
+---
+
+### voiceRefSchema
+
+Re-exports [voiceRefSchema](index.md#voicerefschema)
+
+---
+
+### Voice
+
+Re-exports [Voice](index.md#voice)
+
+---
 
 ### MediaExecutionError
 

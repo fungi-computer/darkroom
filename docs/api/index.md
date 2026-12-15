@@ -913,6 +913,16 @@ limit.
 
 `Promise`\<`Response`\>
 
+---
+
+### Voice
+
+```ts
+type Voice = z.output<typeof voiceSchema>;
+```
+
+Safe Team voice metadata.
+
 ## Variables
 
 ### MAX\_AUDIO\_REFERENCE\_BYTES
@@ -2327,6 +2337,50 @@ const imageResizeSettingsSchema: ZodLazy<
 ```
 
 Resize options for private App previews; source bytes are always decoded.
+
+---
+
+### voiceSchema
+
+```ts
+const voiceSchema: ZodObject<
+  {
+    voiceRef: ZodType<
+      CairnId<"media-voice", "voice", 1>,
+      string,
+      $ZodTypeInternals<CairnId<"media-voice", "voice", 1>, string>
+    >;
+    kind: ZodLiteral<"preset">;
+    label: ZodString;
+    samplePath: ZodNullable<ZodString>;
+    createdAt: ZodNumber;
+    lastUsedAt: ZodNullable<ZodNumber>;
+    status: ZodEnum<{
+      active: "active";
+      parked: "parked";
+      suspended: "suspended";
+    }>;
+  },
+  $strict
+>;
+```
+
+The Team voice projection available to Apps; provider routing remains private.
+
+---
+
+### voiceRefSchema
+
+```ts
+const voiceRefSchema: ZodType<
+  CairnId<"media-voice", "voice", 1>,
+  string,
+  $ZodTypeInternals<CairnId<"media-voice", "voice", 1>, string>
+> = ids.voice.schema;
+```
+
+Host-owned identity of a Team voice; provider identities never identify a
+character.
 
 ## Functions
 

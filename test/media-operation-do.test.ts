@@ -1,3 +1,7 @@
+import {
+  mediaGenerationSettingsSchema,
+  validateMediaGenerationSettings,
+} from "../src/index.js";
 import sharp from "sharp";
 import { inspect } from "node:util";
 import * as Redacted from "effect/Redacted";
@@ -39,7 +43,10 @@ const refusalMessages = {
   daily_limit_reached: "Your studio is at its daily limit.",
 };
 
-function admit(owner: MediaOperationOwner, requestId = "request-a") {
+function admit(
+  owner: MediaOperationOwner,
+  requestId = "media_request_aaaaaaaaaaaaaaaaaaaaa",
+) {
   return owner.admit("actor-a", coordinates, requestId, request);
 }
 
@@ -87,6 +94,9 @@ function execute(
     generation: {
       prepare: () =>
         Promise.resolve({
+          settings: validateMediaGenerationSettings(
+            mediaGenerationSettingsSchema.strip().parse(request),
+          ),
           costMilliunits: 125,
           references: [],
           audioReferences: [],
@@ -137,7 +147,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       const decision = test.owner.admit(
         "actor-a",
         { namespace: "studio", owner: "illustrator" },
-        "request-a",
+        "media_request_aaaaaaaaaaaaaaaaaaaaa",
         request,
       );
       expect(decision.operation).toMatchObject({
@@ -188,7 +198,7 @@ describe("MediaOperationOwner internal durable owner", () => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Request-Id": "request-a",
+          "X-Request-Id": "media_request_aaaaaaaaaaaaaaaaaaaaa",
         },
         body: JSON.stringify({
           path: request.path,
@@ -220,13 +230,26 @@ describe("MediaOperationOwner internal durable owner", () => {
   afterEach(() => vi.useRealTimers());
 
   it("erases only the namespace's named operation through its owner and reads back", async () => {
-    const test = fixture(":memory:", new Map(), undefined, "media:request-a");
+    const test = fixture(
+      ":memory:",
+      new Map(),
+      undefined,
+      "media:media_request_aaaaaaaaaaaaaaaaaaaaa",
+    );
     try {
       admit(test.owner);
       expect(() =>
-        test.owner.preflightErasure("another-team", "request-a"),
+        test.owner.preflightErasure(
+          "another-team",
+          "media_request_aaaaaaaaaaaaaaaaaaaaa",
+        ),
       ).toThrow("scope mismatch");
-      expect(test.owner.preflightErasure("team-a", "request-a")).toMatchObject({
+      expect(
+        test.owner.preflightErasure(
+          "team-a",
+          "media_request_aaaaaaaaaaaaaaaaaaaaa",
+        ),
+      ).toMatchObject({
         erased: false,
       });
       const erased = {
@@ -235,8 +258,12 @@ describe("MediaOperationOwner internal durable owner", () => {
         writtenSha256: null,
         abandonedGeneration: false,
       };
-      expect(await test.owner.erase("team-a", "request-a")).toEqual(erased);
-      expect(await test.owner.erase("team-a", "request-a")).toEqual(erased);
+      expect(
+        await test.owner.erase("team-a", "media_request_aaaaaaaaaaaaaaaaaaaaa"),
+      ).toEqual(erased);
+      expect(
+        await test.owner.erase("team-a", "media_request_aaaaaaaaaaaaaaaaaaaaa"),
+      ).toEqual(erased);
       expect(await test.owner.readErasure()).toEqual({ clear: true });
       expect(test.owner.read()).toBeNull();
       expect(() => admit(test.owner)).toThrow();
@@ -247,27 +274,46 @@ describe("MediaOperationOwner internal durable owner", () => {
 
   it("holds an active generation and removes its retained R2 output after completion", async () => {
     const outputs = new Map<string, Uint8Array>();
-    const test = fixture(":memory:", outputs, undefined, "media:request-a");
+    const test = fixture(
+      ":memory:",
+      outputs,
+      undefined,
+      "media:media_request_aaaaaaaaaaaaaaaaaaaaa",
+    );
     try {
       admit(test.owner);
       const lease = await claim(test.owner);
       test.owner.recordEstimate(lease.leaseId, 125);
       await test.owner.recordGenerated(lease.leaseId, generatedBytes, "png");
-      expect(() => test.owner.preflightErasure("team-a", "request-a")).toThrow(
-        "still active",
-      );
+      expect(() =>
+        test.owner.preflightErasure(
+          "team-a",
+          "media_request_aaaaaaaaaaaaaaaaaaaaa",
+        ),
+      ).toThrow("still active");
       test.owner.recordWritten(lease.leaseId, "computer-receipt", {
         bytes: 3,
         format: "png",
       });
       test.owner.recordSucceeded(lease.leaseId, {
-        generationId: "media:request-a",
+        generationId: "media:media_request_aaaaaaaaaaaaaaaaaaaaa",
         bytes: 3,
         format: "png",
         costMilliunits: 125,
       });
-      expect(outputs.has("media-output/v1/media:request-a")).toBe(true);
-      expect((await test.owner.erase("team-a", "request-a")).clear).toBe(true);
+      expect(
+        outputs.has(
+          "media-output/v1/media:media_request_aaaaaaaaaaaaaaaaaaaaa",
+        ),
+      ).toBe(true);
+      expect(
+        (
+          await test.owner.erase(
+            "team-a",
+            "media_request_aaaaaaaaaaaaaaaaaaaaa",
+          )
+        ).clear,
+      ).toBe(true);
       expect(outputs.size).toBe(0);
     } finally {
       test.close();
@@ -280,7 +326,7 @@ describe("MediaOperationOwner internal durable owner", () => {
     expect(admitted.kind).toBe("admitted");
     expect(admitted.operation).toMatchObject({
       operationId: "media-operation-a",
-      requestId: "request-a",
+      requestId: "media_request_aaaaaaaaaaaaaaaaaaaaa",
       namespace: "team-a",
       owner: "installation-a",
       state: "admitted",
@@ -290,25 +336,45 @@ describe("MediaOperationOwner internal durable owner", () => {
     expect(admitted.operation).not.toHaveProperty("leaseId");
     expect(admitted.operation).not.toHaveProperty("writeReceipt");
     expect(
-      test.owner.admit("actor-a", coordinates, "request-a", {
-        ...request,
-        prompt: "a quiet greenhouse",
-      }).kind,
+      test.owner.admit(
+        "actor-a",
+        coordinates,
+        "media_request_aaaaaaaaaaaaaaaaaaaaa",
+        {
+          ...request,
+          prompt: "a quiet greenhouse",
+        },
+      ).kind,
     ).toBe("replayed");
     expect(
-      test.owner.admit("actor-a", coordinates, "request-a", {
-        ...request,
-        steps: 3,
-      }).kind,
+      test.owner.admit(
+        "actor-a",
+        coordinates,
+        "media_request_aaaaaaaaaaaaaaaaaaaaa",
+        {
+          ...request,
+          steps: 3,
+        },
+      ).kind,
     ).toBe("conflict");
     expect(
-      test.owner.admit("other-actor", coordinates, "request-a", request).kind,
+      test.owner.admit(
+        "other-actor",
+        coordinates,
+        "media_request_aaaaaaaaaaaaaaaaaaaaa",
+        request,
+      ).kind,
     ).toBe("conflict");
     expect(
-      test.owner.admit("actor-a", coordinates, "request-a", {
-        ...request,
-        prompt: "different",
-      }).kind,
+      test.owner.admit(
+        "actor-a",
+        coordinates,
+        "media_request_aaaaaaaaaaaaaaaaaaaaa",
+        {
+          ...request,
+          prompt: "different",
+        },
+      ).kind,
     ).toBe("conflict");
     test.close();
   });
@@ -362,7 +428,7 @@ describe("MediaOperationOwner internal durable owner", () => {
     const write = vi.fn(() => Promise.resolve());
     const execution = execute(
       test.owner,
-      "request-a",
+      "media_request_aaaaaaaaaaaaaaaaaaaaa",
       // The generation adapter receives the same signal delivered by the owner.
       run,
       write,
@@ -382,7 +448,7 @@ describe("MediaOperationOwner internal durable owner", () => {
     await expect(
       execute(
         test.owner,
-        "request-a",
+        "media_request_aaaaaaaaaaaaaaaaaaaaa",
         () => Promise.resolve({ bytes: generatedBytes, format: "png" }),
         write,
       ),
@@ -484,12 +550,12 @@ describe("MediaOperationOwner internal durable owner", () => {
     );
     const write = vi.fn(() => Promise.resolve());
     await expect(
-      execute(test.owner, "request-a", run, write),
+      execute(test.owner, "media_request_aaaaaaaaaaaaaaaaaaaaa", run, write),
     ).resolves.toMatchObject({ kind: "succeeded", costMilliunits: 125 });
     expect(run).toHaveBeenCalledOnce();
     expect(write).toHaveBeenCalledWith(generatedBytes);
     expect(test.owner.read()).toMatchObject({
-      requestId: "request-a",
+      requestId: "media_request_aaaaaaaaaaaaaaaaaaaaa",
       state: "written",
     });
     expect(() => test.owner.recordEstimate(stale.leaseId, 125)).toThrow();
@@ -516,7 +582,7 @@ describe("MediaOperationOwner internal durable owner", () => {
         },
       );
       await expect(
-        execute(first.owner, "request-a", run, write),
+        execute(first.owner, "media_request_aaaaaaaaaaaaaaaaaaaaa", run, write),
       ).rejects.toThrow();
       expect(first.owner.read()).toMatchObject({
         state: "generating",
@@ -528,25 +594,40 @@ describe("MediaOperationOwner internal durable owner", () => {
 
       const reopened = fixture(databasePath, outputs);
       await expect(
-        execute(reopened.owner, "request-a", run, write),
+        execute(
+          reopened.owner,
+          "media_request_aaaaaaaaaaaaaaaaaaaaa",
+          run,
+          write,
+        ),
       ).resolves.toMatchObject({ kind: "succeeded", costMilliunits: 125 });
       expect(run).toHaveBeenCalledOnce();
       expect(write).toHaveBeenCalledExactlyOnceWith(generatedBytes);
       expect(reopened.owner.read()).toMatchObject({
         state: "written",
-        requestId: "request-a",
+        requestId: "media_request_aaaaaaaaaaaaaaaaaaaaa",
       });
       expect(
-        reopened.owner.admit("actor-a", coordinates, "request-a", {
-          ...request,
-          computerId: "computer-b",
-        }).kind,
+        reopened.owner.admit(
+          "actor-a",
+          coordinates,
+          "media_request_aaaaaaaaaaaaaaaaaaaaa",
+          {
+            ...request,
+            computerId: "computer-b",
+          },
+        ).kind,
       ).toBe("conflict");
       expect(
-        reopened.owner.admit("actor-a", coordinates, "request-a", {
-          ...request,
-          path: "other.png",
-        }).kind,
+        reopened.owner.admit(
+          "actor-a",
+          coordinates,
+          "media_request_aaaaaaaaaaaaaaaaaaaaa",
+          {
+            ...request,
+            path: "other.png",
+          },
+        ).kind,
       ).toBe("conflict");
       reopened.close();
     } finally {
@@ -624,7 +705,12 @@ describe("MediaOperationOwner internal durable owner", () => {
 
   it("hands its host a succeeded output and recipe to share, for its own namespace only", async () => {
     const outputs = new Map<string, Uint8Array>();
-    const test = fixture(":memory:", outputs, undefined, "media:request-a");
+    const test = fixture(
+      ":memory:",
+      outputs,
+      undefined,
+      "media:media_request_aaaaaaaaaaaaaaaaaaaaa",
+    );
     try {
       admit(test.owner);
       expect(test.owner.readShare("team-a")).toBeNull();
@@ -632,15 +718,15 @@ describe("MediaOperationOwner internal durable owner", () => {
       // Not shareable until settled.
       expect(test.owner.readShare("team-a")).toBeNull();
       test.owner.recordSucceeded(leaseId, {
-        generationId: "media:request-a",
+        generationId: "media:media_request_aaaaaaaaaaaaaaaaaaaaa",
         bytes: 3,
         format: "png",
         costMilliunits: 125,
       });
       expect(test.owner.readShare("team-a")).toEqual({
-        requestId: "request-a",
+        requestId: "media_request_aaaaaaaaaaaaaaaaaaaaa",
         actorUserId: "actor-a",
-        outputKey: "media-output/v1/media:request-a",
+        outputKey: "media-output/v1/media:media_request_aaaaaaaaaaaaaaaaaaaaa",
         contentType: "image/png",
         bytes: 3,
         kind: "image",
@@ -650,9 +736,11 @@ describe("MediaOperationOwner internal durable owner", () => {
         height: 768,
         durationSeconds: null,
       });
-      expect(outputs.get("media-output/v1/media:request-a")).toEqual(
-        generatedBytes,
-      );
+      expect(
+        outputs.get(
+          "media-output/v1/media:media_request_aaaaaaaaaaaaaaaaaaaaa",
+        ),
+      ).toEqual(generatedBytes);
       // Another Team never learns it exists.
       expect(test.owner.readShare("team-b")).toBeNull();
     } finally {
@@ -735,7 +823,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       const test = fixture();
       await execute(
         test.owner,
-        "request-a",
+        "media_request_aaaaaaaaaaaaaaaaaaaaa",
         vi.fn(png),
         vi.fn(() => Promise.resolve()),
         undefined,
@@ -758,7 +846,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       await expect(
         execute(
           test.owner,
-          "request-a",
+          "media_request_aaaaaaaaaaaaaaaaaaaaa",
           run,
           write,
           undefined,
@@ -774,7 +862,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       await expect(
         execute(
           test.owner,
-          "request-a",
+          "media_request_aaaaaaaaaaaaaaaaaaaaa",
           run,
           write,
           undefined,
@@ -797,7 +885,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       await expect(
         execute(
           test.owner,
-          "request-a",
+          "media_request_aaaaaaaaaaaaaaaaaaaaa",
           run,
           write,
           undefined,
@@ -935,7 +1023,7 @@ describe("MediaOperationOwner internal durable owner", () => {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              "X-Request-Id": "request-a",
+              "X-Request-Id": "media_request_aaaaaaaaaaaaaaaaaaaaa",
             },
             body: JSON.stringify({
               path: request.path,
@@ -999,7 +1087,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       await expect(
         execute(
           test.owner,
-          "request-a",
+          "media_request_aaaaaaaaaaaaaaaaaaaaa",
           () => Promise.reject(new Error("provider down")),
           write,
           undefined,
@@ -1032,7 +1120,7 @@ describe("MediaOperationOwner internal durable owner", () => {
         await expect(
           execute(
             test.owner,
-            "request-a",
+            "media_request_aaaaaaaaaaaaaaaaaaaaa",
             run,
             write,
             undefined,
@@ -1089,7 +1177,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       await expect(
         execute(
           test.owner,
-          "request-a",
+          "media_request_aaaaaaaaaaaaaaaaaaaaa",
           run,
           write,
           undefined,
@@ -1107,7 +1195,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       await expect(
         execute(
           test.owner,
-          "request-a",
+          "media_request_aaaaaaaaaaaaaaaaaaaaa",
           run,
           write,
           undefined,
@@ -1160,7 +1248,7 @@ describe("MediaOperationOwner internal durable owner", () => {
           operation: owner,
           actorUserId: "actor-a",
           coordinates,
-          requestId: "video-a",
+          requestId: "media_request_vvvvvvvvvvvvvvvvvvvvv",
           request: input,
           metering,
           destination: {
@@ -1171,6 +1259,9 @@ describe("MediaOperationOwner internal durable owner", () => {
           generation: {
             prepare: () =>
               Promise.resolve({
+                settings: validateMediaGenerationSettings(
+                  mediaGenerationSettingsSchema.strip().parse(input),
+                ),
                 costMilliunits: 75_000,
                 references,
                 audioReferences: [],
@@ -1180,6 +1271,30 @@ describe("MediaOperationOwner internal durable owner", () => {
         }),
       );
     }
+
+    it("refuses disposable background work with no captured provider settings instead of reconstructing them", async () => {
+      const aiRun = vi.fn(() =>
+        Promise.resolve({
+          state: "Completed",
+          result: { video: "https://results.example/unused.mp4" },
+        }),
+      );
+      const test = fixture(":memory:", new Map(), { run: aiRun });
+      const billing = perSecondLedger();
+      const write = vi.fn(() => Promise.resolve());
+      try {
+        expect(await executeVideo(test.owner, billing.metering, write)).toEqual(
+          { kind: "accepted" },
+        );
+        test.context.storage.sql.exec("DELETE FROM hub_media_prepared");
+        await expect(test.owner.alarm()).resolves.toBeUndefined();
+        expect(test.owner.read()).toMatchObject({ state: "interrupted" });
+        expect(aiRun).not.toHaveBeenCalled();
+        expect(write).not.toHaveBeenCalled();
+      } finally {
+        test.close();
+      }
+    });
 
     it("retains a video safety refusal across owner restart and settles its replay at zero units", async () => {
       const marker = "synthetic-private-video-details";
@@ -1219,7 +1334,7 @@ describe("MediaOperationOwner internal durable owner", () => {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "X-Request-Id": "video-a",
+            "X-Request-Id": "media_request_vvvvvvvvvvvvvvvvvvvvv",
           },
           body: JSON.stringify({
             path: videoRequest.path,
@@ -1679,6 +1794,9 @@ it("charges a provider format mismatch durably and never redispatches or refunds
     generation: {
       prepare: () =>
         Promise.resolve({
+          settings: validateMediaGenerationSettings(
+            mediaGenerationSettingsSchema.strip().parse(request),
+          ),
           costMilliunits: 125,
           references: [],
           audioReferences: [],

@@ -1,4 +1,20 @@
+import { mediaRequestIdSchema } from "@fungi.computer/agar/media-request-id";
 import { DailyMediaMeterError } from "./daily-media-meter.js";
+export {
+  VoiceOperations,
+  VoiceError,
+  voiceReply,
+  voiceRefusalSchema,
+  voiceSchema,
+  voiceRefSchema,
+  voiceStoreName,
+  voiceLibraryRequestId,
+  openVoiceLibrary,
+  type Voice,
+  type VoicePort,
+  type VoiceReply,
+  type VoiceStorage,
+} from "./voice-operations.js";
 import { mediaPendingSchema } from "./media-binding.js";
 export { estimateMediaModel } from "./cloudflare/provider.js";
 export {
@@ -9,12 +25,25 @@ export {
   mediaVideoBindingInputSchema,
   parseMediaBindingCall,
   mediaBindingRequest,
+  mediaVoiceBindingRequest,
   readMediaBindingReply,
   type MediaBindingCall,
   type MediaBindingGeneration,
   type MediaBindingRequest,
+  type MediaVoiceBindingCall,
 } from "./media-binding.js";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import {
+  callVoice,
+  VoiceResolutionError,
+  voiceRefusalPolicy,
+  voiceLibraryRequestId,
+  voiceListReplySchema,
+  voiceKeepReplySchema,
+  voicePresetSelectionSchema,
+  type VoicePort,
+} from "./voice-operations.js";
 import { withBillingUnit } from "./model-catalog.js";
 import { z } from "zod";
 import { AppError, describeAppError } from "@fungi.computer/agar/errors";
@@ -114,7 +143,6 @@ export type {
   MediaOperationObject,
 } from "./media-operation-storage.js";
 
-const identifier = z.lazy(() => z.string().min(1).max(256));
 /** Decode relative service generation input. Identity comes from the host. */
 export const mediaRequestSchema = z.strictObject({
   /** Fixed destination or reference file path. */
@@ -175,6 +203,8 @@ export type MediaRefusalMessages = Readonly<
 
 /** Host authority, durable operations, provider, metering and destination access. */
 export type MediaServiceHost = Readonly<{
+  /** The host-selected Team voice object; omitted by custom providers without saved voices. */
+  voices?: VoicePort;
   /** Identity admitted by the host before service construction. */
   scope: MediaScope;
   /** Resolve durable operations by their service-selected name. */
@@ -277,6 +307,22 @@ function failure(
   error: MediaExecutionError | MediaSettingsError,
   refusalMessages?: Readonly<Record<MediaBillingRefusalCode, string>>,
 ): Response {
+  if (
+    error instanceof MediaExecutionError &&
+    error.cause instanceof VoiceResolutionError
+  ) {
+    const refusal = error.cause.refusal;
+    const policy = voiceRefusalPolicy(refusal);
+    return Response.json(
+      {
+        error: refusal.message,
+        stage: error.stage,
+        code: policy.code,
+        retryable: policy.retryable,
+      },
+      { status: policy.status, headers },
+    );
+  }
   if (error instanceof MediaSafetyFilterRefusal)
     return Response.json(
       {
@@ -336,7 +382,11 @@ function failure(
     return Response.json(
       {
         error:
-          "Media generation settings are invalid; check the model, dimensions, steps, and destination.",
+          error instanceof MediaSettingsError
+            ? error.message
+            : error.cause instanceof MediaSettingsError
+              ? error.cause.message
+              : "Invalid generation settings.",
         stage: "settings",
         code: "INVALID_ARGUMENT",
         retryable: false,
@@ -621,6 +671,80 @@ function outcomeResponse(outcome: MediaGenerationOutcome): Response {
 /** Relative HTTP routes; the caller admits identity and supplies destination access. */
 export function createMediaService(host: MediaServiceHost) {
   const app = new Hono();
+  const voices = host.voices;
+  const voiceResponse = (
+    reply:
+      | ReturnType<typeof voiceListReplySchema.parse>
+      | ReturnType<typeof voiceKeepReplySchema.parse>,
+  ) =>
+    Response.json(reply, {
+      status:
+        reply.kind === "accepted" ? 200 : voiceRefusalPolicy(reply).status,
+      headers,
+    });
+  if (voices === undefined) {
+    app.all("/voices/*", () =>
+      voiceResponse({
+        kind: "refused",
+        code: "VOICE_UNAVAILABLE",
+        message: "Saved voices are unavailable on this media host.",
+      }),
+    );
+  } else {
+    app.use(
+      "/voices/*",
+      bodyLimit({
+        maxSize: 4096,
+        onError: () =>
+          voiceResponse({
+            kind: "refused",
+            code: "INVALID_ARGUMENT",
+            message:
+              "This voice request is too large. Choose one preset voice.",
+          }),
+      }),
+    );
+    app.use("/voices/*", async (_context, next) => {
+      try {
+        await host.authorizeGeneration?.();
+        await host.beforeAdmit?.(voiceLibraryRequestId(host.scope.namespace));
+      } catch (cause) {
+        const error = new MediaExecutionError("generation-authorization", {
+          cause,
+        });
+        return host.onFailure?.(error) ?? failure(error, host.refusalMessages);
+      }
+      await next();
+      return;
+    });
+    app.get("/voices/list", async () =>
+      voiceResponse(
+        await callVoice(
+          () => voices.voicesList(),
+          (wire) => voiceListReplySchema.parse(wire),
+        ),
+      ),
+    );
+    app.post("/voices/keep", async (context) => {
+      const body = await readJsonBody(context.req.raw);
+      const input = voicePresetSelectionSchema.safeParse(
+        body.kind === "parsed" ? body.value : null,
+      );
+      if (!input.success)
+        return voiceResponse({
+          kind: "refused",
+          code: "INVALID_ARGUMENT",
+          message: "Choose a preset voice from the list.",
+        });
+      return voiceResponse(
+        await callVoice(
+          () =>
+            voices.voicesKeep({ ...input.data, createdBy: host.scope.actorId }),
+          (wire) => voiceKeepReplySchema.parse(wire),
+        ),
+      );
+    });
+  }
   app.get("/models", () =>
     Response.json(
       (host.catalogue ?? listMediaModels())
@@ -654,7 +778,9 @@ export function createMediaService(host: MediaServiceHost) {
       body.kind === "parsed"
         ? mediaRequestSchema.safeParse(body.value)
         : undefined;
-    const requestId = identifier.safeParse(context.req.header("X-Request-Id"));
+    const requestId = mediaRequestIdSchema.safeParse(
+      context.req.header("X-Request-Id"),
+    );
     if (input?.success !== true || !requestId.success)
       return failure(new MediaSettingsError("invalid request"));
     return Effect.runPromise(

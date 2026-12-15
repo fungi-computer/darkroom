@@ -931,19 +931,62 @@ function minimaxVideoModel(): MediaModel {
 }
 
 /**
- * The one voice Cloudflare's ElevenLabs pages list: every `voice_id` example
- * and request sample on the TTS model pages uses it, and there is no voice
- * listing endpoint on Cloudflare. More voices are added only from a page that
- * lists them.
- * https://developers.cloudflare.com/ai/models/elevenlabs/eleven-v3/
+ * Curated premades listed by the gateway /elevenlabs/v1/voices endpoint and
+ * proven to speak through Unified Billing on 2026-12-15. The sanitized list,
+ * requests, response shapes and MP3s live in test/fixtures/voices. Unlisted
+ * Rachel and Antoni are deliberately excluded even though they also speak.
  */
 const premadeVoices: readonly MediaAudioVoice[] = /* @__PURE__ */ Object.freeze(
   [
-    /* @__PURE__ */ Object.freeze({
+    {
       id: "JBFqnCBsd6RMkjVDRZzb",
-      label: "Default voice",
-    }),
-  ],
+      label: "George \u00b7 Warm, Captivating Storyteller",
+    },
+    {
+      id: "CwhRBWXzGAHq8TQ4Fs17",
+      label: "Roger \u00b7 Laid-Back, Casual, Resonant",
+    },
+    {
+      id: "EXAVITQu4vr4xnSDxMaL",
+      label: "Sarah \u00b7 Mature, Reassuring, Confident",
+    },
+    {
+      id: "pNInz6obpgDQGcFmaJgB",
+      label: "Adam \u00b7 Dominant, Firm",
+    },
+    {
+      id: "IKne3meq5aSn9XLyUdCD",
+      label: "Charlie \u00b7 Deep, Confident, Energetic",
+    },
+    {
+      id: "Xb7hH8MSUJpSbSDYk0k2",
+      label: "Alice \u00b7 Clear, Engaging Educator",
+    },
+    {
+      id: "SOYHLrjzK2X1ezoPC6cr",
+      label: "Harry \u00b7 Fierce Warrior",
+    },
+    {
+      id: "pFZP5JQG7iQjIQuC4Bku",
+      label: "Lily \u00b7 Velvety Actress",
+    },
+    {
+      id: "pqHfZKP75CvOlQylNhV4",
+      label: "Bill \u00b7 Wise, Mature, Balanced",
+    },
+    {
+      id: "SAz9YHcvj6GT2YYXdXww",
+      label: "River \u00b7 Relaxed, Neutral, Informative",
+    },
+    {
+      id: "FGY2WhTYpPnrIDTdsKH5",
+      label: "Laura \u00b7 Enthusiast, Quirky Attitude",
+    },
+    {
+      id: "cgSgspJ2msm6clMCkdW9",
+      label: "Jessica \u00b7 Playful, Bright, Warm",
+    },
+  ].map((voice) => Object.freeze(voice)),
 );
 
 /**

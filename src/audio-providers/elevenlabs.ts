@@ -6,6 +6,7 @@ import {
 } from "../model-catalog.js";
 import type { MediaAiResult, MediaGenerationSettings } from "../index.js";
 import { resultUrl } from "../gateway-wire.js";
+import { voiceRefSchema } from "../voice-operations.js";
 
 /**
  * ElevenLabs on Cloudflare's Unified Billing. Every shape below is the model
@@ -69,6 +70,10 @@ export function buildElevenLabsInput(
   if (audio.mode === "speech") {
     if (settings.voiceId === undefined)
       throw new MediaSettingsError(`${model.id} needs a voice`);
+    if (voiceRefSchema.safeParse(settings.voiceId).success)
+      throw new MediaSettingsError(
+        "Resolve the Team character voice before provider dispatch.",
+      );
     return {
       text: settings.prompt,
       voice_id: settings.voiceId,

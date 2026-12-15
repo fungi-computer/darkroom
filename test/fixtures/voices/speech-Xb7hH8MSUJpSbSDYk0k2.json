@@ -1,0 +1,25 @@
+{
+  "route": "POST https://api.cloudflare.com/client/v4/accounts/{account}/ai/run (gateway {gateway})",
+  "request": {
+    "model": "elevenlabs/eleven-multilingual-v2",
+    "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+    "text": "The morning light came slowly over the hills.",
+    "output_format": "mp3_44100_128"
+  },
+  "status": 200,
+  "response_shape": {
+    "result": {
+      "state": "str",
+      "result": {
+        "audio": "str"
+      }
+    },
+    "success": "bool",
+    "errors": [],
+    "messages": []
+  },
+  "audio": {
+    "content_type": "audio/mpeg",
+    "bytes": 44764
+  }
+}

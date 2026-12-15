@@ -240,6 +240,7 @@ export function executeMediaOperation(input: MediaExecution) {
                 leaseId,
                 prepared.references,
                 prepared.audioReferences,
+                prepared.settings,
               ),
             "operation",
           ).pipe(
