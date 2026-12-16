@@ -1,5 +1,19 @@
 # @fungi.computer/darkroom
 
+## 0.14.1
+
+### Patch Changes
+
+- Changes since 0.14.0:
+
+  - perf(darkroom): defer catalogue video validation until use
+  - fix(darkroom): keep settings errors dependency free
+  - fix(darkroom): retain request context for queued previews
+  - fix(files): unify host preview admission (wip)
+
+- @fungi.computer/agar@0.44.1
+  - @fungi.computer/puffball@0.25.1
+
 ## 0.14.0
 
 ### Minor Changes

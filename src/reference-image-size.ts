@@ -1,9 +1,9 @@
 import {
   getMediaModel,
   mediaModels,
-  MediaSettingsError,
   type MediaCatalogue,
 } from "./model-catalog.js";
+import { MediaSettingsError } from "./settings-error.js";
 
 const MIN_VIDEO_REFERENCE_DIMENSION = 320;
 

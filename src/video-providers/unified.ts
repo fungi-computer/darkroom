@@ -1,4 +1,4 @@
-import { MediaSettingsError } from "../model-catalog.js";
+import { MediaSettingsError } from "../settings-error.js";
 import { gatewayOutputSchema } from "../gateway-wire.js";
 import {
   audioDataUri,

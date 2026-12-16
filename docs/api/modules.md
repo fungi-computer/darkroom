@@ -15,5 +15,6 @@
 | [cloudflare](cloudflare.md)                   | -           |
 | [effect](effect.md)                           | -           |
 | [index](index.md)                             | -           |
+| [preview-response](preview-response.md)       | -           |
 | [provenance-export](provenance-export.md)     | -           |
 | [server](server.md)                           | -           |

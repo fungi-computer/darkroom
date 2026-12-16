@@ -1176,7 +1176,7 @@ Private App previews use the same decoder and native transform as Media.
 
 #### Returns
 
-[`ImageResizer`](index.md#imageresizer)
+[`ImageResizer`](preview-response.md#imageresizer)
 
 ## References
 

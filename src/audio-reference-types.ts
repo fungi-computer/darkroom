@@ -1,4 +1,5 @@
-import { MediaSettingsError, type MediaVideoModel } from "./model-catalog.js";
+import type { MediaVideoModel } from "./model-catalog.js";
+import { MediaSettingsError } from "./settings-error.js";
 
 /** Decoded bytes of one reference clip: well past 30 seconds of any admitted container. */
 export const MAX_AUDIO_REFERENCE_BYTES = 16 * 1024 * 1024;

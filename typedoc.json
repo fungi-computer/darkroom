@@ -9,7 +9,8 @@
     "src/cloudflare.ts",
     "src/provenance-export.ts",
     "src/effect.ts",
-    "src/browser.ts"
+    "src/browser.ts",
+    "src/preview-response.ts"
   ],
   "tsconfig": "tsconfig.json",
   "out": "docs/api",

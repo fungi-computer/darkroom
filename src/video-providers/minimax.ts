@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { MediaSettingsError } from "../model-catalog.js";
+import { MediaSettingsError } from "../settings-error.js";
 import type {
   MediaVideoReferenceRole,
   MediaVideoResolution,

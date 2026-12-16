@@ -2,6 +2,7 @@ import { readResponseBytes } from "./preview-response.js";
 import { voiceRefSchema } from "./voice-operations.js";
 export { voiceSchema, voiceRefSchema, type Voice } from "./voice-operations.js";
 import * as z from "zod";
+import { MediaSettingsError } from "./settings-error.js";
 import { reportCatchFailure } from "./failure.js";
 import type { MediaAudioReferenceBytes } from "./audio-reference-types.js";
 import { sniffImageFormat } from "./media-content-type.js";
@@ -11,7 +12,6 @@ import {
   getMediaModel,
   mediaAudioModelIdSchema,
   MAX_REFERENCE_COUNT,
-  MediaSettingsError,
   mediaModels,
   mediaVideoModelIdSchema,
   mediaVideoResolutionSchema,
@@ -57,7 +57,6 @@ export {
   mediaRequestedImageFormatSchema,
   mediaModels,
   mediaModelTierSchema,
-  MediaSettingsError,
   mediaVideoModelIdSchema,
   mediaVideoResolutionSchema,
   mediaVideoAspectRatioSchema,
@@ -72,6 +71,7 @@ export {
   mediaTransformSchema,
   mediaTransformOperationSchema,
 } from "./model-catalog.js";
+export { MediaSettingsError } from "./settings-error.js";
 export type {
   MediaTransform,
   MediaTransformOperation,
@@ -773,11 +773,14 @@ export const mediaVideoSelectionSchema = /* @__PURE__ */ z.lazy(() =>
 );
 /**
  * The same selection for a host's own catalogue: the model is any id that
- * catalogue lists, checked by `validateMediaVideoSelection`.
+ * catalogue lists, checked by `validateMediaVideoSelection`. Keep this
+ * derivative lazy too: unwrapping at import time builds the video graph.
  */
-const catalogueVideoSelectionSchema = /* @__PURE__ */ mediaVideoSelectionSchema
-  .unwrap()
-  .extend({ model: /* @__PURE__ */ z.string().min(1).max(256) });
+const catalogueVideoSelectionSchema = /* @__PURE__ */ z.lazy(() =>
+  mediaVideoSelectionSchema
+    .unwrap()
+    .extend({ model: z.string().min(1).max(256) }),
+);
 /** Caller video selection before defaults and model-specific refinements. */
 export type MediaVideoSelectionInput = z.input<
   typeof mediaVideoSelectionSchema
@@ -1424,13 +1427,4 @@ export function estimateVideoMilliunits(
   return rate * checked.durationSeconds;
 }
 
-export {
-  createFilePreview,
-  MAX_IMAGE_PREVIEW_BYTES,
-  MAX_IMAGE_PREVIEW_PIXELS,
-  imageResizeSettingsSchema,
-  readResponseBytes,
-  type FilePreview,
-  type ImageResizeSettings,
-  type ImageResizer,
-} from "./preview-response.js";
+export { readResponseBytes } from "./preview-response.js";

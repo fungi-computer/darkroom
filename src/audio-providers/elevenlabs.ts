@@ -1,9 +1,6 @@
 import { z } from "zod";
-import {
-  MediaSettingsError,
-  type MediaAudioModel,
-  type MediaModel,
-} from "../model-catalog.js";
+import type { MediaAudioModel, MediaModel } from "../model-catalog.js";
+import { MediaSettingsError } from "../settings-error.js";
 import type { MediaAiResult, MediaGenerationSettings } from "../index.js";
 import { resultUrl } from "../gateway-wire.js";
 import { voiceRefSchema } from "../voice-operations.js";

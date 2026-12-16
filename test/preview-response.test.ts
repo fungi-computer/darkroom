@@ -1,3 +1,5 @@
+import type { FittedReferenceImage } from "../src/index.js";
+import assert from "node:assert/strict";
 import { Effect, Deferred } from "effect";
 import { scheduler } from "node:timers/promises";
 import { expect, it, vi } from "vitest";
@@ -5,8 +7,19 @@ import {
   createFilePreview,
   MediaSettingsError,
   MAX_IMAGE_PREVIEW_BYTES,
-  type FittedReferenceImage,
-} from "../src/index.js";
+  type FilePreview,
+  type ImageResizer,
+} from "../src/preview-response.js";
+// These controlled provider faults cover queue/deadline laws; native host
+// conformance separately exercises actual decoded image bytes.
+function previewFor(resize: ImageResizer) {
+  const preview = createFilePreview(() => resize);
+  return async (...input: Parameters<FilePreview>) => {
+    const response = await preview(...input);
+    assert(response !== undefined, "The fixture must request a preview");
+    return response;
+  };
+}
 const previewOutput: FittedReferenceImage = {
   bytes: new Uint8Array([1, 2, 3]),
   format: "webp",
@@ -19,7 +32,7 @@ it("queues image previews before reading bytes and admits one resize per Compute
   const read = vi.fn(() =>
     Promise.resolve(new Response(new Uint8Array([1, 2, 3]))),
   );
-  const preview = createFilePreview(resize);
+  const preview = previewFor(resize);
   const request = () =>
     preview(new Request("https://host.test/photo.png?width=512"), read);
   try {
@@ -51,7 +64,7 @@ it("times out native previews after 30 seconds without overlapping unfinished pr
   const read = vi.fn(() =>
     Promise.resolve(new Response(new Uint8Array([1, 2, 3]))),
   );
-  const preview = createFilePreview(resize);
+  const preview = previewFor(resize);
   const request = () =>
     preview(new Request("https://host.test/photo.png?width=512"), read);
   try {
@@ -84,7 +97,7 @@ it("times out native previews after 30 seconds without overlapping unfinished pr
 it("caps pending previews without reading queued sources", async () => {
   const blocked = Deferred.makeUnsafe<FittedReferenceImage>();
   const resize = vi.fn(() => Effect.runPromise(Deferred.await(blocked)));
-  const preview = createFilePreview(resize);
+  const preview = previewFor(resize);
   const read = vi.fn(() =>
     Promise.resolve(new Response(new Uint8Array([1, 2, 3]))),
   );
@@ -95,7 +108,12 @@ it("caps pending previews without reading queued sources", async () => {
     await vi.waitFor(() => {
       expect(resize).toHaveBeenCalledTimes(1);
     });
-    expect((await request()).status).toBe(429);
+    const refused = await request();
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toMatchObject({
+      error: "capacity",
+      reason: "Too many image previews are waiting; try again shortly",
+    });
     expect(read).toHaveBeenCalledTimes(1);
   } finally {
     Effect.runSync(Deferred.succeed(blocked, previewOutput));
@@ -104,7 +122,7 @@ it("caps pending previews without reading queued sources", async () => {
 });
 it("revalidates only previews successfully decoded, including a cold validator", async () => {
   const resize = vi.fn(() => Promise.resolve(previewOutput));
-  const preview = createFilePreview(resize);
+  const preview = previewFor(resize);
   let bytes = new Uint8Array([1, 2, 3]);
   const read = vi.fn((limit: number) => {
     expect(limit).toBe(MAX_IMAGE_PREVIEW_BYTES);
@@ -125,9 +143,9 @@ it("revalidates only previews successfully decoded, including a cold validator",
   expect(second.status).toBe(304);
   expect(second.headers.get("ETag")).toBe(etag);
   expect(resize).toHaveBeenCalledTimes(1);
-  expect(
-    (await createFilePreview(resize)(request(etag ?? ""), read)).status,
-  ).toBe(304);
+  expect((await previewFor(resize)(request(etag ?? ""), read)).status).toBe(
+    304,
+  );
   expect(resize).toHaveBeenCalledTimes(2);
   bytes = new Uint8Array([4]);
   const changed = await preview(request(etag ?? ""), read);
@@ -138,7 +156,7 @@ it("rejects invalid settings and decoder failures", async () => {
   const resize = vi.fn(() =>
     Promise.reject(new MediaSettingsError("image is not a supported image")),
   );
-  const preview = createFilePreview(resize);
+  const preview = previewFor(resize);
   const read = vi.fn(() => Promise.resolve(new Response(new Uint8Array([1]))));
   for (const query of ["width=NaN", "format=exe"]) {
     expect(
@@ -154,7 +172,7 @@ it("rejects invalid settings and decoder failures", async () => {
 });
 it("returns a source refusal without invoking the resizer", async () => {
   const resize = vi.fn(() => Promise.resolve(previewOutput));
-  const response = await createFilePreview(resize)(
+  const response = await previewFor(resize)(
     new Request("https://host.test/photo.png?width=512"),
     () =>
       Promise.resolve(Response.json({ error: "too_large" }, { status: 413 })),
@@ -167,7 +185,7 @@ it("returns a source refusal without invoking the resizer", async () => {
 it("copies immutable source headers before adding refusal headers", async () => {
   const source = Response.redirect("https://host.test/denied", 307);
   const resize = vi.fn(() => Promise.resolve(previewOutput));
-  const response = await createFilePreview(resize)(
+  const response = await previewFor(resize)(
     new Request("https://host.test/photo.png?width=512"),
     () => Promise.resolve(source),
   );
@@ -176,4 +194,76 @@ it("copies immutable source headers before adding refusal headers", async () => 
   expect(response.headers.get("Cache-Control")).toBe("private, no-store");
   expect(source.headers.has("Cache-Control")).toBe(false);
   expect(resize).not.toHaveBeenCalled();
+});
+
+it("leaves original requests to storage without resolving Images", async () => {
+  const resolve = vi.fn(() => undefined);
+  const read = vi.fn(() => Promise.resolve(new Response("original")));
+  expect(
+    await createFilePreview(resolve)(
+      new Request("https://host.test/photo.png"),
+      read,
+    ),
+  ).toBeUndefined();
+  expect(resolve).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
+});
+it("cancels a queued caller before reading and admits a later retry", async () => {
+  const blocked = Deferred.makeUnsafe<FittedReferenceImage>();
+  const resize = vi.fn(() => Effect.runPromise(Deferred.await(blocked)));
+  const preview = previewFor(resize);
+  const read = vi.fn(() =>
+    Promise.resolve(new Response(new Uint8Array([1, 2, 3]))),
+  );
+  const url = "https://host.test/photo.png?width=512";
+  const first = preview(new Request(url), read);
+  try {
+    await vi.waitFor(() => {
+      expect(resize).toHaveBeenCalledTimes(1);
+    });
+    const controller = new AbortController();
+    const queued = preview(
+      new Request(url, { signal: controller.signal }),
+      read,
+    );
+    controller.abort();
+    const cancelled = await queued;
+    expect(cancelled.status).toBe(503);
+    expect(await cancelled.json()).toMatchObject({
+      error: "unavailable",
+      reason: "image preview read cancelled",
+    });
+    expect(read).toHaveBeenCalledTimes(1);
+    Effect.runSync(Deferred.succeed(blocked, previewOutput));
+    expect((await first).status).toBe(200);
+    expect((await preview(new Request(url), read)).status).toBe(200);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(resize).toHaveBeenCalledTimes(2);
+  } finally {
+    Effect.runSync(Deferred.succeed(blocked, previewOutput));
+  }
+});
+it("refuses unavailable Images and preview byte windows before reading storage", async () => {
+  const read = vi.fn(() => Promise.resolve(new Response("original")));
+  const preview = createFilePreview(() => undefined);
+  for (const window of ["byteOffset", "byteLength"]) {
+    const response = await preview(
+      new Request(`https://host.test/photo.png?width=64&${window}=1`),
+      read,
+    );
+    assert(response !== undefined);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: "invalid" });
+  }
+  const response = await preview(
+    new Request("https://host.test/photo.png?width=64"),
+    read,
+  );
+  assert(response !== undefined);
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({
+    error: "unavailable",
+    reason: "Image previews are not configured on this host",
+  });
+  expect(read).not.toHaveBeenCalled();
 });

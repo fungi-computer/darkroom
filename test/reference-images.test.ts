@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
 import {
   resolveMediaReferences,
-  MAX_IMAGE_PREVIEW_BYTES,
   validateMediaGenerationSettings,
   type MediaReference,
   type FittedReferenceImage,
 } from "../src/index.js";
+import { MAX_IMAGE_PREVIEW_BYTES } from "../src/preview-response.js";
 import { createMediaService } from "../src/server.js";
 import { MediaBillingRefusal } from "../src/execution-error.js";
 import { mediaOperationFixture } from "./fixtures/media-operation.fixture.js";

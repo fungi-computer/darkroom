@@ -1,3 +1,4 @@
+import { MediaSettingsError } from "./settings-error.js";
 import { MAX_MEDIA_PROMPT_LENGTH } from "./media-prompt-limit.js";
 import * as z from "zod";
 
@@ -1629,11 +1630,3 @@ export const getMediaModel = (
   catalogue: MediaCatalogue = mediaModels,
 ): MediaCatalogueModel | undefined =>
   catalogue.find((model) => model.id === id);
-
-/** Invalid generation settings or unsupported model parameters. */
-export class MediaSettingsError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = "MediaSettingsError";
-  }
-}

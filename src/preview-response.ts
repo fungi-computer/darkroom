@@ -1,12 +1,12 @@
 import * as Effect from "effect/Effect";
-import * as Semaphore from "effect/Semaphore";
+import pLimit from "p-limit";
 import * as z from "zod";
-import {
-  mediaRequestedImageFormatSchema,
-  MediaSettingsError,
-} from "./model-catalog.js";
+import { computerImageResizeSchema } from "@fungi.computer/agar/computer";
+import { MediaSettingsError } from "./settings-error.js";
 import { reportCatchFailure } from "./failure.js";
+
 import type { FittedReferenceImage } from "./index.js";
+export { MediaSettingsError };
 /** Maximum encoded source or output bytes admitted by an App image preview. */
 export const MAX_IMAGE_PREVIEW_BYTES = 12 * 1024 * 1024;
 /** Maximum decoded source pixels admitted before an App preview transform. */
@@ -26,7 +26,10 @@ export const imageResizeSettingsSchema = /* @__PURE__ */ z.lazy(() =>
       .transform((value) => Math.min(100, Math.max(1, Math.round(value))))
       .default(82),
     /** Raster output encoding; defaults to JPEG. */
-    format: mediaRequestedImageFormatSchema.default("jpeg"),
+    format: computerImageResizeSchema
+      .unwrap()
+      .shape.format.unwrap()
+      .default("jpeg"),
   }),
 );
 /** Requested width, quality and encoding for an App image preview. */
@@ -83,11 +86,14 @@ export const readResponseBytes = async (
   return bytes;
 };
 
-/** The host reads only after admission to the preview slot and enforces the byte limit. */
+/**
+ * Return undefined for an original-file request. Preview reads begin only after
+ * admission to the provider slot; the host enforces the supplied byte limit.
+ */
 export type FilePreview = (
   request: Request,
   readBytes: (limit: number) => Promise<Response>,
-) => Promise<Response>;
+) => Promise<Response | undefined>;
 const refusalHeaders = {
   "Cache-Control": "private, no-store",
   "X-Content-Type-Options": "nosniff",
@@ -98,37 +104,75 @@ type PreviewRefusal = {
 };
 const json = (body: PreviewRefusal, status: number) =>
   Response.json(body, { status, headers: refusalHeaders });
+/** String transport fields for OpenAPI; preview admission validates the raw request. */
+export const imagePreviewQuerySchema = z.object({
+  /** Requested preview width; the controller validates and clamps it. */
+  width: z.coerce.string().optional(),
+  /** Requested encoding quality; the controller validates and clamps it. */
+  quality: z.coerce.string().optional(),
+  /** Requested encoding: jpeg, png or webp. */
+  format: z.coerce.string().optional(),
+});
 const querySettings = z.lazy(() =>
   z
     .object({
       width: z.coerce.number().optional(),
       quality: z.coerce.number().optional(),
-      format: z.string().optional(),
+      format: computerImageResizeSchema.unwrap().shape.format,
     })
     .pipe(imageResizeSettingsSchema),
 );
 
 /** One bounded private-preview pipeline per host, retaining validators and provider slots. */
-export function createFilePreview(resize: ImageResizer): FilePreview {
-  const resizeSlots = Semaphore.makeUnsafe(1);
-  let pendingResizes = 0;
+export function createFilePreview(
+  resolveResizer: () => ImageResizer | undefined,
+): FilePreview {
+  // Native Promise continuations retain each queued HTTP request context.
+  const runResize = pLimit(1);
   const validatedPreviews = new Set<string>();
   return async (request, readBytes) => {
-    const parsed = querySettings.safeParse(
-      Object.fromEntries(new URL(request.url).searchParams),
-    );
-    if (!parsed.success) return json({ error: "invalid" }, 400);
+    const query = new URL(request.url).searchParams;
+    if (!["width", "quality", "format"].some((name) => query.has(name)))
+      return undefined;
+    if (query.has("byteOffset") || query.has("byteLength"))
+      return json(
+        { error: "invalid", reason: "Image previews require the whole file" },
+        400,
+      );
+    const parsed = querySettings.safeParse(Object.fromEntries(query));
+    if (!parsed.success)
+      return json(
+        {
+          error: "invalid",
+          reason: "Image preview width, quality, or format is invalid",
+        },
+        400,
+      );
     const settings = parsed.data;
+    const resize = resolveResizer();
+    if (resize === undefined)
+      return json(
+        {
+          error: "unavailable",
+          reason: "Image previews are not configured on this host",
+        },
+        503,
+      );
 
-    // Bound queued request state as well as encoded image memory.
-    if (pendingResizes >= 128) return json({ error: "capacity" as const }, 429);
-    pendingResizes += 1;
+    // Include retained queue entries whose callers have already cancelled.
+    if (runResize.activeCount + runResize.pendingCount >= 128)
+      return json(
+        {
+          error: "capacity",
+          reason: "Too many image previews are waiting; try again shortly",
+        },
+        429,
+      );
     const deadline = AbortSignal.timeout(30_000);
     const signal = AbortSignal.any([request.signal, deadline]);
     try {
-      await Effect.runPromise(resizeSlots.take(1), { signal });
       // Release only when the actual provider work settles, even if its caller times out.
-      const pending = (async () => {
+      const pending = runResize(async () => {
         try {
           signal.throwIfAborted();
           const file = await readBytes(MAX_IMAGE_PREVIEW_BYTES);
@@ -179,10 +223,8 @@ export function createFilePreview(resize: ImageResizer): FilePreview {
               400,
             );
           throw cause;
-        } finally {
-          await Effect.runPromise(resizeSlots.release(1));
         }
-      })();
+      });
       const result = await Effect.runPromise(
         Effect.match(
           Effect.tryPromise({
@@ -210,8 +252,6 @@ export function createFilePreview(resize: ImageResizer): FilePreview {
           503,
         );
       throw cause;
-    } finally {
-      pendingResizes -= 1;
     }
   };
 }

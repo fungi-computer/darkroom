@@ -1,11 +1,13 @@
-import { z } from "zod";
 import {
-  MAX_REFERENCE_BYTES,
   MAX_IMAGE_PREVIEW_BYTES,
   MAX_IMAGE_PREVIEW_PIXELS,
   readResponseBytes,
   imageResizeSettingsSchema,
   type ImageResizer,
+} from "../preview-response.js";
+import { z } from "zod";
+import {
+  MAX_REFERENCE_BYTES,
   MediaSettingsError,
   viewDimensionSchema,
   type ImageViewFitter,

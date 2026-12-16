@@ -1,10 +1,10 @@
 import { parseBuffer } from "music-metadata";
 import {
   getMediaModel,
-  MediaSettingsError,
   mediaModels,
   type MediaCatalogue,
 } from "./model-catalog.js";
+import { MediaSettingsError } from "./settings-error.js";
 import type { MediaGenerationSettings, MediaReference } from "./index.js";
 import {
   MAX_AUDIO_REFERENCE_BODY_BYTES,

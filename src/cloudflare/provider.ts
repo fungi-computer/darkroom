@@ -14,6 +14,7 @@ import {
   type MediaProvider,
   type MediaReferenceBytes,
   MediaSettingsError,
+  readResponseBytes,
 } from "../index.js";
 import {
   MediaExecutionError,
@@ -38,7 +39,7 @@ import {
   decodeElevenLabsResultUrl,
   ELEVENLABS_MAX_BYTES,
 } from "../audio-providers/elevenlabs.js";
-import { readResponseBytes } from "../index.js";
+
 import { providerDetail, providerReason } from "./provider-reason.js";
 
 type ImageEstimateParams = {

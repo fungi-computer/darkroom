@@ -1,5 +1,5 @@
 import { MAX_AUDIO_REFERENCE_BYTES } from "./audio-reference-types.js";
-import { MediaSettingsError } from "./model-catalog.js";
+import { MediaSettingsError } from "./settings-error.js";
 import { MAX_REFERENCE_BYTES, type MediaReference } from "./index.js";
 
 /** One stored reference: its size is known before its bytes are loaded. */

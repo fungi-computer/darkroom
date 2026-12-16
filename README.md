@@ -359,13 +359,22 @@ unit per 100 characters.
 
 ## API reference
 
-| Import                                         | Purpose                                                                        |
-| ---------------------------------------------- | ------------------------------------------------------------------------------ |
-| `@fungi.computer/darkroom`                     | Model catalog, settings, references, provider wire shapes and cost estimates.  |
-| `@fungi.computer/darkroom/app-media-contracts` | Runtime-neutral App catalog, destination and completed-generation schemas.     |
-| `@fungi.computer/darkroom/server`              | Hono service, typed generation, metering and the portable SQL operation owner. |
-| `@fungi.computer/darkroom/cloudflare`          | Native operation DO, Workers AI provider and Images fitters.                   |
-| `@fungi.computer/darkroom/provenance`          | Lossless public image downloads with private metadata removed.                 |
+| Import                                         | Purpose                                                                          |
+| ---------------------------------------------- | -------------------------------------------------------------------------------- |
+| `@fungi.computer/darkroom`                     | Model catalog, settings, references, provider wire shapes and cost estimates.    |
+| `@fungi.computer/darkroom/app-media-contracts` | Runtime-neutral App catalog, destination and completed-generation schemas.       |
+| `@fungi.computer/darkroom/server`              | Hono service, typed generation, metering and the portable SQL operation owner.   |
+| `@fungi.computer/darkroom/cloudflare`          | Native operation DO, Workers AI provider and Images fitters.                     |
+| `@fungi.computer/darkroom/provenance`          | Lossless public image downloads with private metadata removed.                   |
+| `@fungi.computer/darkroom/file-preview`        | Catalogue-free Files preview admission, limits, queueing and private validators. |
+
+For Files previews, retain the controller returned by `createFilePreview` across
+requests. The host supplies an Images resolver and an authorized
+`readBytes(limit)` callback that enforces the supplied byte limit. The
+controller owns resize settings, source-window refusals, provider availability,
+decoding, queueing and private revalidation. It returns `undefined` for an
+original-file request, leaving that read to the host's storage policy. Hub and
+Oyster use this same entry; the host adapters contain no preview policy.
 
 The App-facing JSON protocol and page handles live in
 `@fungi.computer/agar/media-json`. Darkroom owns host execution and its

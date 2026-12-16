@@ -2,10 +2,12 @@ import {
   getGatewayModel,
   getMediaModel,
   mediaModels,
-  MediaSettingsError,
   transformMilliunits,
   type MediaCatalogue,
+  mediaBillingUnit,
+  AUDIO_CHARACTER_BLOCK,
 } from "./model-catalog.js";
+import { MediaSettingsError } from "./settings-error.js";
 import {
   validateMediaGenerationSettings,
   mediaSettingsInput,
@@ -19,8 +21,7 @@ import type {
   MediaBillingUnit,
   MediaVideoModelId,
 } from "./model-catalog.js";
-import { mediaBillingUnit } from "./model-catalog.js";
-import { AUDIO_CHARACTER_BLOCK } from "./model-catalog.js";
+
 import {
   buildElevenLabsInput,
   estimateElevenLabsMilliunits,

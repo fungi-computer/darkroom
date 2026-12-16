@@ -1,8 +1,5 @@
-import {
-  getGatewayModel,
-  MAX_REFERENCE_COUNT,
-  MediaSettingsError,
-} from "./model-catalog.js";
+import { getGatewayModel, MAX_REFERENCE_COUNT } from "./model-catalog.js";
+import { MediaSettingsError } from "./settings-error.js";
 import { neuronsToMilliunits } from "./neurons.js";
 import * as z from "zod";
 

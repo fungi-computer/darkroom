@@ -3,7 +3,7 @@ import type {
   MediaReferenceBytes,
   ReferenceImageFitter,
 } from "../index.js";
-import { MediaSettingsError } from "../model-catalog.js";
+import { MediaSettingsError } from "../settings-error.js";
 import { mediaContentType } from "../media-content-type.js";
 import {
   readHostReference,
