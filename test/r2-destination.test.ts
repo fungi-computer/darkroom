@@ -22,6 +22,10 @@ function fixture(authorize?: (key: string) => Promise<void> | void) {
     return Promise.resolve(null);
   });
   const bucket: MediaR2Bucket = {
+    head: (key) =>
+      Promise.resolve(
+        objects.has(key) ? { size: objects.get(key)?.size ?? 0 } : null,
+      ),
     get: (key) => {
       const object = objects.get(key);
       return Promise.resolve(
@@ -48,7 +52,7 @@ function fixture(authorize?: (key: string) => Promise<void> | void) {
     fit,
     authorize,
   });
-  return { objects, put, fit, destination };
+  return { objects, put, fit, destination, bucket };
 }
 const reference = { computerId: "bucket-a", path: "refs/cat.png" };
 
@@ -163,4 +167,15 @@ describe("createR2MediaDestination remove", () => {
       MediaSettingsError,
     );
   });
+});
+
+it("checks retained source existence with head without opening the object body", async () => {
+  const { objects, bucket, destination } = fixture();
+  objects.set("out/voice.mp3", { bytes: png, size: png.byteLength });
+  const get = vi.spyOn(bucket, "get");
+  const head = vi.spyOn(bucket, "head");
+  expect(await destination.authorizeSourceRead("out/voice.mp3")).toBe(true);
+  expect(await destination.authorizeSourceRead("out/missing.mp3")).toBe(false);
+  expect(head).toHaveBeenCalledTimes(2);
+  expect(get).not.toHaveBeenCalled();
 });

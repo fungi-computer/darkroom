@@ -22,9 +22,9 @@ to `createMediaService`. `GET /voices/list` and `POST /voices/keep` (body
 `{ "presetId": "<catalog voice id>" }`) return an accepted/refused reply. Keep
 reuses one opaque `voiceRef` per preset in that Team. Apps never receive the
 private recipe or provider routing. Generation accepts this reference in
-`settings.voiceId`; the host resolves it before dispatch and captures the
-resolved settings for the durable alarm. Retried saves use retained audio and do
-not resolve or charge again.
+`settings.voice`; the host resolves it before dispatch and captures the resolved
+settings for the durable alarm. Retried saves use retained audio and do not
+resolve or charge again.
 
 The library uses `media:voices:<Team>` in the existing Media namespace. Hosts
 with Team erasure must register `voiceLibraryRequestId(admittedTeamId)` in their
@@ -677,7 +677,7 @@ is the one its pages list (`JBFqnCBsd6RMkjVDRZzb`), and sound effects, custom
 voices and cloned voices are not offered.
 
 Speech takes `prompt` (the spoken text, up to 10,000 characters) and an optional
-catalog `voiceId`; music takes `prompt` and `durationSeconds` from 3 through 600
+catalog `voice`; music takes `prompt` and `durationSeconds` from 3 through 600
 (30 when omitted). Neither takes dimensions, steps, `generateAudio` or
 references; `validateMediaGenerationSettings` refuses them rather than dropping
 them. Speech is quoted per character (5 or 10 milliunits) and music per second
@@ -688,8 +688,8 @@ marked up once per block. Requests ask ElevenLabs for `mp3_44100_128`; the
 provider fetches the result URL and returns `{bytes, format: "mp3"}`. Audio runs
 through the same durable alarm as video: HTTP returns 202 until the retained MP3
 is ready, and the output has no embedded provenance. Hub public sharing does not
-cover audio. The MEDIA binding accepts `kind: "audio"` with `prompt`, `voiceId`
-or `durationSeconds`, and saves `<libraryPath>/prints-<requestId>.mp3`. The
+cover audio. The MEDIA binding accepts `kind: "audio"` with `prompt`, `voice` or
+`durationSeconds`, and saves `<libraryPath>/prints-<requestId>.mp3`. The
 `/models` listing includes audio models with `kind: "audio"`.
 
 Video models declare `video.audioReferences` (`{max, totalSeconds}`, or null).

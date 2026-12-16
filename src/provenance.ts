@@ -1,3 +1,4 @@
+import { getMediaModel } from "./model-catalog.js";
 import { Buffer as NodeBuffer } from "node:buffer";
 import { replacePngXmp } from "./provenance-png.js";
 import { replaceJpegXmp } from "./provenance-jpeg.js";
@@ -21,7 +22,11 @@ export type ProvenanceEmbedResult =
   | Readonly<{
       bytes: Uint8Array;
       embedded: false;
-      reason: "unsupported-format" | "signed-image" | "invalid-image";
+      reason:
+        | "unsupported-format"
+        | "signed-image"
+        | "invalid-image"
+        | "invalid-audio";
     }>;
 
 // The XMP builder and WebP muxer load on the first embed: a Worker that hosts
@@ -64,9 +69,23 @@ async function embedWebp(bytes: Uint8Array, xmp: string): Promise<Uint8Array> {
  * claiming their old signatures still cover a modified file. */
 export async function embedProvenance(
   bytes: Uint8Array,
-  format: ImageFormat | "mp4",
+  format: ImageFormat | "mp4" | "mp3",
   facts: ProvenanceFacts,
 ): Promise<ProvenanceEmbedResult> {
+  if (format === "mp3") {
+    if (getMediaModel(facts.model)?.audio?.mode !== "speech")
+      return { bytes, embedded: false, reason: "unsupported-format" };
+    try {
+      const { tagVoiceAudio } = await import("./audio-assembly.js");
+      return {
+        bytes: await tagVoiceAudio(bytes),
+        embedded: true,
+      };
+    } catch (cause) {
+      reportCatchFailure("embed-voice-provenance", cause);
+      return { bytes, embedded: false, reason: "invalid-audio" };
+    }
+  }
   if (format === "gif" || format === "mp4")
     return { bytes, embedded: false, reason: "unsupported-format" };
   if (hasC2paSignature(bytes))

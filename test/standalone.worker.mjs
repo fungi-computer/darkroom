@@ -35,6 +35,7 @@ export class StandaloneMedia extends NativeStandaloneMedia {
         },
       },
       OUTPUTS: {
+        head: env.OUTPUTS.head.bind(env.OUTPUTS),
         get: env.OUTPUTS.get.bind(env.OUTPUTS),
         put: async (key, bytes, options) => {
           if (await env.PROOF.get("fail-next-save")) {

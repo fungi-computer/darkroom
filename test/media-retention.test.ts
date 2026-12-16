@@ -521,6 +521,17 @@ describe("recovering and erasing by operation id", () => {
         requestId: "request-a",
         state: "generating",
         destinationPath: request.path,
+        computerId: "computer-a",
+        owner: "installation-a",
+        generation: {
+          model: request.model,
+          prompt: request.prompt,
+          width: request.width,
+          height: request.height,
+          durationSeconds: undefined,
+          voice: undefined,
+        },
+        assembly: null,
         output: { bytes: 3, format: "png", contentType: "image/png" },
       });
       expect(await readRetainedMedia(h, "request-a")).toEqual({
@@ -545,12 +556,8 @@ describe("recovering and erasing by operation id", () => {
     try {
       admit(test.owner);
       const other = host(test, new Map(), "unmetered", "team-b");
-      await expect(retainedMedia(other, "request-a")).rejects.toThrow(
-        "scope mismatch",
-      );
-      await expect(readRetainedMedia(other, "request-a")).rejects.toThrow(
-        "scope mismatch",
-      );
+      await expect(retainedMedia(other, "request-a")).resolves.toBeNull();
+      await expect(readRetainedMedia(other, "request-a")).resolves.toBeNull();
     } finally {
       test.close();
     }

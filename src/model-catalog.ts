@@ -1,3 +1,4 @@
+import { MAX_MEDIA_PROMPT_LENGTH } from "./media-prompt-limit.js";
 import * as z from "zod";
 
 /** An explicitly requested image encoding; video is outside this contract. */
@@ -351,7 +352,7 @@ export const AUDIO_CHARACTER_BLOCK = 100;
  * Structural ceiling for any prompt on the wire. Each model's own
  * `maxPromptLength` is the real bound; no model may exceed this ceiling.
  */
-export const MAX_MEDIA_PROMPT_LENGTH = 32_000;
+export { MAX_MEDIA_PROMPT_LENGTH } from "./media-prompt-limit.js";
 /** Prompt cap kept for models whose provider documents no prompt limit. */
 const UNDOCUMENTED_PROMPT_LENGTH = 2_048;
 

@@ -179,10 +179,29 @@ read():
      provider?: MediaProviderDiagnostic;
    }>
      | null;
+  localRefusal: string | null;
   estimatedCostMilliunits: number | null;
   image:   | {
      bytes: number;
      format: string;
+     assembly?:   | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "dialogue";
+      }
+        | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "video-voice";
+        video: {
+           model: string;
+           prompt: string;
+           width: number;
+           height: number;
+        };
+      };
    }
      | null;
   result:   | {
@@ -209,10 +228,15 @@ erasure.
 `"interrupted"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
 `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
 `safetyRefused`: `boolean`; `provider?`: `MediaProviderDiagnostic`; \}\> \|
-`null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`:
-`number`; `format`: `string`; \} \| `null`; `result`: \| \{ `generationId`:
-`string`; `bytes`: `number`; `format`: `string`; `costMilliunits`: `number`; \}
-\| `null`; `createdAt`: `number`; `updatedAt`: `number`; \}\> \| `null`
+`null`; `localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number`
+\| `null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \|
+\{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
+\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
+`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
+`number`; `updatedAt`: `number`; \}\> \| `null`
 
 ##### isErased()
 
@@ -236,7 +260,7 @@ readShare(namespace):
   outputKey: string;
   contentType: string;
   bytes: number;
-  kind: "image" | "video";
+  kind: "video" | "image";
   prompt: string;
   model: string;
   width: number;
@@ -259,8 +283,8 @@ never reach another Team's output. References are never included.
 ###### Returns
 
 \| `Readonly`\<\{ `requestId`: `string`; `actorUserId`: `string`; `outputKey`:
-`string`; `contentType`: `string`; `bytes`: `number`; `kind`: `"image"` \|
-`"video"`; `prompt`: `string`; `model`: `string`; `width`: `number`; `height`:
+`string`; `contentType`: `string`; `bytes`: `number`; `kind`: `"video"` \|
+`"image"`; `prompt`: `string`; `model`: `string`; `width`: `number`; `height`:
 `number`; `durationSeconds`: `number` \| `null`; \}\> \| `null`
 
 ##### preflightErasure()
@@ -340,6 +364,36 @@ retained(namespace, requestId): Promise<
      | "succeeded"
      | "interrupted";
   destinationPath: string;
+  computerId: string;
+  owner: string;
+  generation:   | Readonly<{
+     model: string;
+     prompt: string;
+     width?: number;
+     height?: number;
+     durationSeconds?: number;
+     voice?: string;
+   }>
+     | null;
+  assembly:   | {
+     durationSeconds: number;
+     timings: object[];
+     voices: string[];
+     kind: "dialogue";
+   }
+     | {
+     durationSeconds: number;
+     timings: object[];
+     voices: string[];
+     kind: "video-voice";
+     video: {
+        model: string;
+        prompt: string;
+        width: number;
+        height: number;
+     };
+   }
+     | null;
   output:   | Readonly<{
      bytes: number;
      format: string;
@@ -364,9 +418,16 @@ output. Null once erased.
 
 `Promise`\< \| `Readonly`\<\{ `requestId`: `string`; `state`: \| `"admitted"` \|
 `"estimating"` \| `"generating"` \| `"writing"` \| `"charging"` \| `"written"`
-\| `"succeeded"` \| `"interrupted"`; `destinationPath`: `string`; `output`: \|
-`Readonly`\<\{ `bytes`: `number`; `format`: `string`; `contentType`: `string`;
-\}\> \| `null`; \}\> \| `null`\>
+\| `"succeeded"` \| `"interrupted"`; `destinationPath`: `string`; `computerId`:
+`string`; `owner`: `string`; `generation`: \| `Readonly`\<\{ `model`: `string`;
+`prompt`: `string`; `width?`: `number`; `height?`: `number`; `durationSeconds?`:
+`number`; `voice?`: `string`; \}\> \| `null`; `assembly`: \| \{
+`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \} \|
+`null`; `output`: \| `Readonly`\<\{ `bytes`: `number`; `format`: `string`;
+`contentType`: `string`; \}\> \| `null`; \}\> \| `null`\>
 
 ##### readRetained()
 
@@ -473,10 +534,29 @@ recordEstimate(leaseId, costMilliunits): Readonly<{
      provider?: MediaProviderDiagnostic;
    }>
      | null;
+  localRefusal: string | null;
   estimatedCostMilliunits: number | null;
   image:   | {
      bytes: number;
      format: string;
+     assembly?:   | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "dialogue";
+      }
+        | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "video-voice";
+        video: {
+           model: string;
+           prompt: string;
+           width: number;
+           height: number;
+        };
+      };
    }
      | null;
   result:   | {
@@ -508,10 +588,15 @@ Pin the admitted price and begin the generation lease.
 `"interrupted"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
 `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
 `safetyRefused`: `boolean`; `provider?`: `MediaProviderDiagnostic`; \}\> \|
-`null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`:
-`number`; `format`: `string`; \} \| `null`; `result`: \| \{ `generationId`:
-`string`; `bytes`: `number`; `format`: `string`; `costMilliunits`: `number`; \}
-\| `null`; `createdAt`: `number`; `updatedAt`: `number`; \}\>
+`null`; `localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number`
+\| `null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \|
+\{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
+\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
+`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
+`number`; `updatedAt`: `number`; \}\>
 
 ##### dispatchInBackground()
 
@@ -541,10 +626,29 @@ dispatchInBackground(
      provider?: MediaProviderDiagnostic;
    }>
      | null;
+  localRefusal: string | null;
   estimatedCostMilliunits: number | null;
   image:   | {
      bytes: number;
      format: string;
+     assembly?:   | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "dialogue";
+      }
+        | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "video-voice";
+        video: {
+           model: string;
+           prompt: string;
+           width: number;
+           height: number;
+        };
+      };
    }
      | null;
   result:   | {
@@ -580,9 +684,14 @@ output, and releases the lease so a later retry saves and charges it.
 \| `"succeeded"` \| `"interrupted"`; `spentFailure`: `"output_format_mismatch"`
 \| `null`; `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \|
 `"normalization"`; `safetyRefused`: `boolean`; `provider?`:
-`MediaProviderDiagnostic`; \}\> \| `null`; `estimatedCostMilliunits`: `number`
-\| `null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; \} \| `null`;
-`result`: \| \{ `generationId`: `string`; `bytes`: `number`; `format`: `string`;
+`MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string` \| `null`;
+`estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`: `number`;
+`format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{
+`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
+`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
+`generationId`: `string`; `bytes`: `number`; `format`: `string`;
 `costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
 `number`; \}\>\>
 
@@ -601,17 +710,22 @@ Run a background generation once; a retried alarm never redispatches.
 ##### interruptGeneration()
 
 ```ts
-interruptGeneration(leaseId, failureInput?): MediaOperationProjection;
+interruptGeneration(
+   leaseId,
+   failureInput?,
+   localRefusalInput?
+): MediaOperationProjection;
 ```
 
 An aborted in-flight provider call is terminal for this request ID.
 
 ###### Parameters
 
-| Parameter       | Type                                                                                                                                |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `leaseId`       | `string`                                                                                                                            |
-| `failureInput?` | `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`; `provider?`: `MediaProviderDiagnostic`; \}\> |
+| Parameter            | Type                                                                                                                                |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `leaseId`            | `string`                                                                                                                            |
+| `failureInput?`      | `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`; `provider?`: `MediaProviderDiagnostic`; \}\> |
+| `localRefusalInput?` | `string`                                                                                                                            |
 
 ###### Returns
 
@@ -623,7 +737,8 @@ An aborted in-flight provider call is terminal for this request ID.
 recordGenerated(
    leaseId,
    bytes,
-   formatInput
+   formatInput,
+   assembly?
 ): Promise<MediaRetentionResult>;
 ```
 
@@ -631,11 +746,12 @@ Retain immutable provider output before making the save state visible.
 
 ###### Parameters
 
-| Parameter     | Type         |
-| ------------- | ------------ |
-| `leaseId`     | `string`     |
-| `bytes`       | `Uint8Array` |
-| `formatInput` | `string`     |
+| Parameter     | Type                                                                                                                                                                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `leaseId`     | `string`                                                                                                                                                                                                                                                                                                           |
+| `bytes`       | `Uint8Array`                                                                                                                                                                                                                                                                                                       |
+| `formatInput` | `string`                                                                                                                                                                                                                                                                                                           |
+| `assembly?`   | \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \} |
 
 ###### Returns
 
@@ -726,10 +842,29 @@ recordWritten(
      provider?: MediaProviderDiagnostic;
    }>
      | null;
+  localRefusal: string | null;
   estimatedCostMilliunits: number | null;
   image:   | {
      bytes: number;
      format: string;
+     assembly?:   | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "dialogue";
+      }
+        | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "video-voice";
+        video: {
+           model: string;
+           prompt: string;
+           width: number;
+           height: number;
+        };
+      };
    }
      | null;
   result:   | {
@@ -748,13 +883,14 @@ Record a destination write and move to idempotent settlement.
 
 ###### Parameters
 
-| Parameter        | Type                                         | Description             |
-| ---------------- | -------------------------------------------- | ----------------------- |
-| `leaseId`        | `string`                                     | -                       |
-| `receipt`        | `string`                                     | -                       |
-| `written`        | \{ `bytes`: `number`; `format`: `string`; \} | -                       |
-| `written.bytes`  | `number`                                     | Output byte length.     |
-| `written.format` | `string`                                     | Actual output encoding. |
+| Parameter           | Type                                                                                                                                                                                                                                                                                                                                                                          | Description                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `leaseId`           | `string`                                                                                                                                                                                                                                                                                                                                                                      | -                                                                 |
+| `receipt`           | `string`                                                                                                                                                                                                                                                                                                                                                                      | -                                                                 |
+| `written`           | \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \} | -                                                                 |
+| `written.bytes`     | `number`                                                                                                                                                                                                                                                                                                                                                                      | Output byte length.                                               |
+| `written.format`    | `string`                                                                                                                                                                                                                                                                                                                                                                      | Actual output encoding.                                           |
+| `written.assembly?` | \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}                                                            | Facts from a local composition, captured with its retained bytes. |
 
 ###### Returns
 
@@ -764,10 +900,15 @@ Record a destination write and move to idempotent settlement.
 `"interrupted"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
 `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
 `safetyRefused`: `boolean`; `provider?`: `MediaProviderDiagnostic`; \}\> \|
-`null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`:
-`number`; `format`: `string`; \} \| `null`; `result`: \| \{ `generationId`:
-`string`; `bytes`: `number`; `format`: `string`; `costMilliunits`: `number`; \}
-\| `null`; `createdAt`: `number`; `updatedAt`: `number`; \}\>
+`null`; `localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number`
+\| `null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \|
+\{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
+\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
+`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
+`number`; `updatedAt`: `number`; \}\>
 
 ##### recordWrittenWithoutSettlement()
 
@@ -796,10 +937,29 @@ recordWrittenWithoutSettlement(
      provider?: MediaProviderDiagnostic;
    }>
      | null;
+  localRefusal: string | null;
   estimatedCostMilliunits: number | null;
   image:   | {
      bytes: number;
      format: string;
+     assembly?:   | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "dialogue";
+      }
+        | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "video-voice";
+        video: {
+           model: string;
+           prompt: string;
+           width: number;
+           height: number;
+        };
+      };
    }
      | null;
   result:   | {
@@ -820,13 +980,14 @@ repeats provider generation.
 
 ###### Parameters
 
-| Parameter        | Type                                         | Description             |
-| ---------------- | -------------------------------------------- | ----------------------- |
-| `leaseId`        | `string`                                     | -                       |
-| `receipt`        | `string`                                     | -                       |
-| `written`        | \{ `bytes`: `number`; `format`: `string`; \} | -                       |
-| `written.bytes`  | `number`                                     | Output byte length.     |
-| `written.format` | `string`                                     | Actual output encoding. |
+| Parameter           | Type                                                                                                                                                                                                                                                                                                                                                                          | Description                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `leaseId`           | `string`                                                                                                                                                                                                                                                                                                                                                                      | -                                                                 |
+| `receipt`           | `string`                                                                                                                                                                                                                                                                                                                                                                      | -                                                                 |
+| `written`           | \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \} | -                                                                 |
+| `written.bytes`     | `number`                                                                                                                                                                                                                                                                                                                                                                      | Output byte length.                                               |
+| `written.format`    | `string`                                                                                                                                                                                                                                                                                                                                                                      | Actual output encoding.                                           |
+| `written.assembly?` | \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}                                                            | Facts from a local composition, captured with its retained bytes. |
 
 ###### Returns
 
@@ -836,10 +997,15 @@ repeats provider generation.
 `"interrupted"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
 `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
 `safetyRefused`: `boolean`; `provider?`: `MediaProviderDiagnostic`; \}\> \|
-`null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`:
-`number`; `format`: `string`; \} \| `null`; `result`: \| \{ `generationId`:
-`string`; `bytes`: `number`; `format`: `string`; `costMilliunits`: `number`; \}
-\| `null`; `createdAt`: `number`; `updatedAt`: `number`; \}\>
+`null`; `localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number`
+\| `null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \|
+\{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
+\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
+`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
+`number`; `updatedAt`: `number`; \}\>
 
 ##### recordSucceeded()
 
@@ -864,10 +1030,29 @@ recordSucceeded(leaseId, resultInput): Readonly<{
      provider?: MediaProviderDiagnostic;
    }>
      | null;
+  localRefusal: string | null;
   estimatedCostMilliunits: number | null;
   image:   | {
      bytes: number;
      format: string;
+     assembly?:   | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "dialogue";
+      }
+        | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "video-voice";
+        video: {
+           model: string;
+           prompt: string;
+           width: number;
+           height: number;
+        };
+      };
    }
      | null;
   result:   | {
@@ -903,10 +1088,15 @@ Commit the settled receipt after verifying the saved output and admitted price.
 `"interrupted"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
 `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
 `safetyRefused`: `boolean`; `provider?`: `MediaProviderDiagnostic`; \}\> \|
-`null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`:
-`number`; `format`: `string`; \} \| `null`; `result`: \| \{ `generationId`:
-`string`; `bytes`: `number`; `format`: `string`; `costMilliunits`: `number`; \}
-\| `null`; `createdAt`: `number`; `updatedAt`: `number`; \}\>
+`null`; `localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number`
+\| `null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \|
+\{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
+\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
+`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
+`number`; `updatedAt`: `number`; \}\>
 
 ##### releaseEstimate()
 
@@ -1145,6 +1335,58 @@ What one generation bills, in the unit its catalog entry names.
 
 ---
 
+### MediaAssemblyRecipe
+
+```ts
+type MediaAssemblyRecipe = z.output<typeof mediaAssemblyRecipeSchema>;
+```
+
+Validated immutable local composition recipe.
+
+---
+
+### MediaAssemblyMetadata
+
+```ts
+type MediaAssemblyMetadata = z.output<typeof mediaAssemblyMetadataSchema>;
+```
+
+Public facts produced by the maintained muxer and trusted retained source
+records.
+
+---
+
+### MediaAssemblyRequest
+
+```ts
+type MediaAssemblyRequest = z.output<typeof mediaAssemblyRequestSchema>;
+```
+
+Validated local composition and its fixed destination.
+
+---
+
+### MediaAssemblyOutcome
+
+```ts
+type MediaAssemblyOutcome =
+  | Exclude<
+      MediaGenerationOutcome,
+      {
+        kind: "succeeded" | "pending";
+      }
+    >
+  | Readonly<{
+      kind: "pending";
+      retryAfterSeconds: number;
+    }>
+  | (z.output<typeof mediaAssemblyResultSchema> & object);
+```
+
+The same durable decisions as generation, with composition facts on success.
+
+---
+
 ### MediaBindingGeneration
 
 ```ts
@@ -1248,14 +1490,41 @@ Local or RPC methods consumed by a replay-safe generation.
 
 ---
 
-### MediaOperationRequest
+### MediaGenerationOperationRequest
 
 ```ts
-type MediaOperationRequest = MediaGenerationSettings &
+type MediaGenerationOperationRequest = MediaGenerationSettings &
   z.output<typeof mediaOperationDestinationSchema>;
 ```
 
 Normalized generation and its fixed destination, captured for exact replay.
+
+---
+
+### MediaAssemblyOperationRequest
+
+```ts
+type MediaAssemblyOperationRequest = z.output<
+  typeof mediaOperationDestinationSchema
+> &
+  Readonly<{
+    assembly: MediaAssemblyRecipe;
+  }>;
+```
+
+Local composition and its fixed destination, captured for exact replay.
+
+---
+
+### MediaOperationRequest
+
+```ts
+type MediaOperationRequest =
+  MediaGenerationOperationRequest | MediaAssemblyOperationRequest;
+```
+
+Provider generation or local retained-media composition, both using one durable
+lifecycle.
 
 ---
 
@@ -1316,6 +1585,7 @@ type MediaOperationProjection = Readonly<{
     safetyRefused: boolean;
     provider?: MediaProviderDiagnostic;
   }> | null;
+  localRefusal: string | null;
   estimatedCostMilliunits: number | null;
   image: MediaImage | null;
   result: MediaOperationResult | null;
@@ -1420,6 +1690,17 @@ type MediaRetained = Readonly<{
   requestId: string;
   state: MediaOperationState;
   destinationPath: string;
+  computerId: string;
+  owner: string;
+  generation: Readonly<{
+    model: string;
+    prompt: string;
+    width?: number;
+    height?: number;
+    durationSeconds?: number;
+    voice?: string;
+  }> | null;
+  assembly: MediaAssemblyMetadata | null;
   output: Readonly<{
     bytes: number;
     format: string;
@@ -1953,6 +2234,7 @@ type MediaServiceHost = Readonly<{
      write: (path, bytes) => Promise<void>;
      remove: (path, written) => Promise<MediaRemoval>;
      readReference?: (reference, model) => Promise<MediaReferenceBytes>;
+     authorizeSourceRead?: (path) => Promise<boolean>;
      readAudioReference?: (reference) => Promise<Uint8Array>;
   }>;
   embedPrompt?: boolean;
@@ -2109,14 +2391,173 @@ SQLite in the host-selected Team object, never selected by a guest request.
 
 ## Variables
 
+### mediaAssemblyRecipeSchema
+
+```ts
+const mediaAssemblyRecipeSchema: ZodLazy<
+  ZodDiscriminatedUnion<
+    [
+      ZodObject<
+        {
+          kind: ZodLiteral<"dialogue">;
+          sources: ZodArray<ZodLazy<ZodString>>;
+          gapMs: ZodNumber;
+        },
+        $strict
+      >,
+      ZodObject<
+        {
+          kind: ZodLiteral<"video-voice">;
+          video: ZodLazy<ZodString>;
+          audio: ZodLazy<ZodString>;
+        },
+        $strict
+      >,
+    ],
+    "kind"
+  >
+>;
+```
+
+A local composition names only retained operations; paths and provider
+identities grant no read authority.
+
+---
+
+### mediaAssemblyBindingInputSchema
+
+```ts
+const mediaAssemblyBindingInputSchema: ZodLazy<
+  ZodObject<
+    {
+      requestId: ZodLazy<ZodString>;
+      libraryPath: ZodString &
+        ZodType<string, string, $ZodTypeInternals<string, string>>;
+      assembly: ZodLazy<
+        ZodDiscriminatedUnion<
+          [
+            ZodObject<
+              {
+                kind: ZodLiteral<"dialogue">;
+                sources: ZodArray<ZodLazy<ZodString>>;
+                gapMs: ZodNumber;
+              },
+              $strict
+            >,
+            ZodObject<
+              {
+                kind: ZodLiteral<"video-voice">;
+                video: ZodLazy<ZodString>;
+                audio: ZodLazy<ZodString>;
+              },
+              $strict
+            >,
+          ],
+          "kind"
+        >
+      >;
+    },
+    $strict
+  >
+>;
+```
+
+An App chooses its folder; the admitted host supplies Computer and owner
+authority.
+
+---
+
+### mediaAssemblyResultSchema
+
+```ts
+const mediaAssemblyResultSchema: ZodLazy<ZodObject<{
+  bytes: ZodNumber;
+  format: ZodEnum<{
+     mp3: "mp3";
+     mp4: "mp4";
+  }>;
+  costMilliunits: ZodLiteral<0>;
+  path: ZodString;
+  assembly: ZodLazy<ZodDiscriminatedUnion<[ZodObject<{
+     durationSeconds: ZodNumber;
+     timings: ZodArray<ZodObject<{
+        index: ...;
+        startMs: ...;
+        endMs: ...;
+     }, $strict>>;
+     voices: ZodArray<ZodString>;
+     kind: ZodLiteral<"dialogue">;
+   }, $strict>, ZodObject<{
+     durationSeconds: ZodNumber;
+     timings: ZodArray<ZodObject<{
+        index: ...;
+        startMs: ...;
+        endMs: ...;
+     }, $strict>>;
+     voices: ZodArray<ZodString>;
+     kind: ZodLiteral<"video-voice">;
+     video: ZodObject<{
+        model: ZodString;
+        prompt: ZodString;
+        width: ZodNumber;
+        height: ZodNumber;
+     }, $strict>;
+  }, $strict>], "kind">>;
+}, $strict>>;
+```
+
+Saved local composition, with no invented provider model or extra provider
+charge.
+
+---
+
+### mediaAssemblyRequestSchema
+
+```ts
+const mediaAssemblyRequestSchema: ZodObject<
+  {
+    requestId: ZodLazy<ZodString>;
+    path: ZodString;
+    assembly: ZodLazy<
+      ZodDiscriminatedUnion<
+        [
+          ZodObject<
+            {
+              kind: ZodLiteral<"dialogue">;
+              sources: ZodArray<ZodLazy<ZodString>>;
+              gapMs: ZodNumber;
+            },
+            $strict
+          >,
+          ZodObject<
+            {
+              kind: ZodLiteral<"video-voice">;
+              video: ZodLazy<ZodString>;
+              audio: ZodLazy<ZodString>;
+            },
+            $strict
+          >,
+        ],
+        "kind"
+      >
+    >;
+  },
+  $strict
+>;
+```
+
+A local composition over immutable retained operation identities.
+
+---
+
 ### mediaImageBindingInputSchema
 
 ```ts
 const mediaImageBindingInputSchema: ZodObject<{
   kind: ZodLiteral<"image">;
   requestId: ZodLazy<ZodString>;
-  libraryPath: ZodString & ZodType<string, string, $ZodTypeInternals<string, string>>;
-  settings: ZodObject<{
+  libraryPath: ZodLazy<ZodString & ZodType<string, string, $ZodTypeInternals<string, string>>>;
+  settings: ZodLazy<ZodObject<{
      model: ZodString;
      prompt: ZodString;
      guidance: ZodOptional<ZodNumber>;
@@ -2141,16 +2582,12 @@ const mediaImageBindingInputSchema: ZodObject<{
      references: ZodOptional<ZodArray<ZodObject<{
         computerId: ZodOptional<ZodString>;
         path: ZodString;
-        role: ZodOptional<ZodEnum<{
-           first: ...;
-           last: ...;
-           reference: ...;
-        }>>;
+        role: ZodOptional<ZodEnum<...>>;
      }, $strict>>>;
      width: ZodNumber;
      height: ZodNumber;
      steps: ZodOptional<ZodNumber>;
-  }, $strict>;
+  }, $strict>>;
   outputFormat: ZodOptional<ZodEnum<{
      png: "png";
      jpeg: "jpeg";
@@ -2169,7 +2606,7 @@ Image settings and path references crossing a scoped MEDIA binding.
 const mediaVideoBindingInputSchema: ZodObject<{
   kind: ZodLiteral<"video">;
   requestId: ZodLazy<ZodString>;
-  libraryPath: ZodString & ZodType<string, string, $ZodTypeInternals<string, string>>;
+  libraryPath: ZodLazy<ZodString & ZodType<string, string, $ZodTypeInternals<string, string>>>;
   settings: ZodLazy<ZodObject<{
      model: ZodEnum<{
         seedance25: "bytedance/seedance-2.5";
@@ -2220,8 +2657,8 @@ Video settings and path references crossing the same scoped binding.
 const mediaBindingGenerationSchema: ZodDiscriminatedUnion<[ZodObject<{
   kind: ZodLiteral<"image">;
   requestId: ZodLazy<ZodString>;
-  libraryPath: ZodString & ZodType<string, string, $ZodTypeInternals<string, string>>;
-  settings: ZodObject<{
+  libraryPath: ZodLazy<ZodString & ZodType<string, string, $ZodTypeInternals<string, string>>>;
+  settings: ZodLazy<ZodObject<{
      model: ZodString;
      prompt: ZodString;
      guidance: ZodOptional<ZodNumber>;
@@ -2244,14 +2681,14 @@ const mediaBindingGenerationSchema: ZodDiscriminatedUnion<[ZodObject<{
      }>>;
      generateAudio: ZodOptional<ZodBoolean>;
      references: ZodOptional<ZodArray<ZodObject<{
-        computerId: ZodOptional<...>;
-        path: ZodString;
-        role: ZodOptional<...>;
+        computerId: ...;
+        path: ...;
+        role: ...;
      }, $strict>>>;
      width: ZodNumber;
      height: ZodNumber;
      steps: ZodOptional<ZodNumber>;
-  }, $strict>;
+  }, $strict>>;
   outputFormat: ZodOptional<ZodEnum<{
      png: "png";
      jpeg: "jpeg";
@@ -2260,7 +2697,7 @@ const mediaBindingGenerationSchema: ZodDiscriminatedUnion<[ZodObject<{
 }, $strict>, ZodObject<{
   kind: ZodLiteral<"video">;
   requestId: ZodLazy<ZodString>;
-  libraryPath: ZodString & ZodType<string, string, $ZodTypeInternals<string, string>>;
+  libraryPath: ZodLazy<ZodString & ZodType<string, string, $ZodTypeInternals<string, string>>>;
   settings: ZodLazy<ZodObject<{
      model: ZodEnum<{
         seedance25: "bytedance/seedance-2.5";
@@ -2296,7 +2733,7 @@ const mediaBindingGenerationSchema: ZodDiscriminatedUnion<[ZodObject<{
 }, $strict>, ZodObject<{
   kind: ZodLiteral<"audio">;
   requestId: ZodLazy<ZodString>;
-  libraryPath: ZodString & ZodType<string, string, $ZodTypeInternals<string, string>>;
+  libraryPath: ZodLazy<ZodString & ZodType<string, string, $ZodTypeInternals<string, string>>>;
   settings: ZodLazy<ZodObject<{
      model: ZodEnum<{
         multilingual: "elevenlabs/eleven-multilingual-v2";
@@ -2304,7 +2741,7 @@ const mediaBindingGenerationSchema: ZodDiscriminatedUnion<[ZodObject<{
         music: "elevenlabs/music-v2";
      }>;
      prompt: ZodString;
-     voiceId: ZodOptional<ZodString>;
+     voice: ZodOptional<ZodString>;
      durationSeconds: ZodOptional<ZodNumber>;
   }, $strict>>;
 }, $strict>], "kind">;
@@ -2326,20 +2763,20 @@ const mediaBindingCallSchema: ZodDiscriminatedUnion<[ZodObject<{
   input: ZodDiscriminatedUnion<[ZodObject<{
      kind: ZodLiteral<"image">;
      requestId: ZodLazy<ZodString>;
-     libraryPath: ZodString & ZodType<string, string, $ZodTypeInternals<..., ...>>;
-     settings: ZodObject<{
-        model: ZodString;
-        prompt: ZodString;
-        guidance: ZodOptional<...>;
-        targetMegapixels: ZodOptional<...>;
-        resolution: ZodOptional<...>;
-        aspectRatio: ZodOptional<...>;
-        generateAudio: ZodOptional<...>;
-        references: ZodOptional<...>;
-        width: ZodNumber;
-        height: ZodNumber;
-        steps: ZodOptional<...>;
-     }, $strict>;
+     libraryPath: ZodLazy<ZodString & ZodType<..., ..., ...>>;
+     settings: ZodLazy<ZodObject<{
+        model: ...;
+        prompt: ...;
+        guidance: ...;
+        targetMegapixels: ...;
+        resolution: ...;
+        aspectRatio: ...;
+        generateAudio: ...;
+        references: ...;
+        width: ...;
+        height: ...;
+        steps: ...;
+     }, $strict>>;
      outputFormat: ZodOptional<ZodEnum<{
         png: ...;
         jpeg: ...;
@@ -2348,7 +2785,7 @@ const mediaBindingCallSchema: ZodDiscriminatedUnion<[ZodObject<{
    }, $strict>, ZodObject<{
      kind: ZodLiteral<"video">;
      requestId: ZodLazy<ZodString>;
-     libraryPath: ZodString & ZodType<string, string, $ZodTypeInternals<..., ...>>;
+     libraryPath: ZodLazy<ZodString & ZodType<..., ..., ...>>;
      settings: ZodLazy<ZodObject<{
         model: ...;
         prompt: ...;
@@ -2362,14 +2799,21 @@ const mediaBindingCallSchema: ZodDiscriminatedUnion<[ZodObject<{
    }, $strict>, ZodObject<{
      kind: ZodLiteral<"audio">;
      requestId: ZodLazy<ZodString>;
-     libraryPath: ZodString & ZodType<string, string, $ZodTypeInternals<..., ...>>;
+     libraryPath: ZodLazy<ZodString & ZodType<..., ..., ...>>;
      settings: ZodLazy<ZodObject<{
         model: ...;
         prompt: ...;
-        voiceId: ...;
+        voice: ...;
         durationSeconds: ...;
      }, $strict>>;
   }, $strict>], "kind">;
+}, $strict>, ZodObject<{
+  operation: ZodLiteral<"assemble">;
+  input: ZodLazy<ZodObject<{
+     requestId: ZodLazy<ZodString>;
+     libraryPath: ZodString & ZodType<string, string, $ZodTypeInternals<string, string>>;
+     assembly: ZodLazy<ZodDiscriminatedUnion<[ZodObject<..., ...>, ZodObject<..., ...>], "kind">>;
+  }, $strict>>;
 }, $strict>, ZodObject<{
   operation: ZodLiteral<"voices.list">;
   input: ZodObject<{
@@ -2438,8 +2882,8 @@ Decode a completed generation, destination path and estimated or settled price.
 const mediaOperationDestinationSchema: ZodLazy<
   ZodObject<
     {
-      computerId: ZodString;
-      path: ZodString;
+      computerId: ZodLazy<ZodString>;
+      path: ZodLazy<ZodString>;
       outputFormat: ZodOptional<
         ZodEnum<{
           png: "png";
@@ -2462,8 +2906,8 @@ Fixed generation destination captured before provider dispatch.
 ```ts
 const mediaOperationCoordinatesSchema: ZodObject<
   {
-    namespace: ZodString;
-    owner: ZodString;
+    namespace: ZodLazy<ZodString>;
+    owner: ZodLazy<ZodString>;
   },
   $strict
 >;
@@ -2495,15 +2939,27 @@ Decode durable generation, save and settlement states.
 ### mediaImageSchema
 
 ```ts
-const mediaImageSchema: ZodLazy<
-  ZodObject<
-    {
-      bytes: ZodNumber;
-      format: ZodString;
-    },
-    $strict
-  >
->;
+const mediaImageSchema: ZodLazy<ZodObject<{
+  bytes: ZodNumber;
+  format: ZodLazy<ZodString>;
+  assembly: ZodOptional<ZodLazy<ZodDiscriminatedUnion<[ZodObject<{
+     durationSeconds: ZodNumber;
+     timings: ZodArray<ZodObject<..., ...>>;
+     voices: ZodArray<ZodString>;
+     kind: ZodLiteral<"dialogue">;
+   }, $strict>, ZodObject<{
+     durationSeconds: ZodNumber;
+     timings: ZodArray<ZodObject<..., ...>>;
+     voices: ZodArray<ZodString>;
+     kind: ZodLiteral<"video-voice">;
+     video: ZodObject<{
+        model: ...;
+        prompt: ...;
+        width: ...;
+        height: ...;
+     }, $strict>;
+  }, $strict>], "kind">>>;
+}, $strict>>;
 ```
 
 Decode retained or saved output size and encoding.
@@ -2516,9 +2972,9 @@ Decode retained or saved output size and encoding.
 const mediaOperationResultSchema: ZodLazy<
   ZodObject<
     {
-      generationId: ZodString;
+      generationId: ZodLazy<ZodString>;
       bytes: ZodNumber;
-      format: ZodString;
+      format: ZodLazy<ZodString>;
       costMilliunits: ZodNumber;
     },
     $strict
@@ -2544,7 +3000,7 @@ const mediaRequestSchema: ZodObject<{
      guidance: ZodOptional<ZodNumber>;
      durationSeconds: ZodOptional<ZodNumber>;
      targetMegapixels: ZodOptional<ZodNumber>;
-     voiceId: ZodOptional<ZodString>;
+     voice: ZodOptional<ZodString>;
      resolution: ZodOptional<ZodEnum<{
         p480: "480p";
         p720: "720p";
@@ -2640,7 +3096,7 @@ Quote the catalog defaults through the exact estimator used before dispatch.
 | `settings.guidance?`         | `number`                                                                                                                              | Prompt guidance for models that take it; the catalog default when omitted.            |
 | `settings.durationSeconds?`  | `number`                                                                                                                              | Video and music models only: output length in whole seconds.                          |
 | `settings.targetMegapixels?` | `number`                                                                                                                              | Upscale only: the output size in megapixels.                                          |
-| `settings.voiceId?`          | `string`                                                                                                                              | Speech models only: the catalog voice that reads the prompt.                          |
+| `settings.voice?`            | `string`                                                                                                                              | Speech models only: the catalog voice that reads the prompt.                          |
 | `settings.resolution?`       | `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`                                                                               | Video resolution selector, normalized from the catalog.                               |
 | `settings.aspectRatio?`      | `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`                                                         | Requested video aspect; a first image may override it upstream.                       |
 | `settings.generateAudio?`    | `boolean`                                                                                                                             | Audio selection; omitted for Seedance when its default is undocumented.               |
@@ -2688,6 +3144,38 @@ Billing units for validated settings; video bills its requested length.
 #### Returns
 
 [`MediaUnits`](#mediaunits)
+
+---
+
+### runMediaAssembly()
+
+```ts
+function runMediaAssembly(
+  host,
+  request,
+  signal?,
+): Effect<MediaAssemblyOutcome, MediaSettingsError | MediaExecutionError>;
+```
+
+Reuse admission, exact replay, retained output, destination writes and erasure;
+local composition has no provider meter.
+
+#### Parameters
+
+| Parameter           | Type                                                                                                                                                                                                         | Description                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| `host`              | [`MediaServiceHost`](#mediaservicehost)                                                                                                                                                                      | -                                                            |
+| `request`           | \{ `requestId`: `string`; `path`: `string`; `assembly`: \| \{ `kind`: `"dialogue"`; `sources`: `string`[]; `gapMs`: `number`; \} \| \{ `kind`: `"video-voice"`; `video`: `string`; `audio`: `string`; \}; \} | -                                                            |
+| `request.requestId` | `string`                                                                                                                                                                                                     | Canonical retry identity captured before composition.        |
+| `request.path?`     | `string`                                                                                                                                                                                                     | Fixed output path admitted by the host.                      |
+| `request.assembly?` | \| \{ `kind`: `"dialogue"`; `sources`: `string`[]; `gapMs`: `number`; \} \| \{ `kind`: `"video-voice"`; `video`: `string`; `audio`: `string`; \}                                                             | Recipe over completed operations in this owner and Computer. |
+| `signal?`           | `AbortSignal`                                                                                                                                                                                                | -                                                            |
+
+#### Returns
+
+`Effect`\<[`MediaAssemblyOutcome`](#mediaassemblyoutcome), \|
+[`MediaSettingsError`](index.md#mediasettingserror) \|
+[`MediaExecutionError`](index.md#mediaexecutionerror)\>
 
 ---
 
@@ -2779,10 +3267,28 @@ function parseMediaBindingCall(raw):
                       | "elevenlabs/eleven-v3"
                       | "elevenlabs/music-v2";
                     prompt: string;
-                    voiceId?: string;
+                    voice?: string;
                     durationSeconds?: number;
                   };
                 };
+          }
+        | {
+            operation: "assemble";
+            input: {
+              requestId: string;
+              libraryPath: string;
+              assembly:
+                | {
+                    kind: "dialogue";
+                    sources: string[];
+                    gapMs: number;
+                  }
+                | {
+                    kind: "video-voice";
+                    video: string;
+                    audio: string;
+                  };
+            };
           }
         | {
             operation: "voices.list";
@@ -2830,11 +3336,14 @@ Parsing and model refusal stay shared; authorization remains host-owned.
 `references?`: `object`[]; `audioReferences?`: `object`[]; \}; \} \| \{ `kind`:
 `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{
 `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \|
-`"elevenlabs/music-v2"`; `prompt`: `string`; `voiceId?`: `string`;
-`durationSeconds?`: `number`; \}; \}; \} \| \{ `operation`: `"voices.list"`;
-`input`: `Record`\<`string`, `never`\>; \} \| \{ `operation`: `"voices.keep"`;
-`input`: \{ `presetId`: `string`; \}; \}; \}\> \| `Readonly`\<\{ `kind`:
-`"refused"`; `result`: `JSONType`; \}\>
+`"elevenlabs/music-v2"`; `prompt`: `string`; `voice?`: `string`;
+`durationSeconds?`: `number`; \}; \}; \} \| \{ `operation`: `"assemble"`;
+`input`: \{ `requestId`: `string`; `libraryPath`: `string`; `assembly`: \| \{
+`kind`: `"dialogue"`; `sources`: `string`[]; `gapMs`: `number`; \} \| \{ `kind`:
+`"video-voice"`; `video`: `string`; `audio`: `string`; \}; \}; \} \| \{
+`operation`: `"voices.list"`; `input`: `Record`\<`string`, `never`\>; \} \| \{
+`operation`: `"voices.keep"`; `input`: \{ `presetId`: `string`; \}; \}; \}\> \|
+`Readonly`\<\{ `kind`: `"refused"`; `result`: `JSONType`; \}\>
 
 ---
 
@@ -2848,10 +3357,10 @@ Choose the same fixed filename on both hosts without a recursive App lookup.
 
 #### Parameters
 
-| Parameter    | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `input`      | \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `references?`: `object`[]; `width`: `number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"` \| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \| `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"` \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \}; \} \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`; `voiceId?`: `string`; `durationSeconds?`: `number`; \}; \} |
-| `computerId` | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Parameter    | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `input`      | \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `references?`: `object`[]; `width`: `number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"` \| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \| `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"` \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \}; \} \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`; `voice?`: `string`; `durationSeconds?`: `number`; \}; \} |
+| `computerId` | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 #### Returns
 
@@ -2869,15 +3378,68 @@ Decode bounded service replies once for both MEDIA host bindings.
 
 #### Parameters
 
-| Parameter    | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `input`      | \| \{ `operation`: `"models"`; `input`: `Record`\<`string`, `never`\>; \} \| \{ `operation`: `"generate"`; `input`: \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `references?`: `object`[]; `width`: `number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"` \| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \| `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"` \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \}; \} \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`; `voiceId?`: `string`; `durationSeconds?`: `number`; \}; \}; \} \| \{ `operation`: `"voices.list"`; `input`: `Record`\<`string`, `never`\>; \} \| \{ `operation`: `"voices.keep"`; `input`: \{ `presetId`: `string`; \}; \} |
-| `computerId` | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `response`   | `Response`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Parameter    | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `input`      | \| \{ `operation`: `"models"`; `input`: `Record`\<`string`, `never`\>; \} \| \{ `operation`: `"generate"`; `input`: \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `references?`: `object`[]; `width`: `number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"` \| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \| `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"` \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \}; \} \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`; `voice?`: `string`; `durationSeconds?`: `number`; \}; \}; \} \| \{ `operation`: `"assemble"`; `input`: \{ `requestId`: `string`; `libraryPath`: `string`; `assembly`: \| \{ `kind`: `"dialogue"`; `sources`: `string`[]; `gapMs`: `number`; \} \| \{ `kind`: `"video-voice"`; `video`: `string`; `audio`: `string`; \}; \}; \} \| \{ `operation`: `"voices.list"`; `input`: `Record`\<`string`, `never`\>; \} \| \{ `operation`: `"voices.keep"`; `input`: \{ `presetId`: `string`; \}; \} |
+| `computerId` | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `response`   | `Response`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 #### Returns
 
 `Promise`\<`JSONType`\>
+
+---
+
+### mediaAssemblyBindingRequest()
+
+```ts
+function mediaAssemblyBindingRequest(input): object;
+```
+
+Fixed output location for the same retained assembly identity on either host.
+
+#### Parameters
+
+| Parameter           | Type                                                                                                                                                                                                                | Description                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `input`             | \{ `requestId`: `string`; `libraryPath`: `string`; `assembly`: \| \{ `kind`: `"dialogue"`; `sources`: `string`[]; `gapMs`: `number`; \} \| \{ `kind`: `"video-voice"`; `video`: `string`; `audio`: `string`; \}; \} | -                                                              |
+| `input.requestId`   | `string`                                                                                                                                                                                                            | Canonical operation identity, reused for exact replay.         |
+| `input.libraryPath` | `string`                                                                                                                                                                                                            | App-selected absolute library folder on the admitted Computer. |
+| `input.assembly`    | \| \{ `kind`: `"dialogue"`; `sources`: `string`[]; `gapMs`: `number`; \} \| \{ `kind`: `"video-voice"`; `video`: `string`; `audio`: `string`; \}                                                                    | Immutable recipe or trusted composition facts.                 |
+
+#### Returns
+
+| Name       | Type                                                                                                                                             | Default value    | Description                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- | ---------------------------------------------------------- |
+| `path`     | `string`                                                                                                                                         | -                | Host-selected filename inside the captured library folder. |
+| `assembly` | \| \{ `kind`: `"dialogue"`; `sources`: `string`[]; `gapMs`: `number`; \} \| \{ `kind`: `"video-voice"`; `video`: `string`; `audio`: `string`; \} | `input.assembly` | The immutable recipe admitted for this output identity.    |
+
+---
+
+### mediaBindingServiceResponse()
+
+```ts
+function mediaBindingServiceResponse(
+  response,
+  computerId,
+  operation,
+): Promise<Response>;
+```
+
+Decode a bounded service result and attach only the host-admitted Computer for
+either App media host.
+
+#### Parameters
+
+| Parameter    | Type                         |
+| ------------ | ---------------------------- |
+| `response`   | `Response`                   |
+| `computerId` | `string`                     |
+| `operation`  | `"generate"` \| `"assemble"` |
+
+#### Returns
+
+`Promise`\<`Response`\>
 
 ---
 
@@ -2905,24 +3467,24 @@ way its metering does, so the number matches the charge.
 
 #### Parameters
 
-| Parameter               | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Description                                                                                 |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `raw`                   | \{ `model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`; `steps?`: `number`; `guidance?`: `number`; `durationSeconds?`: `number`; `targetMegapixels?`: `number`; `voiceId?`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \} | -                                                                                           |
-| `raw.model`             | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Provider catalog model identifier.                                                          |
-| `raw.prompt`            | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Generation prompt; each model's `maxPromptLength` is enforced on top of this ceiling.       |
-| `raw.width?`            | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Requested image width or nominal video selector; absent for audio.                          |
-| `raw.height?`           | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Requested image height or nominal video selector; absent for audio.                         |
-| `raw.steps?`            | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Model-specific inference step count.                                                        |
-| `raw.guidance?`         | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Prompt guidance; models without a catalog guidance range refuse it.                         |
-| `raw.durationSeconds?`  | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Requested video or music length in whole seconds.                                           |
-| `raw.targetMegapixels?` | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Upscale only: the output size in megapixels, one of the model's offered sizes.              |
-| `raw.voiceId?`          | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Speech models only: a premade voice from the catalog; the default when omitted.             |
-| `raw.resolution?`       | `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`                                                                                                                                                                                                                                                                                                                                                                                                                            | Video resolution; must match the nominal width/height selector.                             |
-| `raw.aspectRatio?`      | `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`                                                                                                                                                                                                                                                                                                                                                                                                      | Video aspect; must match the nominal width/height selector.                                 |
-| `raw.generateAudio?`    | `boolean`                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Video audio selection.                                                                      |
-| `raw.references?`       | `object`[]                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Host-authorized reference images.                                                           |
-| `raw.audioReferences?`  | `object`[]                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Host-authorized reference audio clips; only a model declaring `audioReferences` takes them. |
-| `references`            | [`MediaReferenceReader`](index.md#mediareferencereader)                                                                                                                                                                                                                                                                                                                                                                                                                            | -                                                                                           |
+| Parameter               | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Description                                                                                 |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `raw`                   | \{ `model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`; `steps?`: `number`; `guidance?`: `number`; `durationSeconds?`: `number`; `targetMegapixels?`: `number`; `voice?`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \} | -                                                                                           |
+| `raw.model`             | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Provider catalog model identifier.                                                          |
+| `raw.prompt`            | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Generation prompt; each model's `maxPromptLength` is enforced on top of this ceiling.       |
+| `raw.width?`            | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Requested image width or nominal video selector; absent for audio.                          |
+| `raw.height?`           | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Requested image height or nominal video selector; absent for audio.                         |
+| `raw.steps?`            | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Model-specific inference step count.                                                        |
+| `raw.guidance?`         | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Prompt guidance; models without a catalog guidance range refuse it.                         |
+| `raw.durationSeconds?`  | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Requested video or music length in whole seconds.                                           |
+| `raw.targetMegapixels?` | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Upscale only: the output size in megapixels, one of the model's offered sizes.              |
+| `raw.voice?`            | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Speech models only: a premade voice from the catalog; the default when omitted.             |
+| `raw.resolution?`       | `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`                                                                                                                                                                                                                                                                                                                                                                                                                          | Video resolution; must match the nominal width/height selector.                             |
+| `raw.aspectRatio?`      | `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`                                                                                                                                                                                                                                                                                                                                                                                                    | Video aspect; must match the nominal width/height selector.                                 |
+| `raw.generateAudio?`    | `boolean`                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Video audio selection.                                                                      |
+| `raw.references?`       | `object`[]                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Host-authorized reference images.                                                           |
+| `raw.audioReferences?`  | `object`[]                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Host-authorized reference audio clips; only a model declaring `audioReferences` takes them. |
+| `references`            | [`MediaReferenceReader`](index.md#mediareferencereader)                                                                                                                                                                                                                                                                                                                                                                                                                          | -                                                                                           |
 
 #### Returns
 
@@ -3058,6 +3620,36 @@ function retainedMedia(
     | "succeeded"
     | "interrupted";
   destinationPath: string;
+  computerId: string;
+  owner: string;
+  generation: Readonly<{
+    model: string;
+    prompt: string;
+    width?: number;
+    height?: number;
+    durationSeconds?: number;
+    voice?: string;
+  }> | null;
+  assembly:
+    | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "dialogue";
+      }
+    | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "video-voice";
+        video: {
+          model: string;
+          prompt: string;
+          width: number;
+          height: number;
+        };
+      }
+    | null;
   output: Readonly<{
     bytes: number;
     format: string;
@@ -3081,9 +3673,16 @@ unrecorded. Null once erased. Refuses another namespace.
 
 `Promise`\< \| `Readonly`\<\{ `requestId`: `string`; `state`: \| `"admitted"` \|
 `"estimating"` \| `"generating"` \| `"writing"` \| `"charging"` \| `"written"`
-\| `"succeeded"` \| `"interrupted"`; `destinationPath`: `string`; `output`: \|
-`Readonly`\<\{ `bytes`: `number`; `format`: `string`; `contentType`: `string`;
-\}\> \| `null`; \}\> \| `null`\>
+\| `"succeeded"` \| `"interrupted"`; `destinationPath`: `string`; `computerId`:
+`string`; `owner`: `string`; `generation`: \| `Readonly`\<\{ `model`: `string`;
+`prompt`: `string`; `width?`: `number`; `height?`: `number`; `durationSeconds?`:
+`number`; `voice?`: `string`; \}\> \| `null`; `assembly`: \| \{
+`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \} \|
+`null`; `output`: \| `Readonly`\<\{ `bytes`: `number`; `format`: `string`;
+`contentType`: `string`; \}\> \| `null`; \}\> \| `null`\>
 
 ---
 
@@ -3273,3 +3872,17 @@ Re-exports [Voice](index.md#voice)
 ### MediaExecutionError
 
 Re-exports [MediaExecutionError](index.md#mediaexecutionerror)
+
+---
+
+### mediaAssemblyMetadataSchema
+
+Re-exports
+[mediaAssemblyMetadataSchema](app-media-contracts.md#mediaassemblymetadataschema)
+
+---
+
+### appMediaAssemblyResultSchema
+
+Re-exports
+[appMediaAssemblyResultSchema](app-media-contracts.md#appmediaassemblyresultschema)

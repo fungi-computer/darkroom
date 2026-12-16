@@ -203,10 +203,29 @@ read(...input):
      provider?: MediaProviderDiagnostic;
    }>
      | null;
+  localRefusal: string | null;
   estimatedCostMilliunits: number | null;
   image:   | {
      bytes: number;
      format: string;
+     assembly?:   | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "dialogue";
+      }
+        | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "video-voice";
+        video: {
+           model: string;
+           prompt: string;
+           width: number;
+           height: number;
+        };
+      };
    }
      | null;
   result:   | {
@@ -239,10 +258,15 @@ erasure.
 `"interrupted"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
 `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
 `safetyRefused`: `boolean`; `provider?`: `MediaProviderDiagnostic`; \}\> \|
-`null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`:
-`number`; `format`: `string`; \} \| `null`; `result`: \| \{ `generationId`:
-`string`; `bytes`: `number`; `format`: `string`; `costMilliunits`: `number`; \}
-\| `null`; `createdAt`: `number`; `updatedAt`: `number`; \}\> \| `null`
+`null`; `localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number`
+\| `null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \|
+\{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
+\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
+`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
+`number`; `updatedAt`: `number`; \}\> \| `null`
 
 ##### readShare()
 
@@ -254,7 +278,7 @@ readShare(...input):
   outputKey: string;
   contentType: string;
   bytes: number;
-  kind: "image" | "video";
+  kind: "video" | "image";
   prompt: string;
   model: string;
   width: number;
@@ -277,8 +301,8 @@ never reach another Team's output. References are never included.
 ###### Returns
 
 \| `Readonly`\<\{ `requestId`: `string`; `actorUserId`: `string`; `outputKey`:
-`string`; `contentType`: `string`; `bytes`: `number`; `kind`: `"image"` \|
-`"video"`; `prompt`: `string`; `model`: `string`; `width`: `number`; `height`:
+`string`; `contentType`: `string`; `bytes`: `number`; `kind`: `"video"` \|
+`"image"`; `prompt`: `string`; `model`: `string`; `width`: `number`; `height`:
 `number`; `durationSeconds`: `number` \| `null`; \}\> \| `null`
 
 ##### preflightErasure()
@@ -358,6 +382,36 @@ retained(...input): Promise<
      | "succeeded"
      | "interrupted";
   destinationPath: string;
+  computerId: string;
+  owner: string;
+  generation:   | Readonly<{
+     model: string;
+     prompt: string;
+     width?: number;
+     height?: number;
+     durationSeconds?: number;
+     voice?: string;
+   }>
+     | null;
+  assembly:   | {
+     durationSeconds: number;
+     timings: object[];
+     voices: string[];
+     kind: "dialogue";
+   }
+     | {
+     durationSeconds: number;
+     timings: object[];
+     voices: string[];
+     kind: "video-voice";
+     video: {
+        model: string;
+        prompt: string;
+        width: number;
+        height: number;
+     };
+   }
+     | null;
   output:   | Readonly<{
      bytes: number;
      format: string;
@@ -381,9 +435,16 @@ output. Null once erased.
 
 `Promise`\< \| `Readonly`\<\{ `requestId`: `string`; `state`: \| `"admitted"` \|
 `"estimating"` \| `"generating"` \| `"writing"` \| `"charging"` \| `"written"`
-\| `"succeeded"` \| `"interrupted"`; `destinationPath`: `string`; `output`: \|
-`Readonly`\<\{ `bytes`: `number`; `format`: `string`; `contentType`: `string`;
-\}\> \| `null`; \}\> \| `null`\>
+\| `"succeeded"` \| `"interrupted"`; `destinationPath`: `string`; `computerId`:
+`string`; `owner`: `string`; `generation`: \| `Readonly`\<\{ `model`: `string`;
+`prompt`: `string`; `width?`: `number`; `height?`: `number`; `durationSeconds?`:
+`number`; `voice?`: `string`; \}\> \| `null`; `assembly`: \| \{
+`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \} \|
+`null`; `output`: \| `Readonly`\<\{ `bytes`: `number`; `format`: `string`;
+`contentType`: `string`; \}\> \| `null`; \}\> \| `null`\>
 
 ##### readRetained()
 
@@ -523,10 +584,29 @@ dispatchInBackground(...input): Promise<Readonly<{
      provider?: MediaProviderDiagnostic;
    }>
      | null;
+  localRefusal: string | null;
   estimatedCostMilliunits: number | null;
   image:   | {
      bytes: number;
      format: string;
+     assembly?:   | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "dialogue";
+      }
+        | {
+        durationSeconds: number;
+        timings: object[];
+        voices: string[];
+        kind: "video-voice";
+        video: {
+           model: string;
+           prompt: string;
+           width: number;
+           height: number;
+        };
+      };
    }
      | null;
   result:   | {
@@ -547,9 +627,9 @@ output, and releases the lease so a later retry saves and charges it.
 
 ###### Parameters
 
-| Parameter  | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Description |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
-| ...`input` | \[`string`, readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `format`: [`ImageFormat`](index.md#imageformat); `width`: `number`; `height`: `number`; `filename?`: `string`; \}\>[], readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `mimeType`: [`AudioReferenceMimeType`](index.md#audioreferencemimetype); `durationSeconds`: `number`; `filename?`: `string`; \}\>[], `Readonly`\<\{ `model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`; `steps?`: `number`; `guidance?`: `number`; `durationSeconds?`: `number`; `targetMegapixels?`: `number`; `voiceId?`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `references?`: readonly `Readonly`\<\{ `computerId`: `string`; `path`: `string`; `role?`: `"first-frame"` \| `"last-frame"` \| `"reference"`; \}\>[]; `audioReferences?`: readonly `Readonly`\<\{ `computerId`: `string`; `path`: `string`; `role?`: `"first-frame"` \| `"last-frame"` \| `"reference"`; \}\>[]; \}\>\] | -           |
+| Parameter  | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Description |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| ...`input` | \[`string`, readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `format`: [`ImageFormat`](index.md#imageformat); `width`: `number`; `height`: `number`; `filename?`: `string`; \}\>[], readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `mimeType`: [`AudioReferenceMimeType`](index.md#audioreferencemimetype); `durationSeconds`: `number`; `filename?`: `string`; \}\>[], `Readonly`\<\{ `model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`; `steps?`: `number`; `guidance?`: `number`; `durationSeconds?`: `number`; `targetMegapixels?`: `number`; `voice?`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `references?`: readonly `Readonly`\<\{ `computerId`: `string`; `path`: `string`; `role?`: `"first-frame"` \| `"last-frame"` \| `"reference"`; \}\>[]; `audioReferences?`: readonly `Readonly`\<\{ `computerId`: `string`; `path`: `string`; `role?`: `"first-frame"` \| `"last-frame"` \| `"reference"`; \}\>[]; \}\>\] | -           |
 
 ###### Returns
 
@@ -559,9 +639,14 @@ output, and releases the lease so a later retry saves and charges it.
 \| `"succeeded"` \| `"interrupted"`; `spentFailure`: `"output_format_mismatch"`
 \| `null`; `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \|
 `"normalization"`; `safetyRefused`: `boolean`; `provider?`:
-`MediaProviderDiagnostic`; \}\> \| `null`; `estimatedCostMilliunits`: `number`
-\| `null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; \} \| `null`;
-`result`: \| \{ `generationId`: `string`; `bytes`: `number`; `format`: `string`;
+`MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string` \| `null`;
+`estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`: `number`;
+`format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{
+`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
+`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
+`generationId`: `string`; `bytes`: `number`; `format`: `string`;
 `costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
 `number`; \}\>\>
 
@@ -599,9 +684,9 @@ An aborted in-flight provider call is terminal for this request ID.
 
 ###### Parameters
 
-| Parameter  | Type                                                                                                                                              | Description |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| ...`input` | \[`string`, `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`; `provider?`: `MediaProviderDiagnostic`; \}\>\] | -           |
+| Parameter  | Type                                                                                                                                                        | Description |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| ...`input` | \[`string`, `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`; `provider?`: `MediaProviderDiagnostic`; \}\>, `string`\] | -           |
 
 ###### Returns
 
@@ -617,9 +702,9 @@ Retain immutable provider output before making the save state visible.
 
 ###### Parameters
 
-| Parameter  | Type                                                      | Description |
-| ---------- | --------------------------------------------------------- | ----------- |
-| ...`input` | \[`string`, `Uint8Array`\<`ArrayBufferLike`\>, `string`\] | -           |
+| Parameter  | Type                                                                                                                                                                                                                                                                                                                                                                          | Description |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| ...`input` | \[`string`, `Uint8Array`\<`ArrayBufferLike`\>, `string`, \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}\] | -           |
 
 ###### Returns
 
@@ -784,6 +869,28 @@ satisfies it.
 
 #### Methods
 
+##### head()
+
+```ts
+head(key): Promise<
+  | Readonly<{
+  size: number;
+}>
+| null>;
+```
+
+Inspect one object without opening its body.
+
+###### Parameters
+
+| Parameter | Type     |
+| --------- | -------- |
+| `key`     | `string` |
+
+###### Returns
+
+`Promise`\< \| `Readonly`\<\{ `size`: `number`; \}\> \| `null`\>
+
 ##### get()
 
 ```ts
@@ -871,6 +978,7 @@ Host-owned R2 destination configuration.
 type R2MediaDestination = MediaServiceHost["destination"] &
   Readonly<{
     readReference: (reference, model) => Promise<MediaReferenceBytes>;
+    authorizeSourceRead: (path) => Promise<boolean>;
     readAudioReference: (reference) => Promise<Uint8Array>;
   }>;
 ```

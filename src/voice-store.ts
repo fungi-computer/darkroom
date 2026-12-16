@@ -1,15 +1,6 @@
 import * as z from "zod";
-import { defineIdFamily } from "@fungi.computer/cairn/id";
+import { voiceIds, voiceRefSchema } from "./voice-identity.js";
 import type { MediaOperationStorage } from "./media-operation-storage.js";
-
-const ids = defineIdFamily({
-  family: "media-voice",
-  version: 1,
-  kinds: { voice: { prefix: "voice" } },
-});
-
-/** Host-owned identity of a Team voice; provider identities never identify a character. */
-export const voiceRefSchema = ids.voice.schema;
 
 /** Durable preset recipe. New voice kinds belong here, behind the same owner. */
 const voiceRecipeSchema = z.strictObject({
@@ -115,7 +106,7 @@ export class VoiceStore {
       if (row !== undefined) return this.decode(row);
       const record = voiceRecordSchema.parse({
         ...input,
-        voiceRef: ids.voice.generate(),
+        voiceRef: voiceIds.voice.generate(),
       });
       this.storage.sql.exec(
         "INSERT INTO media_voices (voice_ref,preset_id,record) VALUES (?,?,?)",

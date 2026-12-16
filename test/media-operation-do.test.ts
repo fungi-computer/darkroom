@@ -114,6 +114,12 @@ function execute(
 describe("MediaOperationOwner internal durable owner", () => {
   it("refuses an old disposable schema instead of adding the new refusal fact", async () => {
     const test = fixture();
+    test.owner.admit(
+      "actor-a",
+      coordinates,
+      "media_request_111111111111111111111",
+      request,
+    );
     await Promise.resolve();
     test.storage.sql.exec("DROP TABLE hub_media_provider_failure");
     let initialization: Promise<void> = Promise.resolve();
@@ -315,6 +321,34 @@ describe("MediaOperationOwner internal durable owner", () => {
         ).clear,
       ).toBe(true);
       expect(outputs.size).toBe(0);
+    } finally {
+      test.close();
+    }
+  });
+
+  it("looks up missing retained sources without creating unregistered durable state", async () => {
+    const id = "media_request_111111111111111111111";
+    const test = fixture(":memory:", new Map(), undefined, `media:${id}`);
+    const tables = () =>
+      test.context.storage.sql
+        .exec("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
+        .toArray();
+    try {
+      const before = tables();
+      expect(test.owner.read()).toBeNull();
+      expect(await test.owner.retained(coordinates.namespace, id)).toBeNull();
+      expect(test.owner.preflightErasure(coordinates.namespace, id)).toEqual({
+        namespace: coordinates.namespace,
+        requestId: id,
+        erased: false,
+      });
+      expect(tables()).toEqual(before);
+      test.owner.admit("actor-a", coordinates, id, request);
+      expect(test.owner.read()).toMatchObject({
+        requestId: id,
+        state: "admitted",
+      });
+      expect(tables()).not.toEqual(before);
     } finally {
       test.close();
     }
@@ -1820,6 +1854,71 @@ it("charges a provider format mismatch durably and never redispatches or refunds
     ]);
     expect(run).toHaveBeenCalledOnce();
     expect(write).not.toHaveBeenCalled();
+  } finally {
+    test.close();
+  }
+});
+
+it("moves a stored speech selector and its fingerprint together for exact replay", () => {
+  const test = fixture();
+  try {
+    const settings = validateMediaGenerationSettings({
+      model: "elevenlabs/eleven-multilingual-v2",
+      prompt: "Our next adventure.",
+      voice: "JBFqnCBsd6RMkjVDRZzb",
+    });
+    const speech = {
+      ...settings,
+      computerId: "computer-a",
+      path: "generated/story.mp3",
+    };
+    test.owner.admit("actor-a", coordinates, "speech-forward", speech);
+    const old = JSON.stringify({
+      model: settings.model,
+      prompt: settings.prompt,
+      voiceId: settings.voice,
+      computerId: speech.computerId,
+      path: speech.path,
+    });
+    test.storage.sql.exec(
+      "UPDATE hub_media_operation SET input=?,fingerprint=? WHERE singleton=1",
+      old,
+      old,
+    );
+    test.storage.sql.exec(
+      "CREATE TABLE hub_media_prepared (singleton INTEGER PRIMARY KEY CHECK(singleton=1), settings TEXT NOT NULL) STRICT",
+    );
+    test.storage.sql.exec(
+      "INSERT INTO hub_media_prepared(singleton,settings) VALUES (1,?)",
+      JSON.stringify({
+        model: settings.model,
+        prompt: settings.prompt,
+        voiceId: settings.voice,
+      }),
+    );
+    const reopened = new MediaOperationOwner(test.context, {
+      APP_ARTIFACTS: test.bucket,
+    });
+    expect(
+      reopened.admit("actor-a", coordinates, "speech-forward", speech).kind,
+    ).toBe("replayed");
+    expect(
+      test.storage.sql
+        .exec(
+          "SELECT json_extract(input,'$.voice') AS voice,json_type(input,'$.voiceId') AS old_voice FROM hub_media_operation",
+        )
+        .toArray(),
+    ).toEqual([{ voice: settings.voice, old_voice: null }]);
+    expect(
+      test.storage.sql
+        .exec(
+          "SELECT json_extract(settings,'$.voice') AS voice,json_type(settings,'$.voiceId') AS old_voice FROM hub_media_prepared",
+        )
+        .toArray(),
+    ).toEqual([{ voice: settings.voice, old_voice: null }]);
+    expect(
+      reopened.admit("actor-a", coordinates, "speech-forward", speech).kind,
+    ).toBe("replayed");
   } finally {
     test.close();
   }

@@ -1,3 +1,9 @@
+export { mediaAssemblyBindingInputSchema } from "./media-assembly-contract.js";
+import {
+  mediaAssemblyBindingInputSchema,
+  mediaAssemblyResultSchema,
+  appMediaAssemblyResultSchema,
+} from "./media-assembly-contract.js";
 import * as z from "zod";
 import * as Schema from "effect/Schema";
 import { pending } from "@fungi.computer/agar/backend-definition";
@@ -16,6 +22,7 @@ import {
   readResponseBytes,
   type MediaGenerationSettings,
 } from "./index.js";
+import { mediaResultSchema } from "./media-operation-contract.js";
 export { mediaResultSchema } from "./media-operation-contract.js";
 import { mediaFailureSchema } from "./browser-failure.js";
 import {
@@ -35,12 +42,14 @@ import {
 } from "./app-media-contracts.js";
 
 /** The App owns its folder; the host owns Computer identity and the output filename. */
-const mediaBindingLibraryPathSchema = /* @__PURE__ */ z
-  .string()
-  .refine(
-    /* @__PURE__ */ Schema.is(mediaLibraryPathSchema),
-    "Select an absolute library folder",
-  );
+const mediaBindingLibraryPathSchema = /* @__PURE__ */ z.lazy(() =>
+  z
+    .string()
+    .refine(
+      Schema.is(mediaLibraryPathSchema),
+      "Select an absolute library folder",
+    ),
+);
 /** Image settings and path references crossing a scoped MEDIA binding. */
 export const mediaImageBindingInputSchema = /* @__PURE__ */ z.strictObject({
   /** Select image generation rather than video. */
@@ -50,25 +59,27 @@ export const mediaImageBindingInputSchema = /* @__PURE__ */ z.strictObject({
   /** App-owned absolute folder; the host supplies Computer authority. */
   libraryPath: mediaBindingLibraryPathSchema,
   /** Image model selection, references and inference settings. */
-  settings: /* @__PURE__ */ mediaGenerationSelectionSchema
-    .omit({ durationSeconds: true, voiceId: true, audioReferences: true })
-    .extend({
-      /** Output width in pixels; an image always names its size. */
-      width: /* @__PURE__ */ z.number().int().min(1).max(5_040),
-      /** Output height in pixels; an image always names its size. */
-      height: /* @__PURE__ */ z.number().int().min(1).max(5_040),
-      /** Optional inference-step count for models that support it. */
-      steps: /* @__PURE__ */ z
-        .number()
-        .int()
-        .nonnegative()
-        .max(Number.MAX_SAFE_INTEGER)
-        .optional(),
-    })
-    .refine(
-      (settings) => getGatewayModel(settings.model)?.kind === "image",
-      "Select an image model from listModels",
-    ),
+  settings: /* @__PURE__ */ z.lazy(() =>
+    mediaGenerationSelectionSchema
+      .omit({ durationSeconds: true, voice: true, audioReferences: true })
+      .extend({
+        /** Output width in pixels; an image always names its size. */
+        width: z.number().int().min(1).max(5_040),
+        /** Output height in pixels; an image always names its size. */
+        height: z.number().int().min(1).max(5_040),
+        /** Optional inference-step count for models that support it. */
+        steps: z
+          .number()
+          .int()
+          .nonnegative()
+          .max(Number.MAX_SAFE_INTEGER)
+          .optional(),
+      })
+      .refine(
+        (settings) => getGatewayModel(settings.model)?.kind === "image",
+        "Select an image model from listModels",
+      ),
+  ),
   /** Requested image encoding, validated against the selected model. */
   outputFormat: /* @__PURE__ */ mediaRequestedImageFormatSchema.optional(),
 });
@@ -120,6 +131,12 @@ export const mediaBindingCallSchema = /* @__PURE__ */ z.discriminatedUnion(
       operation: /* @__PURE__ */ z.literal("generate"),
       /** The App's captured generation selection and library folder. */
       input: mediaBindingGenerationSchema,
+    }),
+    z.strictObject({
+      /** Compose retained speech or video on the admitted Computer. */
+      operation: z.literal("assemble"),
+      /** Fixed library folder and retained operation recipe. */
+      input: mediaAssemblyBindingInputSchema,
     }),
     /* @__PURE__ */ z.strictObject({
       /** Read the host-admitted Team voice library. */
@@ -259,7 +276,7 @@ export function mediaBindingRequest(
   if (audioReferences !== undefined)
     attached = { ...attached, audioReferences: attach(audioReferences) };
   const request: MediaBindingRequest = {
-    path: `${input.libraryPath}/prints-${input.requestId}.${format}`,
+    path: outputPath(input.libraryPath, input.requestId, format),
     settings: attached,
   };
   if (input.kind === "image" && input.outputFormat !== undefined)
@@ -303,10 +320,22 @@ export async function readMediaBindingReply(
   if (input.operation === "models")
     return z.json().parse(mediaModelsSchema.parse(value));
   if (response.status === 202) {
-    if (input.input.kind === "image") return { error: "unavailable" };
+    if (input.operation === "generate" && input.input.kind === "image")
+      return { error: "unavailable" };
     return z
       .json()
       .parse(pending(mediaPendingSchema.parse(value).retryAfterSeconds * 1000));
+  }
+  if (input.operation === "assemble") {
+    const result = appMediaAssemblyResultSchema.parse(value);
+    if (
+      result.destination.computerId !== computerId ||
+      result.assembly.kind !== input.input.assembly.kind ||
+      result.format !==
+        (input.input.assembly.kind === "dialogue" ? "mp3" : "mp4")
+    )
+      return { error: "unavailable" };
+    return z.json().parse(result);
   }
   const result = appMediaGenerationResultSchema.parse(value);
   if (
@@ -320,4 +349,52 @@ export async function readMediaBindingReply(
   )
     return { error: "unavailable" };
   return z.json().parse(result);
+}
+
+function outputPath(
+  libraryPath: string,
+  requestId: string,
+  format: string,
+): string {
+  return `${libraryPath}/prints-${requestId}.${format}`;
+}
+/** Fixed output location for the same retained assembly identity on either host. */
+export function mediaAssemblyBindingRequest(
+  input: z.output<typeof mediaAssemblyBindingInputSchema>,
+) {
+  return {
+    /** Host-selected filename inside the captured library folder. */
+    path: outputPath(
+      input.libraryPath,
+      input.requestId,
+      input.assembly.kind === "dialogue" ? "mp3" : "mp4",
+    ),
+    /** The immutable recipe admitted for this output identity. */
+    assembly: input.assembly,
+  };
+}
+
+/** Decode a bounded service result and attach only the host-admitted Computer for either App media host. */
+export async function mediaBindingServiceResponse(
+  response: Response,
+  computerId: string,
+  operation: "generate" | "assemble",
+): Promise<Response> {
+  if (!response.ok || response.status === 202) return response;
+  const bytes = await readResponseBytes(
+    new Response(response.body, { headers: response.headers }),
+    240 * 1024,
+  );
+  const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
+  const result =
+    operation === "assemble"
+      ? mediaAssemblyResultSchema.parse(value)
+      : mediaResultSchema.parse(value);
+  const { path, ...saved } = result;
+  const projected = { ...saved, destination: { computerId, path } };
+  const output =
+    operation === "assemble"
+      ? appMediaAssemblyResultSchema.parse(projected)
+      : appMediaGenerationResultSchema.parse(projected);
+  return Response.json(output, { headers: response.headers });
 }

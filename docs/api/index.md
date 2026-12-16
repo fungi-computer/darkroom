@@ -60,7 +60,7 @@ Safe provider facts only; the original cause remains private.
 ##### customerCharge
 
 ```ts
-readonly customerCharge: "none" | "unknown";
+readonly customerCharge: "unknown" | "none";
 ```
 
 Unknown unless the execution owner confirmed zero-unit settlement.
@@ -122,7 +122,7 @@ Safe provider facts only; the original cause remains private.
 ##### customerCharge
 
 ```ts
-readonly customerCharge: "none" | "unknown";
+readonly customerCharge: "unknown" | "none";
 ```
 
 Unknown unless the execution owner confirmed zero-unit settlement.
@@ -355,7 +355,7 @@ type MediaGenerationSettings = Readonly<{
   guidance?: number;
   durationSeconds?: number;
   targetMegapixels?: number;
-  voiceId?: string;
+  voice?: string;
   resolution?: MediaVideoResolution;
   aspectRatio?: MediaVideoAspectRatio;
   generateAudio?: boolean;
@@ -1055,7 +1055,7 @@ const mediaGenerationSettingsSchema: ZodObject<
     guidance: ZodOptional<ZodNumber>;
     durationSeconds: ZodOptional<ZodNumber>;
     targetMegapixels: ZodOptional<ZodNumber>;
-    voiceId: ZodOptional<ZodString>;
+    voice: ZodOptional<ZodString>;
     resolution: ZodOptional<
       ZodEnum<{
         p480: "480p";
@@ -1128,7 +1128,7 @@ const mediaGenerationSelectionSchema: ZodObject<
     guidance: ZodOptional<ZodNumber>;
     durationSeconds: ZodOptional<ZodNumber>;
     targetMegapixels: ZodOptional<ZodNumber>;
-    voiceId: ZodOptional<ZodString>;
+    voice: ZodOptional<ZodString>;
     resolution: ZodOptional<
       ZodEnum<{
         p480: "480p";
@@ -1317,7 +1317,7 @@ const mediaAudioSelectionSchema: ZodLazy<
         music: "elevenlabs/music-v2";
       }>;
       prompt: ZodString;
-      voiceId: ZodOptional<ZodString>;
+      voice: ZodOptional<ZodString>;
       durationSeconds: ZodOptional<ZodNumber>;
     },
     $strict
@@ -1343,6 +1343,17 @@ const mediaProviderWireSchema: ZodLazy<ZodUnion<readonly [ZodLazy<ZodUnion<reado
 ```
 
 Decode the Workers AI binding's raw output at the provider boundary.
+
+---
+
+### MAX\_MEDIA\_PROMPT\_LENGTH
+
+```ts
+const MAX_MEDIA_PROMPT_LENGTH: 32000 = 32_000;
+```
+
+Private cross-model prompt ceiling shared by browser validation and the provider
+catalog.
 
 ---
 
@@ -1719,17 +1730,6 @@ const AUDIO_CHARACTER_BLOCK: 100 = 100;
 ```
 
 Characters one speech billing block covers.
-
----
-
-### MAX\_MEDIA\_PROMPT\_LENGTH
-
-```ts
-const MAX_MEDIA_PROMPT_LENGTH: 32000 = 32_000;
-```
-
-Structural ceiling for any prompt on the wire. Each model's own
-`maxPromptLength` is the real bound; no model may exceed this ceiling.
 
 ---
 
@@ -2185,7 +2185,7 @@ const mediaCatalogueSchema: ZodPipe<ZodArray<ZodReadonly<ZodObject<{
 }, $strict>>>, ZodTransform<MediaCatalogue, Readonly<{
   id: string;
   label: string;
-  kind: "image" | "video" | "audio";
+  kind: "video" | "audio" | "image";
   tier: "draft" | "balanced" | "premium" | "max";
   outputFormats: readonly ("png" | "jpeg" | "webp")[];
   maxPromptLength: number;
@@ -2340,6 +2340,21 @@ Resize options for private App previews; source bytes are always decoded.
 
 ---
 
+### voiceRefSchema
+
+```ts
+const voiceRefSchema: ZodType<
+  CairnId<"media-voice", "voice", 1>,
+  string,
+  $ZodTypeInternals<CairnId<"media-voice", "voice", 1>, string>
+> = voiceIds.voice.schema;
+```
+
+Host-owned identity of a Team voice; provider identities never identify a
+character.
+
+---
+
 ### voiceSchema
 
 ```ts
@@ -2366,21 +2381,6 @@ const voiceSchema: ZodObject<
 ```
 
 The Team voice projection available to Apps; provider routing remains private.
-
----
-
-### voiceRefSchema
-
-```ts
-const voiceRefSchema: ZodType<
-  CairnId<"media-voice", "voice", 1>,
-  string,
-  $ZodTypeInternals<CairnId<"media-voice", "voice", 1>, string>
-> = ids.voice.schema;
-```
-
-Host-owned identity of a Team voice; provider identities never identify a
-character.
 
 ## Functions
 
@@ -2453,7 +2453,7 @@ again.
 | `guidance?`         | `number`                                                                      | Prompt guidance; models without a catalog guidance range refuse it.                         |
 | `durationSeconds?`  | `number`                                                                      | Requested video or music length in whole seconds.                                           |
 | `targetMegapixels?` | `number`                                                                      | Upscale only: the output size in megapixels, one of the model's offered sizes.              |
-| `voiceId?`          | `string`                                                                      | Speech models only: a premade voice from the catalog; the default when omitted.             |
+| `voice?`            | `string`                                                                      | Speech models only: a premade voice from the catalog; the default when omitted.             |
 | `resolution?`       | `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`                       | Video resolution; must match the nominal width/height selector.                             |
 | `aspectRatio?`      | `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"` | Video aspect; must match the nominal width/height selector.                                 |
 | `generateAudio?`    | `boolean`                                                                     | Video audio selection.                                                                      |
@@ -2476,24 +2476,24 @@ Validate caller settings against `catalogue`, the active provider's model list
 
 #### Parameters
 
-| Parameter               | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Default value | Description                                                                                 |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------- |
-| `raw`                   | \{ `model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`; `steps?`: `number`; `guidance?`: `number`; `durationSeconds?`: `number`; `targetMegapixels?`: `number`; `voiceId?`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \} | `undefined`   | -                                                                                           |
-| `raw.model`             | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Provider catalog model identifier.                                                          |
-| `raw.prompt`            | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Generation prompt; each model's `maxPromptLength` is enforced on top of this ceiling.       |
-| `raw.width?`            | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Requested image width or nominal video selector; absent for audio.                          |
-| `raw.height?`           | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Requested image height or nominal video selector; absent for audio.                         |
-| `raw.steps?`            | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Model-specific inference step count.                                                        |
-| `raw.guidance?`         | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Prompt guidance; models without a catalog guidance range refuse it.                         |
-| `raw.durationSeconds?`  | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Requested video or music length in whole seconds.                                           |
-| `raw.targetMegapixels?` | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Upscale only: the output size in megapixels, one of the model's offered sizes.              |
-| `raw.voiceId?`          | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Speech models only: a premade voice from the catalog; the default when omitted.             |
-| `raw.resolution?`       | `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`                                                                                                                                                                                                                                                                                                                                                                                                                            | `...`         | Video resolution; must match the nominal width/height selector.                             |
-| `raw.aspectRatio?`      | `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`                                                                                                                                                                                                                                                                                                                                                                                                      | `...`         | Video aspect; must match the nominal width/height selector.                                 |
-| `raw.generateAudio?`    | `boolean`                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `...`         | Video audio selection.                                                                      |
-| `raw.references?`       | `object`[]                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Host-authorized reference images.                                                           |
-| `raw.audioReferences?`  | `object`[]                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Host-authorized reference audio clips; only a model declaring `audioReferences` takes them. |
-| `catalogue`             | [`MediaCatalogue`](#mediacatalogue)                                                                                                                                                                                                                                                                                                                                                                                                                                                | `mediaModels` | -                                                                                           |
+| Parameter               | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Default value | Description                                                                                 |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------- |
+| `raw`                   | \{ `model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`; `steps?`: `number`; `guidance?`: `number`; `durationSeconds?`: `number`; `targetMegapixels?`: `number`; `voice?`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \} | `undefined`   | -                                                                                           |
+| `raw.model`             | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Provider catalog model identifier.                                                          |
+| `raw.prompt`            | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Generation prompt; each model's `maxPromptLength` is enforced on top of this ceiling.       |
+| `raw.width?`            | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Requested image width or nominal video selector; absent for audio.                          |
+| `raw.height?`           | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Requested image height or nominal video selector; absent for audio.                         |
+| `raw.steps?`            | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Model-specific inference step count.                                                        |
+| `raw.guidance?`         | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Prompt guidance; models without a catalog guidance range refuse it.                         |
+| `raw.durationSeconds?`  | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Requested video or music length in whole seconds.                                           |
+| `raw.targetMegapixels?` | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Upscale only: the output size in megapixels, one of the model's offered sizes.              |
+| `raw.voice?`            | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Speech models only: a premade voice from the catalog; the default when omitted.             |
+| `raw.resolution?`       | `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`                                                                                                                                                                                                                                                                                                                                                                                                                          | `...`         | Video resolution; must match the nominal width/height selector.                             |
+| `raw.aspectRatio?`      | `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`                                                                                                                                                                                                                                                                                                                                                                                                    | `...`         | Video aspect; must match the nominal width/height selector.                                 |
+| `raw.generateAudio?`    | `boolean`                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `...`         | Video audio selection.                                                                      |
+| `raw.references?`       | `object`[]                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `...`         | Host-authorized reference images.                                                           |
+| `raw.audioReferences?`  | `object`[]                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `...`         | Host-authorized reference audio clips; only a model declaring `audioReferences` takes them. |
+| `catalogue`             | [`MediaCatalogue`](#mediacatalogue)                                                                                                                                                                                                                                                                                                                                                                                                                                              | `mediaModels` | -                                                                                           |
 
 #### Returns
 
@@ -2516,24 +2516,24 @@ Validate selections without granting Computer authority.
 
 #### Parameters
 
-| Parameter               | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Default value | Description                                                                           |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------- |
-| `raw`                   | \{ `model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`; `steps?`: `number`; `guidance?`: `number`; `durationSeconds?`: `number`; `targetMegapixels?`: `number`; `voiceId?`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \} | `undefined`   | -                                                                                     |
-| `raw.model`             | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Provider catalog model identifier.                                                    |
-| `raw.prompt`            | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Generation prompt; each model's `maxPromptLength` is enforced on top of this ceiling. |
-| `raw.width?`            | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Requested image width or nominal video selector; absent for audio.                    |
-| `raw.height?`           | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Requested image height or nominal video selector; absent for audio.                   |
-| `raw.steps?`            | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Model-specific inference step count.                                                  |
-| `raw.guidance?`         | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Prompt guidance; models without a catalog guidance range refuse it.                   |
-| `raw.durationSeconds?`  | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Requested video or music length in whole seconds.                                     |
-| `raw.targetMegapixels?` | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Upscale only: the output size in megapixels, one of the model's offered sizes.        |
-| `raw.voiceId?`          | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `...`         | Speech models only: a premade voice from the catalog; the default when omitted.       |
-| `raw.resolution?`       | `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`                                                                                                                                                                                                                                                                                                                                                                                                                            | `...`         | Video resolution; must match the nominal width/height selector.                       |
-| `raw.aspectRatio?`      | `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`                                                                                                                                                                                                                                                                                                                                                                                                      | `...`         | Video aspect; must match the nominal width/height selector.                           |
-| `raw.generateAudio?`    | `boolean`                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `...`         | Video audio selection.                                                                |
-| `raw.references?`       | `object`[]                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Host-authorized reference images.                                                     |
-| `raw.audioReferences?`  | `object`[]                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Host-authorized reference audio clips.                                                |
-| `catalogue`             | [`MediaCatalogue`](#mediacatalogue)                                                                                                                                                                                                                                                                                                                                                                                                                                                | `mediaModels` | -                                                                                     |
+| Parameter               | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Default value | Description                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------- |
+| `raw`                   | \{ `model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`; `steps?`: `number`; `guidance?`: `number`; `durationSeconds?`: `number`; `targetMegapixels?`: `number`; `voice?`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \} | `undefined`   | -                                                                                     |
+| `raw.model`             | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Provider catalog model identifier.                                                    |
+| `raw.prompt`            | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Generation prompt; each model's `maxPromptLength` is enforced on top of this ceiling. |
+| `raw.width?`            | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Requested image width or nominal video selector; absent for audio.                    |
+| `raw.height?`           | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Requested image height or nominal video selector; absent for audio.                   |
+| `raw.steps?`            | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Model-specific inference step count.                                                  |
+| `raw.guidance?`         | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Prompt guidance; models without a catalog guidance range refuse it.                   |
+| `raw.durationSeconds?`  | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Requested video or music length in whole seconds.                                     |
+| `raw.targetMegapixels?` | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Upscale only: the output size in megapixels, one of the model's offered sizes.        |
+| `raw.voice?`            | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Speech models only: a premade voice from the catalog; the default when omitted.       |
+| `raw.resolution?`       | `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`                                                                                                                                                                                                                                                                                                                                                                                                                          | `...`         | Video resolution; must match the nominal width/height selector.                       |
+| `raw.aspectRatio?`      | `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`                                                                                                                                                                                                                                                                                                                                                                                                    | `...`         | Video aspect; must match the nominal width/height selector.                           |
+| `raw.generateAudio?`    | `boolean`                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `...`         | Video audio selection.                                                                |
+| `raw.references?`       | `object`[]                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `...`         | Host-authorized reference images.                                                     |
+| `raw.audioReferences?`  | `object`[]                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `...`         | Host-authorized reference audio clips.                                                |
+| `catalogue`             | [`MediaCatalogue`](#mediacatalogue)                                                                                                                                                                                                                                                                                                                                                                                                                                              | `mediaModels` | -                                                                                     |
 
 #### Returns
 
@@ -2728,7 +2728,7 @@ first problem.
 function listMediaModels(): readonly Readonly<{
   id: string;
   label: string;
-  kind: "image" | "video" | "audio";
+  kind: "video" | "audio" | "image";
   tier: "draft" | "balanced" | "premium" | "max";
   outputFormats: readonly ("png" | "jpeg" | "webp")[];
   maxPromptLength: number;
@@ -2823,8 +2823,8 @@ List the gateway provider's models in catalog order.
 
 #### Returns
 
-readonly `Readonly`\<\{ `id`: `string`; `label`: `string`; `kind`: `"image"` \|
-`"video"` \| `"audio"`; `tier`: `"draft"` \| `"balanced"` \| `"premium"` \|
+readonly `Readonly`\<\{ `id`: `string`; `label`: `string`; `kind`: `"video"` \|
+`"audio"` \| `"image"`; `tier`: `"draft"` \| `"balanced"` \| `"premium"` \|
 `"max"`; `outputFormats`: readonly (`"png"` \| `"jpeg"` \| `"webp"`)[];
 `maxPromptLength`: `number`; `input`: `Readonly`\<\{ `transport`: `"json"` \|
 `"multipart"`; `dimensions`: `"none"` \| `"own"`; `maxDimension`: `number` \|
@@ -2872,7 +2872,7 @@ function getGatewayModel(id):
   | Readonly<{
       id: string;
       label: string;
-      kind: "image" | "video" | "audio";
+      kind: "video" | "audio" | "image";
       tier: "draft" | "balanced" | "premium" | "max";
       outputFormats: readonly ("png" | "jpeg" | "webp")[];
       maxPromptLength: number;
@@ -2976,8 +2976,8 @@ sees a custom provider's models.
 
 #### Returns
 
-\| `Readonly`\<\{ `id`: `string`; `label`: `string`; `kind`: `"image"` \|
-`"video"` \| `"audio"`; `tier`: `"draft"` \| `"balanced"` \| `"premium"` \|
+\| `Readonly`\<\{ `id`: `string`; `label`: `string`; `kind`: `"video"` \|
+`"audio"` \| `"image"`; `tier`: `"draft"` \| `"balanced"` \| `"premium"` \|
 `"max"`; `outputFormats`: readonly (`"png"` \| `"jpeg"` \| `"webp"`)[];
 `maxPromptLength`: `number`; `input`: `Readonly`\<\{ `transport`: `"json"` \|
 `"multipart"`; `dimensions`: `"none"` \| `"own"`; `maxDimension`: `number` \|
@@ -3029,7 +3029,7 @@ function getMediaModel(
   | Readonly<{
       id: string;
       label: string;
-      kind: "image" | "video" | "audio";
+      kind: "video" | "audio" | "image";
       tier: "draft" | "balanced" | "premium" | "max";
       outputFormats: readonly ("png" | "jpeg" | "webp")[];
       maxPromptLength: number;
@@ -3134,8 +3134,8 @@ absent.
 
 #### Returns
 
-\| `Readonly`\<\{ `id`: `string`; `label`: `string`; `kind`: `"image"` \|
-`"video"` \| `"audio"`; `tier`: `"draft"` \| `"balanced"` \| `"premium"` \|
+\| `Readonly`\<\{ `id`: `string`; `label`: `string`; `kind`: `"video"` \|
+`"audio"` \| `"image"`; `tier`: `"draft"` \| `"balanced"` \| `"premium"` \|
 `"max"`; `outputFormats`: readonly (`"png"` \| `"jpeg"` \| `"webp"`)[];
 `maxPromptLength`: `number`; `input`: `Readonly`\<\{ `transport`: `"json"` \|
 `"multipart"`; `dimensions`: `"none"` \| `"own"`; `maxDimension`: `number` \|

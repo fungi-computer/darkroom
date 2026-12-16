@@ -1,3 +1,4 @@
+import type { MediaAssemblyMetadata } from "./media-assembly-contract.js";
 import * as z from "zod";
 import type {
   MediaOperationOwner,
@@ -122,8 +123,8 @@ export type MediaExecution = Readonly<{
     /** Resolve references and price before provider dispatch. */
     prepare: () => Promise<
       Readonly<{
-        /** Validated provider inputs, captured durably for an alarm dispatch. */
-        settings: MediaGenerationSettings;
+        /** Provider inputs for an alarm; local compositions have no provider settings. */
+        settings?: MediaGenerationSettings;
         /** Estimated provider cost in milliunits, where 1 cent is 1,000 milliunits. */
         costMilliunits: number;
         /** Host-authorized reference images. */
@@ -137,6 +138,8 @@ export type MediaExecution = Readonly<{
             bytes: Uint8Array;
             /** Actual output encoding. */
             format: string;
+            /** Actual local composition facts retained with these bytes. */
+            assembly?: MediaAssemblyMetadata;
           }>
         >;
       }>

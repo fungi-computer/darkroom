@@ -1,15 +1,12 @@
 import * as z from "zod";
 import { correlationKey } from "@fungi.computer/cairn";
 import { listMediaModels } from "./model-catalog.js";
-import {
-  VoiceStore,
-  voiceRecordSchema,
-  voiceRefSchema,
-} from "./voice-store.js";
+import { VoiceStore, voiceRecordSchema } from "./voice-store.js";
 import type { VoiceRecord, VoiceStorage } from "./voice-store.js";
 import { reportCatchFailure } from "./failure.js";
 
-export { voiceRefSchema } from "./voice-store.js";
+import { voiceRefSchema } from "./voice-identity.js";
+export { voiceRefSchema } from "./voice-identity.js";
 export type { VoiceStorage } from "./voice-store.js";
 
 /** The Team voice projection available to Apps; provider routing remains private. */

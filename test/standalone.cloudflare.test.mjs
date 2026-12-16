@@ -395,3 +395,110 @@ it("erases the voice library through the existing media roster contract and cann
   ).toMatchObject({ kind: "refused", code: "VOICE_UNAVAILABLE" });
   expect(await library.readErasure()).toMatchObject({ clear: true });
 });
+
+it.each(["save", "output-ack"])(
+  "composes recorded speech inside native workerd and preserves timings after %s failure and eviction",
+  async (failure) => {
+    const prefix = failure === "save" ? "700" : "800";
+    const ids = ["1", "2", "3"].map(
+      (suffix) => `media_request_${prefix}${"0".repeat(17)}${suffix}`,
+    );
+    const bytes = Uint8Array.from(
+      globalThis.atob(env.RECORDED_SPEECH),
+      (character) => character.charCodeAt(0),
+    );
+    for (const id of ids.slice(0, 2)) {
+      const source = env.MEDIA_OPERATION.getByName(`media:${id}`);
+      const path = `${id}.mp3`;
+      await source.admit(
+        "api-token",
+        { namespace: "standalone", owner: "media" },
+        id,
+        {
+          computerId: "outputs",
+          path,
+          model: "elevenlabs/eleven-multilingual-v2",
+          prompt: "Recorded speech.",
+        },
+      );
+      const claimed = await source.claim();
+      expect(claimed.kind).toBe("claimed");
+      await source.recordEstimate(claimed.leaseId, 17);
+      await source.recordGenerated(claimed.leaseId, bytes, "mp3");
+      await source.recordWrittenWithoutSettlement(claimed.leaseId, "saved", {
+        bytes: bytes.length,
+        format: "mp3",
+      });
+      await env.OUTPUTS.put(path, bytes);
+    }
+    const providerBefore = await env.PROOF.get("provider-count");
+    const providerCount =
+      providerBefore === null ? null : await providerBefore.text();
+    const id = ids[2];
+    const path = `${id}.mp3`;
+    const assemble = () =>
+      request("/assemble", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Request-Id": id },
+        body: JSON.stringify({
+          path,
+          assembly: { kind: "dialogue", sources: ids.slice(0, 2), gapMs: 250 },
+        }),
+      });
+    await env.PROOF.put(
+      failure === "save" ? "fail-next-save" : "fail-next-output-ack",
+      "yes",
+    );
+    const failed = await assemble();
+    expect(failed.status).toBe(503);
+    expect(await failed.json()).toMatchObject({
+      stage: failure === "save" ? "destination-write" : "artifact",
+    });
+    expect(
+      await env.PROOF.get(
+        failure === "save" ? "fail-next-save" : "fail-next-output-ack",
+      ),
+    ).toBeNull();
+    const retained = await env.APP_ARTIFACTS.head(
+      `media-output/v1/media:${id}`,
+    );
+    expect(retained.customMetadata?.assembly).toBeUndefined();
+    const captured = await env.MEDIA_OPERATION.getByName(`media:${id}`).read();
+    expect(captured.image.assembly).toMatchObject({
+      kind: "dialogue",
+      timings: [{ index: 0 }, { index: 1 }],
+    });
+    const operation = env.MEDIA_OPERATION.getByName(`media:${id}`);
+    if (failure === "output-ack")
+      await runInDurableObject(operation, (_instance, state) => {
+        state.storage.sql.exec(
+          "UPDATE hub_media_operation SET lease_expires_at=0 WHERE singleton=1",
+        );
+      });
+    await evictDurableObject(operation);
+    await evictDurableObject(env.MEDIA_HOST.getByName("media"));
+    const response = await assemble();
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result).toMatchObject({
+      format: "mp3",
+      costMilliunits: 0,
+      assembly: {
+        kind: "dialogue",
+        timings: [{ index: 0, startMs: 0 }, { index: 1 }],
+      },
+    });
+    expect(result.assembly.durationSeconds).toBeGreaterThan(1);
+    const [first, second] = result.assembly.timings;
+    expect(second.startMs - first.endMs).toBeGreaterThanOrEqual(250);
+    expect(second.startMs - first.endMs).toBeLessThan(277);
+    const saved = new Uint8Array(
+      await (await env.OUTPUTS.get(path)).arrayBuffer(),
+    );
+    expect(saved.length).toBe(result.bytes);
+    expect(new globalThis.TextDecoder().decode(saved)).toContain("AI voice");
+    expect(await (await assemble()).json()).toEqual(result);
+    const after = await env.PROOF.get("provider-count");
+    expect(after === null ? null : await after.text()).toBe(providerCount);
+  },
+);

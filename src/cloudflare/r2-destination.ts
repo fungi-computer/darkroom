@@ -16,6 +16,11 @@ import type { MediaServiceHost } from "../server.js";
 
 /** The R2 bucket operations a Media destination needs; a native `R2Bucket` satisfies it. */
 export type MediaR2Bucket = {
+  /** Inspect one object without opening its body. */
+  head(key: string): Promise<Readonly<{
+    /** Stored byte length. */
+    size: number;
+  }> | null>;
   /** Read one object, or null when the key is absent. */
   get(key: string): Promise<
     | (Readonly<{
@@ -65,6 +70,8 @@ export type R2MediaDestination = MediaServiceHost["destination"] &
       reference: MediaReference,
       model: string,
     ) => Promise<MediaReferenceBytes>;
+    /** Recheck the host's read policy for a retained source key. */
+    authorizeSourceRead: (path: string) => Promise<boolean>;
     /** Authorize and read the raw bytes of one reference audio clip. */
     readAudioReference: (reference: MediaReference) => Promise<Uint8Array>;
   }>;
@@ -125,6 +132,10 @@ export function createR2MediaDestination(
       ...(await fit(await read("image", reference), model)),
       filename: referenceFilename(reference),
     }),
+    authorizeSourceRead: async (key) => {
+      await authorize(key);
+      return (await bucket.head(key)) !== null;
+    },
     readAudioReference: (reference) => read("audio", reference),
   };
 }

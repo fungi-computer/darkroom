@@ -193,7 +193,7 @@ describe("Team preset voices", () => {
         validateMediaGenerationSettings({
           model,
           prompt: input.text,
-          voiceId: voice.id,
+          voice: voice.id,
         }),
         [],
         undefined,

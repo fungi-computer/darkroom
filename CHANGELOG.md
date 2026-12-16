@@ -1,5 +1,25 @@
 # @fungi.computer/darkroom
 
+## 0.14.0
+
+### Minor Changes
+
+- Changes since 0.13.1:
+
+  - perf(darkroom): build media validators on first use
+  - fix(prints): keep presentation converters out of backend artifacts
+  - fix(prints): preserve refusals and meet the startup budget
+  - fix(media): refuse invalid compositions before retention
+  - fix(media): release refused assemblies and preserve voice facts
+  - feat(prints): assemble character dialogue with retained media
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.44.0
+  - @fungi.computer/puffball@0.25.0
+
 ## 0.13.1
 
 ### Patch Changes

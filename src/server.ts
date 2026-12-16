@@ -1,3 +1,10 @@
+import {
+  runMediaAssembly,
+  mediaAssemblyRequestSchema,
+  MediaAssemblyUnavailableError,
+  type MediaAssemblyOutcome,
+} from "./media-assembly.js";
+import { mediaAssemblyResultSchema } from "./media-assembly-contract.js";
 import { mediaRequestIdSchema } from "@fungi.computer/agar/media-request-id";
 import { DailyMediaMeterError } from "./daily-media-meter.js";
 export {
@@ -25,6 +32,8 @@ export {
   mediaVideoBindingInputSchema,
   parseMediaBindingCall,
   mediaBindingRequest,
+  mediaAssemblyBindingRequest,
+  mediaBindingServiceResponse,
   mediaVoiceBindingRequest,
   readMediaBindingReply,
   type MediaBindingCall,
@@ -123,6 +132,8 @@ export {
 export type {
   MediaOperationCoordinates,
   MediaOperationRequest,
+  MediaGenerationOperationRequest,
+  MediaAssemblyOperationRequest,
   MediaOperationProjection,
   MediaOperationDecision,
   MediaOperationState,
@@ -157,6 +168,21 @@ const mediaQuoteRequestSchema = z.strictObject({
   settings: mediaGenerationSettingsSchema,
 });
 export { mediaResultSchema } from "./media-operation-contract.js";
+export {
+  runMediaAssembly,
+  mediaAssemblyRequestSchema,
+  type MediaAssemblyOutcome,
+  type MediaAssemblyRequest,
+} from "./media-assembly.js";
+export {
+  mediaAssemblyRecipeSchema,
+  type MediaAssemblyRecipe,
+  mediaAssemblyMetadataSchema,
+  mediaAssemblyBindingInputSchema,
+  mediaAssemblyResultSchema,
+  appMediaAssemblyResultSchema,
+  type MediaAssemblyMetadata,
+} from "./media-assembly-contract.js";
 
 async function readJsonBody(request: Request): Promise<
   | Readonly<{
@@ -242,6 +268,8 @@ export type MediaServiceHost = Readonly<{
       reference: MediaReference,
       model: string,
     ) => Promise<MediaReferenceBytes>;
+    /** Recheck current read authority; false means the recorded source file is absent. */
+    authorizeSourceRead?: (path: string) => Promise<boolean>;
     /** Authorize and read the raw bytes of one reference audio clip. */
     readAudioReference?: (reference: MediaReference) => Promise<Uint8Array>;
   }>;
@@ -307,6 +335,19 @@ function failure(
   error: MediaExecutionError | MediaSettingsError,
   refusalMessages?: Readonly<Record<MediaBillingRefusalCode, string>>,
 ): Response {
+  if (
+    error instanceof MediaExecutionError &&
+    error.cause instanceof MediaAssemblyUnavailableError
+  )
+    return Response.json(
+      {
+        error: error.cause.message,
+        stage: error.stage,
+        code: "HOST_FAILURE",
+        retryable: false,
+      },
+      { status: 503, headers },
+    );
   if (
     error instanceof MediaExecutionError &&
     error.cause instanceof VoiceResolutionError
@@ -597,7 +638,9 @@ export async function eraseMediaOperation(
   return { ...erased, destinationFile };
 }
 
-function outcomeResponse(outcome: MediaGenerationOutcome): Response {
+function outcomeResponse(
+  outcome: MediaGenerationOutcome | MediaAssemblyOutcome,
+): Response {
   if (outcome.kind === "conflict")
     return Response.json(
       {
@@ -611,7 +654,10 @@ function outcomeResponse(outcome: MediaGenerationOutcome): Response {
         headers,
       },
     );
-  if (outcome.kind === "pending" && outcome.background)
+  if (
+    outcome.kind === "pending" &&
+    (!("background" in outcome) || outcome.background)
+  )
     // A video generation runs in the background; retry this request id.
     return Response.json(
       mediaPendingSchema.parse({
@@ -653,6 +699,17 @@ function outcomeResponse(outcome: MediaGenerationOutcome): Response {
         status: 503,
         headers,
       },
+    );
+  if ("assembly" in outcome)
+    return Response.json(
+      mediaAssemblyResultSchema.parse({
+        bytes: outcome.bytes,
+        format: outcome.format,
+        costMilliunits: outcome.costMilliunits,
+        path: outcome.path,
+        assembly: outcome.assembly,
+      }),
+      { headers },
     );
   return Response.json(
     mediaResultSchema.parse({
@@ -772,6 +829,49 @@ export function createMediaService(host: MediaServiceHost) {
       { headers },
     ),
   );
+  const hostFailure = (error: MediaExecutionError | MediaSettingsError) =>
+    (error instanceof MediaExecutionError
+      ? host.onFailure?.(error)
+      : undefined) ?? failure(error, host.refusalMessages);
+  app.use(
+    "/assemble",
+    bodyLimit({
+      maxSize: 4096,
+      onError: () =>
+        failure(
+          new MediaSettingsError(
+            "The saved-media recipe exceeds the request limit.",
+          ),
+        ),
+    }),
+  );
+  app.post("/assemble", async (context) => {
+    const body = await readJsonBody(context.req.raw);
+    const input =
+      body.kind === "parsed"
+        ? mediaAssemblyRequestSchema
+            .omit({ requestId: true })
+            .safeParse(body.value)
+        : undefined;
+    const requestId = mediaRequestIdSchema.safeParse(
+      context.req.header("X-Request-Id"),
+    );
+    if (!input?.success || !requestId.success)
+      return failure(
+        new MediaSettingsError(
+          "The saved-media recipe or request identity is invalid.",
+        ),
+      );
+    return Effect.runPromise(
+      runMediaAssembly(
+        host,
+        { ...input.data, requestId: requestId.data },
+        context.req.raw.signal,
+      ).pipe(
+        Effect.match({ onSuccess: outcomeResponse, onFailure: hostFailure }),
+      ),
+    );
+  });
   app.post("/generate", async (context) => {
     const body = await readJsonBody(context.req.raw);
     const input =
@@ -797,10 +897,7 @@ export function createMediaService(host: MediaServiceHost) {
       ).pipe(
         Effect.match({
           onSuccess: outcomeResponse,
-          onFailure: (error) =>
-            (error instanceof MediaExecutionError
-              ? host.onFailure?.(error)
-              : undefined) ?? failure(error, host.refusalMessages),
+          onFailure: hostFailure,
         }),
       ),
     );

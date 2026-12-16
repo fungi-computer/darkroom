@@ -1,3 +1,4 @@
+import type { MediaAssemblyMetadata } from "./media-assembly-contract.js";
 import {
   MediaExecutionError,
   MediaOutputFormatMismatch,
@@ -14,6 +15,7 @@ import { embedProvenance, type ProvenanceEmbedResult } from "./provenance.js";
 import { z } from "zod";
 import type { MediaImage } from "./media-operation-owner.js";
 import {
+  MediaSettingsError,
   mediaGenerationSettingsSchema,
   validateMediaGenerationSettings,
 } from "./index.js";
@@ -23,6 +25,8 @@ type GeneratedMedia = Readonly<{
   bytes: Uint8Array;
   /** Actual output encoding. */
   format: string;
+  /** Local composition metadata; provider generations omit it. */
+  assembly?: MediaAssemblyMetadata | undefined;
 }>;
 
 import type { MediaExecution } from "./media-operation-contract.js";
@@ -94,24 +98,32 @@ export function executeMediaOperation(input: MediaExecution) {
     );
     if (admission.kind === "conflict") return { kind: "conflict" as const };
     yield* call(input.destination.authorize, "destination-authorization");
-    const metering = input.metering === "unmetered" ? null : input.metering;
     const operationId = admission.operation.operationId;
-    const billed = mediaUnits(
-      validateMediaGenerationSettings(
-        mediaGenerationSettingsSchema.strip().parse(input.request),
-        input.catalogue,
-      ),
-      input.catalogue,
-    );
-    // Video and audio run through the durable alarm; only an image is inline.
+    const settings =
+      "assembly" in input.request
+        ? null
+        : validateMediaGenerationSettings(
+            mediaGenerationSettingsSchema.strip().parse(input.request),
+            input.catalogue,
+          );
+    const billing =
+      input.metering === "unmetered" || settings === null
+        ? null
+        : {
+            meter: input.metering,
+            model: settings.model,
+            ...mediaUnits(settings, input.catalogue),
+          };
+    // Provider video/audio use the durable alarm; local packet composition is inline.
     const background =
-      getMediaModel(input.request.model, input.catalogue)?.kind !== "image";
+      settings !== null &&
+      getMediaModel(settings.model, input.catalogue)?.kind !== "image";
     /** Best-effort release; true proves customer settlement, not supplier billing. */
     const settleNothing = () =>
-      metering === null
+      billing === null
         ? Effect.succeed(false)
         : call(
-            () => metering.settle({ operationId, units: 0 }),
+            () => billing.meter.settle({ operationId, units: 0 }),
             "billing",
           ).pipe(
             Effect.match({ onFailure: () => false, onSuccess: () => true }),
@@ -127,11 +139,12 @@ export function executeMediaOperation(input: MediaExecution) {
         bytes: claim.operation.image.bytes,
         format: claim.operation.image.format,
         costMilliunits: claim.operation.estimatedCostMilliunits,
+        assembly: claim.operation.image.assembly,
       };
     if (claim.kind === "interrupted" && claim.operation.spentFailure !== null) {
-      if (metering !== null)
+      if (billing !== null)
         yield* call(
-          () => metering.settle({ operationId, units: billed.units }),
+          () => billing.meter.settle({ operationId, units: billing.units }),
           "billing",
         );
       return yield* Effect.fail(
@@ -142,6 +155,12 @@ export function executeMediaOperation(input: MediaExecution) {
     }
     if (claim.kind === "interrupted") {
       const uncharged = yield* settleNothing();
+      if (claim.operation.localRefusal !== null)
+        return yield* Effect.fail(
+          new MediaExecutionError("estimate", {
+            cause: new MediaSettingsError(claim.operation.localRefusal),
+          }),
+        );
       const failure = claim.operation.providerFailure;
       if (failure !== null) {
         const error = failure.safetyRefused
@@ -181,6 +200,7 @@ export function executeMediaOperation(input: MediaExecution) {
             "artifact",
           ),
           format: claim.operation.image.format,
+          assembly: claim.operation.image.assembly,
         };
         costMilliunits = claim.operation.estimatedCostMilliunits;
       } else {
@@ -196,15 +216,15 @@ export function executeMediaOperation(input: MediaExecution) {
         // Billing admission is the last gate before durable dispatch. A refusal
         // returns the request to admitted, so the same request id can retry.
         costMilliunits =
-          metering === null
+          billing === null
             ? prepared.costMilliunits
             : (yield* call(
                 () =>
-                  metering.admit({
+                  billing.meter.admit({
                     operationId,
-                    model: input.request.model,
-                    unit: billed.unit,
-                    units: billed.units,
+                    model: billing.model,
+                    unit: billing.unit,
+                    units: billing.units,
                     providerCostMilliunits: prepared.costMilliunits,
                   }),
                 "billing",
@@ -221,8 +241,8 @@ export function executeMediaOperation(input: MediaExecution) {
                 input.coordinates.namespace,
                 input.requestId,
               );
-              if (kept === null && metering !== null)
-                await metering.settle({ operationId, units: 0 });
+              if (kept === null && billing !== null)
+                await billing.meter.settle({ operationId, units: 0 });
             }, "billing").pipe(
               Effect.catch((cause) => {
                 reportCatchFailure("media-operation-erased-hold", cause);
@@ -232,6 +252,13 @@ export function executeMediaOperation(input: MediaExecution) {
           ),
         );
         if (background) {
+          const dispatchSettings = prepared.settings;
+          if (dispatchSettings === undefined)
+            return yield* Effect.fail(
+              new MediaExecutionError("operation", {
+                cause: new Error("Provider dispatch needs captured settings"),
+              }),
+            );
           // Video outlives one request: the owner's alarm generates, and a
           // retry of this request id saves and charges the retained output.
           yield* call(
@@ -240,7 +267,7 @@ export function executeMediaOperation(input: MediaExecution) {
                 leaseId,
                 prepared.references,
                 prepared.audioReferences,
-                prepared.settings,
+                dispatchSettings,
               ),
             "operation",
           ).pipe(
@@ -282,7 +309,25 @@ export function executeMediaOperation(input: MediaExecution) {
           Effect.catch((error) =>
             Effect.gen(function* () {
               const stage = error.stage;
-              if (stage === "provider" || stage === "normalization") {
+              if (settings === null) {
+                // No provider ran: a local refusal must release the lease and Agent slot immediately.
+                yield* call(
+                  () =>
+                    input.operation.interruptGeneration(
+                      leaseId,
+                      undefined,
+                      error.cause instanceof MediaSettingsError
+                        ? error.cause.message
+                        : undefined,
+                    ),
+                  "operation",
+                ).pipe(
+                  Effect.catch((cause) => {
+                    reportCatchFailure("media-operation-interrupt", cause);
+                    return Effect.void;
+                  }),
+                );
+              } else if (stage === "provider" || stage === "normalization") {
                 const uncharged = yield* call(
                   () =>
                     input.operation.interruptGeneration(leaseId, {
@@ -316,15 +361,45 @@ export function executeMediaOperation(input: MediaExecution) {
               leaseId,
               output.bytes,
               output.format,
+              output.assembly,
             ),
           "artifact",
+        ).pipe(
+          Effect.catch((error) =>
+            Effect.gen(function* () {
+              if (
+                settings === null &&
+                z
+                  .object({ code: z.literal("invalid_input") })
+                  .safeParse(error.cause).success
+              ) {
+                yield* call(
+                  () =>
+                    input.operation.interruptGeneration(
+                      leaseId,
+                      undefined,
+                      "Composition must fit the saved-media limits: 1200 seconds, 40 line timings and 40 voices, with valid recorded video facts.",
+                    ),
+                  "operation",
+                );
+                return yield* Effect.fail(
+                  new MediaExecutionError("estimate", {
+                    cause: new MediaSettingsError(
+                      "Composition must fit the saved-media limits: 1200 seconds, 40 line timings and 40 voices, with valid recorded video facts.",
+                    ),
+                  }),
+                );
+              }
+              return yield* Effect.fail(error);
+            }),
+          ),
         );
         if ("kind" in recorded) {
           // The provider ran. The owner recorded a durable spent failure before
           // this idempotent charge, so replay cannot refund or redispatch it.
-          if (metering !== null)
+          if (billing !== null)
             yield* call(
-              () => metering.settle({ operationId, units: billed.units }),
+              () => billing.meter.settle({ operationId, units: billing.units }),
               "billing",
             );
           return yield* Effect.fail(
@@ -340,27 +415,29 @@ export function executeMediaOperation(input: MediaExecution) {
       // retry writes byte-identical output. A charged generation is never
       // failed over metadata, so a malformed or truncated provider image is
       // written as-is; embedProvenance never throws.
-      // MP3 is not listed: audio carries no embedded provenance, like MP4.
+      // MP3 voice disclosure is an encoded-packet remux; no speech is re-encoded.
       const format = z
-        .enum(["png", "jpeg", "gif", "webp", "mp4"])
+        .enum(["png", "jpeg", "gif", "webp", "mp4", "mp3"])
         .safeParse(output.format);
-      const provenance: ProvenanceEmbedResult = format.success
-        ? yield* call(
-            () =>
-              embedProvenance(output.bytes, format.data, {
-                printId: operationId,
-                model: input.request.model,
-                prompt:
-                  input.embedPrompt === true ? input.request.prompt : null,
-                createdAt: admission.operation.createdAt,
-              }),
-            "operation",
-          )
-        : {
-            bytes: output.bytes,
-            embedded: false,
-            reason: "unsupported-format",
-          };
+      const provenance: ProvenanceEmbedResult =
+        settings === null
+          ? { bytes: output.bytes, embedded: true }
+          : format.success
+            ? yield* call(
+                () =>
+                  embedProvenance(output.bytes, format.data, {
+                    printId: operationId,
+                    model: settings.model,
+                    prompt: input.embedPrompt === true ? settings.prompt : null,
+                    createdAt: admission.operation.createdAt,
+                  }),
+                "operation",
+              )
+            : {
+                bytes: output.bytes,
+                embedded: false,
+                reason: "unsupported-format",
+              };
       // Formats with no embed path (MP4, GIF) are expected; only a real failure warns.
       if (!provenance.embedded && provenance.reason !== "unsupported-format")
         console.warn("Media provenance not embedded", {
@@ -392,6 +469,7 @@ export function executeMediaOperation(input: MediaExecution) {
         bytes: provenance.bytes.byteLength,
         format: output.format,
       };
+      if (output.assembly !== undefined) image.assembly = output.assembly;
       // The write landed. If erasure won the race the operation can no longer
       // record it, and nothing else points at the file: delete what landed.
       const deleteIfErased = <E>(error: E) =>
@@ -408,7 +486,7 @@ export function executeMediaOperation(input: MediaExecution) {
           }),
           Effect.andThen(Effect.fail(error)),
         );
-      if (metering === null) {
+      if (billing === null) {
         yield* call(
           () =>
             input.operation.recordWrittenWithoutSettlement(
@@ -423,6 +501,7 @@ export function executeMediaOperation(input: MediaExecution) {
           bytes: image.bytes,
           format: image.format,
           costMilliunits,
+          assembly: image.assembly,
         };
       }
       yield* call(
@@ -430,9 +509,9 @@ export function executeMediaOperation(input: MediaExecution) {
         "operation",
       ).pipe(Effect.catch(deleteIfErased));
     }
-    if (metering === null) return { kind: "unavailable" as const };
+    if (billing === null) return { kind: "unavailable" as const };
     yield* call(
-      () => metering.settle({ operationId, units: billed.units }),
+      () => billing.meter.settle({ operationId, units: billing.units }),
       "billing",
     );
     yield* call(
@@ -450,6 +529,7 @@ export function executeMediaOperation(input: MediaExecution) {
       bytes: image.bytes,
       format: image.format,
       costMilliunits,
+      assembly: image.assembly,
     };
   });
 }

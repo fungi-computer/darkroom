@@ -68,15 +68,15 @@ export function buildElevenLabsInput(
 ): ElevenLabsInput {
   const audio = audioOf(model);
   if (audio.mode === "speech") {
-    if (settings.voiceId === undefined)
+    if (settings.voice === undefined)
       throw new MediaSettingsError(`${model.id} needs a voice`);
-    if (voiceRefSchema.safeParse(settings.voiceId).success)
+    if (voiceRefSchema.safeParse(settings.voice).success)
       throw new MediaSettingsError(
         "Resolve the Team character voice before provider dispatch.",
       );
     return {
       text: settings.prompt,
-      voice_id: settings.voiceId,
+      voice_id: settings.voice,
       output_format: ELEVENLABS_OUTPUT_FORMAT,
     };
   }

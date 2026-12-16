@@ -29,7 +29,7 @@ const mediaModelPriceEstimateSchema: ZodObject<{
      guidance: ZodOptional<ZodNumber>;
      durationSeconds: ZodOptional<ZodNumber>;
      targetMegapixels: ZodOptional<ZodNumber>;
-     voiceId: ZodOptional<ZodString>;
+     voice: ZodOptional<ZodString>;
      resolution: ZodOptional<ZodEnum<{
         p480: "480p";
         p720: "720p";
@@ -75,7 +75,7 @@ const mediaCatalogModelSchema: ZodReadonly<ZodObject<{
         guidance: ZodOptional<ZodNumber>;
         durationSeconds: ZodOptional<ZodNumber>;
         targetMegapixels: ZodOptional<ZodNumber>;
-        voiceId: ZodOptional<ZodString>;
+        voice: ZodOptional<ZodString>;
         resolution: ZodOptional<ZodEnum<{
            p480: ...;
            p720: ...;
@@ -237,7 +237,7 @@ const mediaModelsSchema: ZodLazy<ZodArray<ZodReadonly<ZodObject<{
         guidance: ZodOptional<...>;
         durationSeconds: ZodOptional<...>;
         targetMegapixels: ZodOptional<...>;
-        voiceId: ZodOptional<...>;
+        voice: ZodOptional<...>;
         resolution: ZodOptional<...>;
         aspectRatio: ZodOptional<...>;
         generateAudio: ZodOptional<...>;
@@ -922,3 +922,189 @@ const appMediaVoiceKeepOutcomeSchema: ZodUnion<readonly [ZodUnion<readonly [ZodO
 ```
 
 Kept preset voice or a typed Media admission refusal.
+
+---
+
+### appMediaAssemblyOutcomeSchema
+
+```ts
+const appMediaAssemblyOutcomeSchema: ZodUnion<readonly [ZodLazy<ZodObject<{
+  bytes: ZodNumber;
+  format: ZodEnum<{
+     mp3: "mp3";
+     mp4: "mp4";
+  }>;
+  costMilliunits: ZodLiteral<0>;
+  assembly: ZodLazy<ZodDiscriminatedUnion<[ZodObject<{
+     durationSeconds: ZodNumber;
+     timings: ZodArray<...>;
+     voices: ZodArray<...>;
+     kind: ZodLiteral<...>;
+   }, $strict>, ZodObject<{
+     durationSeconds: ZodNumber;
+     timings: ZodArray<...>;
+     voices: ZodArray<...>;
+     kind: ZodLiteral<...>;
+     video: ZodObject<..., ...>;
+  }, $strict>], "kind">>;
+  destination: ZodObject<{
+     computerId: ZodString;
+     path: ZodString;
+  }, $strict>;
+}, $strict>>, ZodObject<{
+  kind: ZodLiteral<"pending">;
+  retryAfterMs: ZodNumber;
+}, $strict>, ZodUnion<readonly [ZodObject<{
+  error: ZodEnum<{
+     revoked: "revoked";
+     not_granted: "not_granted";
+     grantor_lost_authority: "grantor_lost_authority";
+     unavailable: "unavailable";
+     invalid: "invalid";
+     too_large: "too_large";
+  }>;
+}, $strict>, ZodLazy<ZodObject<{
+  error: ZodLiteral<"attachment_budget_exceeded">;
+  kind: ZodLiteral<"media">;
+  retryAfterMs: ZodNumber;
+}, $strict>>, ZodLazy<ZodObject<{
+  error: ZodLiteral<"library_unavailable">;
+  message: ZodString;
+}, $strict>>, ZodObject<{
+  error: ZodEnum<{
+     CAPABILITY_DENIED: "CAPABILITY_DENIED";
+     DAILY_LIMIT_REACHED: "DAILY_LIMIT_REACHED";
+     INSUFFICIENT_CREDIT: "INSUFFICIENT_CREDIT";
+     HOST_FAILURE: "HOST_FAILURE";
+     INVALID_ARGUMENT: "INVALID_ARGUMENT";
+     MEDIA_PROVIDER_FAILURE: "MEDIA_PROVIDER_FAILURE";
+     MEDIA_PROVIDER_FAILURE_UNCHARGED: "MEDIA_PROVIDER_FAILURE_UNCHARGED";
+     SAFETY_FILTER_REFUSED: "SAFETY_FILTER_REFUSED";
+  }>;
+  message: ZodString;
+  stage: ZodEnum<{
+     admission: "admission";
+     generation-authorization: "generation-authorization";
+     settings: "settings";
+     estimate: "estimate";
+     billing: "billing";
+     operation: "operation";
+     provider: "provider";
+     normalization: "normalization";
+     artifact: "artifact";
+     destination-authorization: "destination-authorization";
+     destination-write: "destination-write";
+  }>;
+  retryable: ZodBoolean;
+  provider: ZodOptional<ZodType<MediaProviderDiagnostic, unknown, $ZodTypeInternals<MediaProviderDiagnostic, unknown>>>;
+}, $strict>]>]>;
+```
+
+Saved local composition, durable polling, or an existing admission refusal.
+
+---
+
+### mediaAssemblyMetadataSchema
+
+```ts
+const mediaAssemblyMetadataSchema: ZodLazy<
+  ZodDiscriminatedUnion<
+    [
+      ZodObject<
+        {
+          durationSeconds: ZodNumber;
+          timings: ZodArray<
+            ZodObject<
+              {
+                index: ZodNumber;
+                startMs: ZodNumber;
+                endMs: ZodNumber;
+              },
+              $strict
+            >
+          >;
+          voices: ZodArray<ZodString>;
+          kind: ZodLiteral<"dialogue">;
+        },
+        $strict
+      >,
+      ZodObject<
+        {
+          durationSeconds: ZodNumber;
+          timings: ZodArray<
+            ZodObject<
+              {
+                index: ZodNumber;
+                startMs: ZodNumber;
+                endMs: ZodNumber;
+              },
+              $strict
+            >
+          >;
+          voices: ZodArray<ZodString>;
+          kind: ZodLiteral<"video-voice">;
+          video: ZodObject<
+            {
+              model: ZodString;
+              prompt: ZodString;
+              width: ZodNumber;
+              height: ZodNumber;
+            },
+            $strict
+          >;
+        },
+        $strict
+      >,
+    ],
+    "kind"
+  >
+>;
+```
+
+Bounded trusted metadata retained beside the assembled bytes for exact replay.
+
+---
+
+### appMediaAssemblyResultSchema
+
+```ts
+const appMediaAssemblyResultSchema: ZodLazy<ZodObject<{
+  bytes: ZodNumber;
+  format: ZodEnum<{
+     mp3: "mp3";
+     mp4: "mp4";
+  }>;
+  costMilliunits: ZodLiteral<0>;
+  assembly: ZodLazy<ZodDiscriminatedUnion<[ZodObject<{
+     durationSeconds: ZodNumber;
+     timings: ZodArray<ZodObject<{
+        index: ...;
+        startMs: ...;
+        endMs: ...;
+     }, $strict>>;
+     voices: ZodArray<ZodString>;
+     kind: ZodLiteral<"dialogue">;
+   }, $strict>, ZodObject<{
+     durationSeconds: ZodNumber;
+     timings: ZodArray<ZodObject<{
+        index: ...;
+        startMs: ...;
+        endMs: ...;
+     }, $strict>>;
+     voices: ZodArray<ZodString>;
+     kind: ZodLiteral<"video-voice">;
+     video: ZodObject<{
+        model: ZodString;
+        prompt: ZodString;
+        width: ZodNumber;
+        height: ZodNumber;
+     }, $strict>;
+  }, $strict>], "kind">>;
+  destination: ZodObject<{
+     computerId: ZodString;
+     path: ZodString;
+  }, $strict>;
+}, $strict>>;
+```
+
+The scoped binding's composition result.

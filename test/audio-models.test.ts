@@ -66,13 +66,13 @@ describe("ElevenLabs audio models", () => {
     expect(speech()).toEqual({
       model: speechModels[0],
       prompt: "Hello fern.",
-      voiceId: voice,
+      voice: voice,
     });
     expect(() =>
       validateMediaGenerationSettings({
         model: speechModels[0],
         prompt: "x",
-        voiceId: "not-a-listed-voice",
+        voice: "not-a-listed-voice",
       }),
     ).toThrow("Choose a preset voice");
     for (const extra of [
@@ -111,7 +111,7 @@ describe("ElevenLabs audio models", () => {
       validateMediaGenerationSettings({
         model: music,
         prompt: "x",
-        voiceId: voice,
+        voice: voice,
       }),
     ).toThrow("does not take a voice");
     expect(() =>
@@ -120,7 +120,7 @@ describe("ElevenLabs audio models", () => {
         prompt: "x",
         width: 1024,
         height: 1024,
-        voiceId: voice,
+        voice: voice,
       }),
     ).toThrow("does not take a voice");
   });
@@ -318,7 +318,7 @@ describe("audio through the MEDIA binding", () => {
   it("refuses an unlisted model, an unlisted voice and image settings", () => {
     for (const settings of [
       { model: "elevenlabs/sfx", prompt: "boom" },
-      { model: speechModels[0], prompt: "Hi", voiceId: "nope" },
+      { model: speechModels[0], prompt: "Hi", voice: "nope" },
       { model: speechModels[0], prompt: "Hi", width: 1024 },
       { model: music, prompt: "theme", durationSeconds: 601 },
     ])
@@ -393,7 +393,7 @@ describe("audio through the durable service", () => {
           settings: {
             model: speechModels[0],
             prompt: "x".repeat(150),
-            voiceId: voice,
+            voice: voice,
           },
         }),
       };

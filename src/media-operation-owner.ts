@@ -1,4 +1,11 @@
 import {
+  mediaAssemblyMetadataSchema,
+  mediaAssemblyRecipeSchema,
+  type MediaAssemblyMetadata,
+  type MediaAssemblyRecipe,
+} from "./media-assembly-contract.js";
+import { voiceRefSchema } from "./voice-identity.js";
+import {
   ownedSqlTables,
   dropOwnedSqlTables,
 } from "@fungi.computer/puffball/sql-storage";
@@ -38,11 +45,13 @@ import {
   type MediaProviderDiagnostic,
 } from "@fungi.computer/agar/errors";
 
-const providerFailureSchema = z.strictObject({
-  stage: mediaFailureStageSchema.extract(["provider", "normalization"]),
-  safetyRefused: z.boolean(),
-  provider: mediaProviderDiagnosticWireSchema.optional(),
-});
+const providerFailureSchema = z.lazy(() =>
+  z.strictObject({
+    stage: mediaFailureStageSchema.extract(["provider", "normalization"]),
+    safetyRefused: z.boolean(),
+    provider: mediaProviderDiagnosticWireSchema.optional(),
+  }),
+);
 
 const ids = defineIdFamily({
   family: "hub-media-operation",
@@ -50,8 +59,8 @@ const ids = defineIdFamily({
   kinds: { lease: { prefix: "media_lease" } },
 });
 
-const text = z.string().min(1).max(256);
-const path = z.string().min(1).max(1_024);
+const text = z.lazy(() => z.string().min(1).max(256));
+const path = z.lazy(() => z.string().min(1).max(1_024));
 const referenceMetadataSchema = z.lazy(() =>
   z.object({
     format: z.enum(["png", "jpeg", "gif", "webp"]),
@@ -82,7 +91,9 @@ const holdOpenStates: readonly MediaOperationState[] = [
   "generating",
   "writing",
 ];
-const writeReceiptSchema = z.string().regex(/^sha256:([0-9a-f]{64})$/);
+const writeReceiptSchema = z.lazy(() =>
+  z.string().regex(/^sha256:([0-9a-f]{64})$/),
+);
 function erasureMarker(record: OperationRecord | null): MediaErasureMarker {
   const receipt = writeReceiptSchema.safeParse(record?.writeReceipt);
   return {
@@ -95,14 +106,17 @@ function erasureMarker(record: OperationRecord | null): MediaErasureMarker {
   };
 }
 
-const referenceKeys = (record: OperationRecord) => [
-  ...(record.input.references ?? []).map((_reference, index) =>
-    referenceKey(record.operationId, index),
-  ),
-  ...(record.input.audioReferences ?? []).map((_reference, index) =>
-    audioReferenceKey(record.operationId, index),
-  ),
-];
+const referenceKeys = (record: OperationRecord) =>
+  "assembly" in record.input
+    ? []
+    : [
+        ...(record.input.references ?? []).map((_reference, index) =>
+          referenceKey(record.operationId, index),
+        ),
+        ...(record.input.audioReferences ?? []).map((_reference, index) =>
+          audioReferenceKey(record.operationId, index),
+        ),
+      ];
 
 /** Fixed generation destination captured before provider dispatch. */
 export const mediaOperationDestinationSchema = z.lazy(() =>
@@ -116,8 +130,24 @@ export const mediaOperationDestinationSchema = z.lazy(() =>
   }),
 );
 /** Normalized generation and its fixed destination, captured for exact replay. */
-export type MediaOperationRequest = MediaGenerationSettings &
+export type MediaGenerationOperationRequest = MediaGenerationSettings &
   z.output<typeof mediaOperationDestinationSchema>;
+const assemblyOperationRequestSchema = z.lazy(() =>
+  mediaOperationDestinationSchema
+    .unwrap()
+    .extend({ assembly: mediaAssemblyRecipeSchema }),
+);
+/** Local composition and its fixed destination, captured for exact replay. */
+export type MediaAssemblyOperationRequest = z.output<
+  typeof mediaOperationDestinationSchema
+> &
+  Readonly<{
+    /** Recipe naming only retained operations in the admitted scope. */
+    assembly: MediaAssemblyRecipe;
+  }>;
+/** Provider generation or local retained-media composition, both using one durable lifecycle. */
+export type MediaOperationRequest =
+  MediaGenerationOperationRequest | MediaAssemblyOperationRequest;
 
 /** Decode host namespace and owner identity. */
 export const mediaOperationCoordinatesSchema = z.strictObject({
@@ -160,6 +190,8 @@ export const mediaImageSchema = z.lazy(() =>
     bytes: z.number().int().positive(),
     /** Actual output encoding. */
     format: text,
+    /** Facts from a local composition, captured with its retained bytes. */
+    assembly: mediaAssemblyMetadataSchema.optional(),
   }),
 );
 /** Byte length and encoding of generated or saved output. */
@@ -227,6 +259,7 @@ type OperationRecord = Readonly<{
   image: MediaImage | null;
   output: MediaOutput | null;
   writeReceipt: string | null;
+  localRefusal: string | null;
   result: MediaOperationResult | null;
   createdAt: number;
   updatedAt: number;
@@ -255,6 +288,8 @@ export type MediaOperationProjection = Readonly<{
     /** Allowlisted facts only; never the original error message or cause. */
     provider?: MediaProviderDiagnostic | undefined;
   }> | null;
+  /** Safe terminal local input refusal, repeated unchanged on replay. */
+  localRefusal: string | null;
   /** Pinned host price or unmetered quote. */
   estimatedCostMilliunits: number | null;
   /** Retained or saved image metadata. */
@@ -372,6 +407,27 @@ export type MediaRetained = Readonly<{
   state: MediaOperationState;
   /** The host destination path the generation writes, or may already have written. */
   destinationPath: string;
+  /** The admitted Computer; a source reference grants no read authority by itself. */
+  computerId: string;
+  /** The installation or other host owner captured at admission. */
+  owner: string;
+  /** Original safe generation facts; no reference paths or provider voice routing. */
+  generation: Readonly<{
+    /** Original catalog model. */
+    model: string;
+    /** Original spoken or visual prompt. */
+    prompt: string;
+    /** Original width in pixels, where applicable. */
+    width?: number | undefined;
+    /** Original height in pixels, where applicable. */
+    height?: number | undefined;
+    /** Requested duration, where applicable. */
+    durationSeconds?: number | undefined;
+    /** Opaque saved voice reference; provider routing identities are omitted. */
+    voice?: string | undefined;
+  }> | null;
+  /** Local composition metadata retained with its exact output. */
+  assembly: MediaAssemblyMetadata | null;
   /**
    * The exact provider bytes retained in the artifacts bucket, or null before
    * any were retained. Found by key even when a crash left them unrecorded.
@@ -453,6 +509,7 @@ const operationRowSchema = z.lazy(() =>
     image: z.string().nullable(),
     output: z.string().nullable(),
     write_receipt: z.string().nullable(),
+    local_refusal: z.string().min(1).max(512).nullable(),
     result: z.string().nullable(),
     created_at: z.number(),
     updated_at: z.number(),
@@ -479,6 +536,7 @@ const schemaStatements = [
     image TEXT,
     output TEXT,
     write_receipt TEXT,
+    local_refusal TEXT,
     result TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
@@ -507,6 +565,12 @@ function decodeStoredRequest(
   }
   const object = objectSchema.safeParse(raw);
   if (!object.success) throw new MediaOperationError("partial_init");
+  if ("assembly" in object.data) {
+    const parsed = assemblyOperationRequestSchema.safeParse(object.data);
+    if (!parsed.success)
+      throw new MediaOperationError("partial_init", { cause: parsed.error });
+    return parsed.data;
+  }
   const destination = mediaOperationDestinationSchema.safeParse({
     computerId: object.data.computerId,
     path: object.data.path,
@@ -569,25 +633,31 @@ export class MediaOperationOwner {
     private readonly provider?: () => MediaProvider | undefined,
     private readonly hooks: MediaOperationHooks = {},
   ) {
+    const hasPriorSchema = this.hasSchema();
     void ctx.blockConcurrencyWhile(async () => {
       const durablyErased = await ctx.storage.isErased();
       if (durablyErased || this.erased) {
         this.erased = true;
         return;
       }
-      this.ensureSchema();
+      if (!this.initialized && hasPriorSchema) this.ensureSchema();
     });
+  }
+
+  private hasSchema(): boolean {
+    return (
+      this.ctx.storage.sql
+        .exec(
+          "SELECT name FROM sqlite_master WHERE type='table' AND name='hub_media_operation'",
+        )
+        .toArray().length > 0
+    );
   }
 
   private ensureSchema(): void {
     if (this.erased) throw new MediaOperationError("not_found");
     if (this.initialized) return;
-    const existing = this.ctx.storage.sql
-      .exec(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='hub_media_operation'",
-      )
-      .toArray()[0];
-    if (existing === undefined) {
+    if (!this.hasSchema()) {
       for (const statement of schemaStatements)
         this.ctx.storage.sql.exec(statement);
     } else {
@@ -597,7 +667,53 @@ export class MediaOperationOwner {
         "SELECT failure_json FROM hub_media_provider_failure LIMIT 0",
       );
     }
+    this.migrateTerminalRefusal();
+    // Move the persisted selector to the current contract. The input and its
+    // replay fingerprint change in one statement, preserving paid recovery.
+    const moved = this.ctx.storage.sql
+      .exec(
+        `
+      SELECT json_remove(json_set(input,'$.voice',json_extract(input,'$.voiceId')),'$.voiceId') AS input
+      FROM hub_media_operation WHERE singleton=1 AND
+      CASE WHEN json_valid(input) THEN json_type(input,'$.voiceId') IS NOT NULL ELSE 0 END
+    `,
+      )
+      .toArray()[0];
+    if (moved !== undefined) {
+      const serialized = z
+        .strictObject({ input: z.string() })
+        .parse(moved).input;
+      const request = decodeStoredRequest(serialized, this.catalogue());
+      this.ctx.storage.sql.exec(
+        "UPDATE hub_media_operation SET input=?,fingerprint=? WHERE singleton=1",
+        JSON.stringify(request),
+        fingerprint(request),
+      );
+    }
+    const prepared = this.ctx.storage.sql
+      .exec(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='hub_media_prepared'",
+      )
+      .toArray()[0];
+    if (prepared !== undefined)
+      this.ctx.storage.sql.exec(`UPDATE hub_media_prepared
+        SET settings=json_remove(json_set(settings,'$.voice',json_extract(settings,'$.voiceId')),'$.voiceId')
+        WHERE CASE WHEN json_valid(settings) THEN json_type(settings,'$.voiceId') IS NOT NULL ELSE 0 END`);
     this.initialized = true;
+  }
+
+  /** Add the current nullable terminal reason without creating stores or retaining a legacy row shape. */
+  private migrateTerminalRefusal(): void {
+    if (
+      this.ctx.storage.sql
+        .exec(
+          "SELECT name FROM pragma_table_info('hub_media_operation') WHERE name='local_refusal' LIMIT 1",
+        )
+        .toArray().length === 0
+    )
+      this.ctx.storage.sql.exec(
+        "ALTER TABLE hub_media_operation ADD COLUMN local_refusal TEXT",
+      );
   }
 
   private decodeJson<T>(value: string, schema: z.ZodType<T>): T {
@@ -646,6 +762,7 @@ export class MediaOperationOwner {
       output:
         row.output === null ? null : this.decodeJson(row.output, outputSchema),
       writeReceipt: row.write_receipt,
+      localRefusal: row.local_refusal,
       result:
         row.result === null
           ? null
@@ -689,6 +806,7 @@ export class MediaOperationOwner {
       state: record.state,
       spentFailure,
       providerFailure,
+      localRefusal: record.localRefusal,
       estimatedCostMilliunits: record.estimatedCostMilliunits,
       image: record.image,
       result: record.result,
@@ -698,7 +816,7 @@ export class MediaOperationOwner {
   }
 
   private readRecord(): OperationRecord | null {
-    if (this.erased) return null;
+    if (this.erased || (!this.initialized && !this.hasSchema())) return null;
     this.ensureSchema();
     const row = this.ctx.storage.sql
       .exec("SELECT * FROM hub_media_operation WHERE singleton=1")
@@ -732,12 +850,17 @@ export class MediaOperationOwner {
     if (
       record?.namespace !== namespace ||
       record.state !== "succeeded" ||
-      record.output === null ||
-      // Public sharing covers pictures and video; audio has no dimensions to
-      // show and no public page yet.
-      record.input.width === undefined ||
-      record.input.height === undefined
+      record.output === null
     )
+      return null;
+    const metadata = record.image?.assembly;
+    const generation =
+      "assembly" in record.input
+        ? metadata?.kind === "video-voice"
+          ? metadata.video
+          : undefined
+        : record.input;
+    if (generation?.width === undefined || generation.height === undefined)
       return null;
     return Object.freeze({
       requestId: record.requestId,
@@ -746,11 +869,14 @@ export class MediaOperationOwner {
       contentType: outputMime(record.output.format),
       bytes: record.output.bytes,
       kind: record.output.format === "mp4" ? "video" : "image",
-      prompt: record.input.prompt,
-      model: record.input.model,
-      width: record.input.width,
-      height: record.input.height,
-      durationSeconds: record.input.durationSeconds ?? null,
+      prompt: generation.prompt,
+      model: generation.model,
+      width: generation.width,
+      height: generation.height,
+      durationSeconds:
+        "assembly" in record.input
+          ? (record.image?.assembly?.durationSeconds ?? null)
+          : (record.input.durationSeconds ?? null),
     });
   }
 
@@ -795,12 +921,8 @@ export class MediaOperationOwner {
 
   /** The stored record even after erasure began, while its tables still exist. */
   private readRecordForErasure(): OperationRecord | null {
-    const table = this.ctx.storage.sql
-      .exec(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='hub_media_operation'",
-      )
-      .toArray()[0];
-    if (table === undefined) return null;
+    if (!this.hasSchema()) return null;
+    this.migrateTerminalRefusal();
     const row = this.ctx.storage.sql
       .exec("SELECT * FROM hub_media_operation WHERE singleton=1")
       .toArray()[0];
@@ -935,6 +1057,7 @@ export class MediaOperationOwner {
     requestId: string,
   ): Promise<MediaRetained | null> {
     const record = this.readRecord();
+    if (record !== null && record.namespace !== namespace) return null;
     this.assertScope(namespace, requestId, record);
     if (record === null) return null;
     const output = await this.retainedOutput(record);
@@ -942,6 +1065,22 @@ export class MediaOperationOwner {
       requestId: record.requestId,
       state: record.state,
       destinationPath: record.input.path,
+      computerId: record.input.computerId,
+      owner: record.owner,
+      generation:
+        "assembly" in record.input
+          ? null
+          : {
+              model: record.input.model,
+              prompt: record.input.prompt,
+              width: record.input.width,
+              height: record.input.height,
+              durationSeconds: record.input.durationSeconds,
+              voice: voiceRefSchema.safeParse(record.input.voice).success
+                ? record.input.voice
+                : undefined,
+            },
+      assembly: record.image?.assembly ?? null,
       output:
         output === null
           ? null
@@ -963,6 +1102,7 @@ export class MediaOperationOwner {
     requestId: string,
   ): Promise<MediaRetainedBytes | null> {
     const record = this.readRecord();
+    if (record !== null && record.namespace !== namespace) return null;
     this.assertScope(namespace, requestId, record);
     if (record === null) return null;
     const output = await this.retainedOutput(record);
@@ -1200,6 +1340,8 @@ export class MediaOperationOwner {
         (record.state === "writing" || record.state === "generating") &&
         output !== null
       ) {
+        if ("assembly" in record.input && record.image === null)
+          throw new MediaOperationError("partial_init");
         const leaseId = ids.lease.generate();
         const claimed = this.update({
           expectedState: record.state,
@@ -1209,10 +1351,12 @@ export class MediaOperationOwner {
           leaseId,
           leaseExpiresAt: timestamp + this.leaseMs,
           estimatedCostMilliunits: record.estimatedCostMilliunits,
-          image: {
-            bytes: output.bytes,
-            format: output.format,
-          },
+          image:
+            record.image ??
+            mediaImageSchema.parse({
+              bytes: output.bytes,
+              format: output.format,
+            }),
           output,
           // A write may have landed before the worker died; the retry writes the same bytes.
           writeReceipt: record.writeReceipt,
@@ -1311,6 +1455,8 @@ export class MediaOperationOwner {
     settings: MediaGenerationSettings,
   ): Promise<MediaOperationProjection> {
     const record = this.requireRecord();
+    if ("assembly" in record.input)
+      throw new MediaOperationError("invalid_input");
     if (record.state !== "generating" || record.leaseId !== leaseId)
       throw new MediaOperationError("lease_lost");
     const prepared = validateMediaGenerationSettings(
@@ -1387,6 +1533,8 @@ export class MediaOperationOwner {
     const row = parsed.data;
     if (row.state !== "generating" || row.background !== 1) return;
     const record = this.decode(row);
+    if ("assembly" in record.input)
+      throw new MediaOperationError("invalid_input");
     const leaseId = record.leaseId;
     if (leaseId === null) return;
     if (row.dispatched_at !== null) {
@@ -1559,11 +1707,23 @@ export class MediaOperationOwner {
   public interruptGeneration(
     leaseId: string,
     failureInput?: NonNullable<MediaOperationProjection["providerFailure"]>,
+    localRefusalInput?: string,
   ): MediaOperationProjection {
     const failure = providerFailureSchema.optional().parse(failureInput);
+    const localRefusal = z
+      .string()
+      .min(1)
+      .max(512)
+      .optional()
+      .parse(localRefusalInput);
     const record = this.requireRecord();
     if (record.state !== "generating" || record.leaseId !== leaseId)
       throw new MediaOperationError("lease_lost");
+    if (
+      localRefusal !== undefined &&
+      (!("assembly" in record.input) || failure !== undefined)
+    )
+      throw new MediaOperationError("invalid_input");
     return this.ctx.storage.transactionSync(() => {
       const interrupted = this.update({
         expectedState: "generating",
@@ -1582,7 +1742,16 @@ export class MediaOperationOwner {
           "INSERT INTO hub_media_provider_failure(singleton,failure_json) VALUES(1,?)",
           JSON.stringify(failure),
         );
-      return this.project(interrupted);
+      if (localRefusal !== undefined)
+        this.ctx.storage.sql.exec(
+          "UPDATE hub_media_operation SET local_refusal=? WHERE singleton=1",
+          localRefusal,
+        );
+      return this.project(
+        localRefusal === undefined
+          ? interrupted
+          : { ...interrupted, localRefusal },
+      );
     });
   }
 
@@ -1591,16 +1760,33 @@ export class MediaOperationOwner {
     leaseId: string,
     bytes: Uint8Array,
     formatInput: string,
+    assembly?: MediaAssemblyMetadata,
   ): Promise<MediaRetentionResult> {
     this.retentionStep = "validate";
-    const image = mediaImageSchema.safeParse({
+    const generated: MediaImage = {
       bytes: bytes.byteLength,
       format: formatInput,
-    });
+    };
+    if (assembly !== undefined) generated.assembly = assembly;
+    const image = mediaImageSchema.safeParse(generated);
     if (!image.success) throw new MediaOperationError("invalid_input");
     const record = this.requireRecord();
     if (record.state !== "generating" || record.leaseId !== leaseId)
       throw new MediaOperationError("lease_lost");
+    if ("assembly" in record.input) {
+      const recipe = record.input.assembly;
+      if (
+        assembly?.kind !== recipe.kind ||
+        image.data.format !== (recipe.kind === "dialogue" ? "mp3" : "mp4")
+      )
+        throw new MediaOperationError("invalid_input");
+      if (
+        recipe.kind === "dialogue" &&
+        assembly.timings.length !== recipe.sources.length
+      )
+        throw new MediaOperationError("invalid_input");
+    } else if (assembly !== undefined)
+      throw new MediaOperationError("invalid_input");
     if (
       record.input.outputFormat !== undefined &&
       image.data.format !== record.input.outputFormat
@@ -1627,6 +1813,16 @@ export class MediaOperationOwner {
         code: "output_format_mismatch",
       } as const;
     }
+    // The existing image row owns full recovery facts. Checkpoint them while
+    // still generating, before the object put can commit without its acknowledgement.
+    if (assembly !== undefined)
+      this.transition(leaseId, "generating", "generating", {
+        estimatedCostMilliunits: record.estimatedCostMilliunits,
+        image: image.data,
+        output: null,
+        writeReceipt: null,
+        result: null,
+      });
     const key = `media-output/v1/${record.operationId}`;
     this.retentionStep = "store";
     const stored = await this.retaining([key], () =>

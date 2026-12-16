@@ -1,3 +1,8 @@
+import { appMediaAssemblyResultSchema } from "./media-assembly-contract.js";
+export {
+  appMediaAssemblyResultSchema,
+  mediaAssemblyMetadataSchema,
+} from "./media-assembly-contract.js";
 import * as z from "zod";
 import {
   voiceListReplySchema,
@@ -161,5 +166,12 @@ export const appMediaVoiceListOutcomeSchema = /* @__PURE__ */ z.union([
 /** Kept preset voice or a typed Media admission refusal. */
 export const appMediaVoiceKeepOutcomeSchema = /* @__PURE__ */ z.union([
   voiceKeepReplySchema,
+  appMediaRefusalSchema,
+]);
+
+/** Saved local composition, durable polling, or an existing admission refusal. */
+export const appMediaAssemblyOutcomeSchema = z.union([
+  appMediaAssemblyResultSchema,
+  pendingSchema,
   appMediaRefusalSchema,
 ]);

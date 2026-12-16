@@ -139,7 +139,7 @@ export type MediaGenerationSettings = Readonly<{
   /** Upscale only: the output size in megapixels. */
   targetMegapixels?: number;
   /** Speech models only: the catalog voice that reads the prompt. */
-  voiceId?: string;
+  voice?: string;
   /** Video resolution selector, normalized from the catalog. */
   resolution?: MediaVideoResolution;
   /** Requested video aspect; a first image may override it upstream. */
@@ -265,7 +265,7 @@ export const mediaGenerationSettingsSchema = /* @__PURE__ */ z
     /** Upscale only: the output size in megapixels, one of the model's offered sizes. */
     targetMegapixels: /* @__PURE__ */ z.number().int().optional(),
     /** Speech models only: a premade voice from the catalog; the default when omitted. */
-    voiceId: /* @__PURE__ */ z.string().min(1).max(64).optional(),
+    voice: /* @__PURE__ */ z.string().min(1).max(64).optional(),
     /** Video resolution; must match the nominal width/height selector. */
     resolution: /* @__PURE__ */ mediaVideoResolutionSchema.optional(),
     /** Video aspect; must match the nominal width/height selector. */
@@ -356,7 +356,7 @@ type MutableMediaGenerationSettings<Reference> = {
   durationSeconds?: number;
   /** Upscale output size in megapixels. */
   targetMegapixels?: number;
-  voiceId?: string;
+  voice?: string;
   /** Video resolution selector, normalized from the catalog. */
   resolution?: MediaVideoResolution;
   /** Requested video aspect; a first image may override it upstream. */
@@ -487,7 +487,7 @@ function normalizeGenerationSettings<
       );
     return normalizeAudioSettings(model, model.audio, prompt, input);
   }
-  if (input.voiceId !== undefined)
+  if (input.voice !== undefined)
     throw new MediaSettingsError(`${model.id} does not take a voice`);
   if (model.transform !== null)
     return normalizeTransformSettings(
@@ -687,7 +687,7 @@ function normalizeAudioSettings<Reference>(
   model: Pick<MediaModel, "id">,
   audio: MediaAudioModel,
   prompt: string,
-  input: Pick<MediaGenerationSettingsInput, "durationSeconds" | "voiceId">,
+  input: Pick<MediaGenerationSettingsInput, "durationSeconds" | "voice">,
 ): Readonly<MutableMediaGenerationSettings<Reference>> {
   const normalized: MutableMediaGenerationSettings<Reference> = {
     model: model.id,
@@ -696,19 +696,19 @@ function normalizeAudioSettings<Reference>(
   if (audio.mode === "speech") {
     if (input.durationSeconds !== undefined)
       throw new MediaSettingsError(`${model.id} does not take a duration`);
-    const voiceId = input.voiceId ?? audio.defaultVoiceId;
+    const selectedVoice = input.voice ?? audio.defaultVoiceId;
     if (
-      voiceId === null ||
-      (!audio.voices.some((voice) => voice.id === voiceId) &&
-        !voiceRefSchema.safeParse(voiceId).success)
+      selectedVoice === null ||
+      (!audio.voices.some((voice) => voice.id === selectedVoice) &&
+        !voiceRefSchema.safeParse(selectedVoice).success)
     )
       throw new MediaSettingsError(
         "Choose a preset voice from the list or a saved character voice.",
       );
-    normalized.voiceId = voiceId;
+    normalized.voice = selectedVoice;
     return Object.freeze(normalized);
   }
-  if (input.voiceId !== undefined)
+  if (input.voice !== undefined)
     throw new MediaSettingsError(`${model.id} does not take a voice`);
   if (audio.seconds === null)
     throw new MediaSettingsError(`${model.id} is missing its length bounds`);
@@ -930,7 +930,7 @@ export const mediaAudioSelectionSchema = /* @__PURE__ */ z.lazy(() =>
     /** Text to speak, or a description of the music; the model's `maxPromptLength` is enforced on top of this ceiling. */
     prompt: z.string().min(1).max(MAX_MEDIA_PROMPT_LENGTH),
     /** Speech only: a premade catalog voice; the model default when omitted. */
-    voiceId: z.string().min(1).max(64).optional(),
+    voice: z.string().min(1).max(64).optional(),
     /** Music only: whole seconds, 3 through 600; 30 when omitted. */
     durationSeconds: z.number().int().min(3).max(600).optional(),
   }),

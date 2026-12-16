@@ -95,11 +95,11 @@ export function runMediaGeneration(
         prepare: async () => {
           let dispatchSettings = settings;
           if (
-            settings.voiceId !== undefined &&
-            voiceRefSchema.safeParse(settings.voiceId).success
+            settings.voice !== undefined &&
+            voiceRefSchema.safeParse(settings.voice).success
           ) {
             const voices = host.voices;
-            const voiceRef = settings.voiceId;
+            const voiceRef = settings.voice;
             if (voices === undefined)
               throw new VoiceResolutionError({
                 kind: "refused",
@@ -127,7 +127,7 @@ export function runMediaGeneration(
               {
                 model: settings.model,
                 prompt: settings.prompt,
-                voiceId: resolved.value,
+                voice: resolved.value,
               },
               catalogue,
             );
