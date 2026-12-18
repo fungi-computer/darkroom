@@ -653,16 +653,11 @@ output, and releases the lease so a later retry saves and charges it.
 ##### alarm()
 
 ```ts
-alarm(...input): Promise<void>;
+alarm(): Promise<void>;
 ```
 
-Run a background generation once; a retried alarm never redispatches.
-
-###### Parameters
-
-| Parameter  | Type |
-| ---------- | ---- |
-| ...`input` | \[\] |
+Deliver pending media work and reconcile its native recovery alarm. An empty or
+erased operation releases its leftover wake.
 
 ###### Returns
 

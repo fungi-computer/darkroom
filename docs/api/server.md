@@ -695,6 +695,18 @@ output, and releases the lease so a later retry saves and charges it.
 `costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
 `number`; \}\>\>
 
+##### nextBackgroundWake()
+
+```ts
+nextBackgroundWake(): number | null;
+```
+
+Local background obligation; terminal operations never retain a native wake.
+
+###### Returns
+
+`number` \| `null`
+
 ##### alarm()
 
 ```ts

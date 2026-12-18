@@ -269,7 +269,8 @@
     "../../forks/ts-webp",
     "../agar",
     "../cairn",
-    "../puffball"
+    "../puffball",
+    "../watchdog"
   ],
   "runtimeFixture": "test/stranger/runtime.mjs",
   "typechecks": [

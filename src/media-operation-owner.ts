@@ -1519,6 +1519,27 @@ export class MediaOperationOwner {
     return this.project(this.requireRecord());
   }
 
+  /** Local background obligation; terminal operations never retain a native wake. */
+  public nextBackgroundWake(): number | null {
+    if (this.erased) return null;
+    this.ensureSchema();
+    const raw = this.ctx.storage.sql
+      .exec("SELECT * FROM hub_media_operation WHERE singleton=1")
+      .toArray()[0];
+    if (raw === undefined) return null;
+    const parsed = operationRowSchema.safeParse(raw);
+    if (!parsed.success)
+      throw new MediaOperationError("partial_init", { cause: parsed.error });
+    const row = parsed.data;
+    return row.state === "generating" &&
+      row.background === 1 &&
+      row.lease_id !== null
+      ? // Admission already poked the initial alarm. A remaining generation
+        // needs a recovery turn even if interrupting the dispatch failed.
+        Date.now() + 1_000
+      : null;
+  }
+
   /** Run a background generation once; a retried alarm never redispatches. */
   public async alarm(): Promise<void> {
     if (this.erased) return;

@@ -502,3 +502,15 @@ it.each(["save", "output-ack"])(
     expect(after === null ? null : await after.text()).toBe(providerCount);
   },
 );
+
+it("releases a leftover native wake after an empty media operation alarm", async () => {
+  const owner = env.MEDIA_OPERATION.getByName("media:empty-wake");
+  const alarm = await runInDurableObject(owner, async (instance, state) => {
+    return state.blockConcurrencyWhile(async () => {
+      await state.storage.setAlarm(Date.now() + 60_000);
+      await instance.alarm();
+      return state.storage.getAlarm();
+    });
+  });
+  expect(alarm).toBeNull();
+});

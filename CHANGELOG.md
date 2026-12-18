@@ -1,5 +1,19 @@
 # @fungi.computer/darkroom
 
+## 0.14.8
+
+### Patch Changes
+
+- Changes since 0.14.7:
+
+  - fix(watchdog): back off failing wake sources and repair joined deliveries
+  - fix: complete shared wake contracts and native fixture ports
+
+- Updated dependencies
+  - @fungi.computer/watchdog@0.2.6
+  - @fungi.computer/agar@0.45.3
+  - @fungi.computer/puffball@0.26.1
+
 ## 0.14.7
 
 ### Patch Changes

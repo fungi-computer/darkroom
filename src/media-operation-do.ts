@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { DurableWakes } from "@fungi.computer/watchdog/cloudflare";
 import { z } from "zod";
 import {
   VoiceOperations,
@@ -50,6 +51,7 @@ export class MediaOperationDO
   implements DailyMediaMeterPort
 {
   protected readonly owner: MediaOperationOwner;
+  private readonly wakes: DurableWakes;
   private readonly dailyMeter: DailyMediaMeter;
   private readonly voices: VoiceOperations;
   constructor(
@@ -99,7 +101,7 @@ export class MediaOperationDO
               await ctx.storage.delete(keys.slice(start, start + 128));
           },
           getAlarm: () => ctx.storage.getAlarm(),
-          setAlarm: (timestamp) => ctx.storage.setAlarm(timestamp),
+          setAlarm: (timestamp) => this.wakes.poke(timestamp),
         },
       },
       env,
@@ -109,6 +111,18 @@ export class MediaOperationDO
         catalogue: () => this.mediaCatalogue(),
       },
     );
+    this.wakes = new DurableWakes({
+      storage: ctx.storage,
+      sources: [
+        {
+          next: () => {
+            const due = this.owner.nextBackgroundWake();
+            return due === null ? null : { owner: "media-operation", due };
+          },
+          drain: () => this.owner.alarm(),
+        },
+      ],
+    });
   }
   /** A host may pin the namespace through its own local lifecycle facts. */
   protected retainedNamespace(): string | null {
@@ -236,11 +250,12 @@ export class MediaOperationDO
   ): ReturnType<MediaOperationOwner["dispatchInBackground"]> {
     return this.owner.dispatchInBackground(...input);
   }
-  /** {@inheritDoc MediaOperationOwner.alarm} */
-  override alarm(
-    ...input: Parameters<MediaOperationOwner["alarm"]>
-  ): ReturnType<MediaOperationOwner["alarm"]> {
-    return this.owner.alarm(...input);
+  /**
+   * Deliver pending media work and reconcile its native recovery alarm.
+   * An empty or erased operation releases its leftover wake.
+   */
+  override alarm(): Promise<void> {
+    return this.wakes.fire();
   }
   /** {@inheritDoc MediaOperationOwner.interruptGeneration} */
   interruptGeneration(

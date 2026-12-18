@@ -1459,6 +1459,10 @@ describe("MediaOperationOwner internal durable owner", () => {
         executeVideo(test.owner, billing.metering, write),
       ).resolves.toEqual({ kind: "pending" });
 
+      const beforeRepair = Date.now();
+      expect(test.owner.nextBackgroundWake()).toBeGreaterThanOrEqual(
+        beforeRepair + 1_000,
+      );
       await test.owner.alarm();
       await test.owner.alarm();
       expect(aiRun).toHaveBeenCalledOnce();
