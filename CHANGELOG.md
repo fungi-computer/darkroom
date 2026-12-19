@@ -1,5 +1,19 @@
 # @fungi.computer/darkroom
 
+## 0.14.16
+
+### Patch Changes
+
+- Changes since 0.14.15:
+
+  - fix(darkroom): state each media host failure by a closed reason
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.45.11
+  - @fungi.computer/watchdog@0.2.9
+  - @fungi.computer/puffball@0.26.4
+
 ## 0.14.15
 
 ### Patch Changes

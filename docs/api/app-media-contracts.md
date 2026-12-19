@@ -602,7 +602,20 @@ const appMediaBrokerFailureSchema: ZodObject<{
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-     | "bazaar_owner_required", unknown, $ZodTypeInternals<
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+     | "media_interrupted", unknown, $ZodTypeInternals<
      | "suspended"
      | "daily_limit_reached"
      | "capacity"
@@ -674,7 +687,20 @@ const appMediaBrokerFailureSchema: ZodObject<{
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-    | "bazaar_owner_required", unknown>>>;
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+    | "media_interrupted", unknown>>>;
   ref: ZodOptional<ZodType<string, unknown, $ZodTypeInternals<string, unknown>>>;
 }, $strict>;
 ```
@@ -802,7 +828,20 @@ const appMediaRefusalSchema: ZodUnion<readonly [ZodObject<{
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-     | "bazaar_owner_required", unknown, $ZodTypeInternals<
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+     | "media_interrupted", unknown, $ZodTypeInternals<
      | "suspended"
      | "daily_limit_reached"
      | "capacity"
@@ -874,7 +913,20 @@ const appMediaRefusalSchema: ZodUnion<readonly [ZodObject<{
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-    | "bazaar_owner_required", unknown>>>;
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+    | "media_interrupted", unknown>>>;
   ref: ZodOptional<ZodType<string, unknown, $ZodTypeInternals<string, unknown>>>;
 }, $strict>]>;
 ```
@@ -1054,7 +1106,20 @@ const appMediaModelsOutcomeSchema: ZodUnion<readonly [ZodLazy<ZodArray<ZodReadon
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-     | "bazaar_owner_required", unknown, $ZodTypeInternals<
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+     | "media_interrupted", unknown, $ZodTypeInternals<
      | "suspended"
      | "daily_limit_reached"
      | "capacity"
@@ -1126,7 +1191,20 @@ const appMediaModelsOutcomeSchema: ZodUnion<readonly [ZodLazy<ZodArray<ZodReadon
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-    | "bazaar_owner_required", unknown>>>;
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+    | "media_interrupted", unknown>>>;
   ref: ZodOptional<ZodType<string, unknown, $ZodTypeInternals<string, unknown>>>;
 }, $strict>]>]>;
 ```
@@ -1274,7 +1352,20 @@ const appMediaGenerationOutcomeSchema: ZodUnion<readonly [ZodObject<{
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-     | "bazaar_owner_required", unknown, $ZodTypeInternals<
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+     | "media_interrupted", unknown, $ZodTypeInternals<
      | "suspended"
      | "daily_limit_reached"
      | "capacity"
@@ -1346,7 +1437,20 @@ const appMediaGenerationOutcomeSchema: ZodUnion<readonly [ZodObject<{
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-    | "bazaar_owner_required", unknown>>>;
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+    | "media_interrupted", unknown>>>;
   ref: ZodOptional<ZodType<string, unknown, $ZodTypeInternals<string, unknown>>>;
 }, $strict>]>]>;
 ```
@@ -1497,7 +1601,20 @@ const appMediaVoiceListOutcomeSchema: ZodUnion<readonly [ZodUnion<readonly [ZodO
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-     | "bazaar_owner_required", unknown, $ZodTypeInternals<
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+     | "media_interrupted", unknown, $ZodTypeInternals<
      | "suspended"
      | "daily_limit_reached"
      | "capacity"
@@ -1569,7 +1686,20 @@ const appMediaVoiceListOutcomeSchema: ZodUnion<readonly [ZodUnion<readonly [ZodO
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-    | "bazaar_owner_required", unknown>>>;
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+    | "media_interrupted", unknown>>>;
   ref: ZodOptional<ZodType<string, unknown, $ZodTypeInternals<string, unknown>>>;
 }, $strict>]>]>;
 ```
@@ -1720,7 +1850,20 @@ const appMediaVoiceKeepOutcomeSchema: ZodUnion<readonly [ZodUnion<readonly [ZodO
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-     | "bazaar_owner_required", unknown, $ZodTypeInternals<
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+     | "media_interrupted", unknown, $ZodTypeInternals<
      | "suspended"
      | "daily_limit_reached"
      | "capacity"
@@ -1792,7 +1935,20 @@ const appMediaVoiceKeepOutcomeSchema: ZodUnion<readonly [ZodUnion<readonly [ZodO
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-    | "bazaar_owner_required", unknown>>>;
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+    | "media_interrupted", unknown>>>;
   ref: ZodOptional<ZodType<string, unknown, $ZodTypeInternals<string, unknown>>>;
 }, $strict>]>]>;
 ```
@@ -1945,7 +2101,20 @@ const appMediaAssemblyOutcomeSchema: ZodUnion<readonly [ZodLazy<ZodObject<{
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-     | "bazaar_owner_required", unknown, $ZodTypeInternals<
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+     | "media_interrupted", unknown, $ZodTypeInternals<
      | "suspended"
      | "daily_limit_reached"
      | "capacity"
@@ -2017,7 +2186,20 @@ const appMediaAssemblyOutcomeSchema: ZodUnion<readonly [ZodLazy<ZodObject<{
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-    | "bazaar_owner_required", unknown>>>;
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+    | "media_interrupted", unknown>>>;
   ref: ZodOptional<ZodType<string, unknown, $ZodTypeInternals<string, unknown>>>;
 }, $strict>]>]>;
 ```

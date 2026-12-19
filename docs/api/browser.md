@@ -144,7 +144,20 @@ const mediaFailureSchema: ZodObject<{
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-     | "bazaar_owner_required", unknown, $ZodTypeInternals<
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+     | "media_interrupted", unknown, $ZodTypeInternals<
      | "suspended"
      | "daily_limit_reached"
      | "capacity"
@@ -216,7 +229,20 @@ const mediaFailureSchema: ZodObject<{
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
      | "bazaar_seller_not_ready"
-    | "bazaar_owner_required", unknown>>>;
+     | "bazaar_owner_required"
+     | "media_composition_unavailable"
+     | "media_format_mismatch"
+     | "media_permission_unchecked"
+     | "media_save_failed"
+     | "media_estimate_failed"
+     | "media_spending_unchecked"
+     | "media_spending_unrecorded"
+     | "media_billing_unavailable"
+     | "media_output_unusable"
+     | "media_output_unretained"
+     | "media_operation_unresolved"
+     | "media_in_progress"
+    | "media_interrupted", unknown>>>;
   ref: ZodOptional<ZodType<string, unknown, $ZodTypeInternals<string, unknown>>>;
 }, $strict>;
 ```
@@ -340,7 +366,20 @@ function readMediaFailure(
     | "bazaar_subscription_exists"
     | "bazaar_checkout_open"
     | "bazaar_seller_not_ready"
-    | "bazaar_owner_required";
+    | "bazaar_owner_required"
+    | "media_composition_unavailable"
+    | "media_format_mismatch"
+    | "media_permission_unchecked"
+    | "media_save_failed"
+    | "media_estimate_failed"
+    | "media_spending_unchecked"
+    | "media_spending_unrecorded"
+    | "media_billing_unavailable"
+    | "media_output_unusable"
+    | "media_output_unretained"
+    | "media_operation_unresolved"
+    | "media_in_progress"
+    | "media_interrupted";
   ref?: string;
 } | null>;
 ```
@@ -388,8 +427,14 @@ Read and decode one Media host failure at the browser HTTP boundary.
 `"computer_starting"` \| `"unfunded_capacity_full"` \| `"media_paused"` \|
 `"games_paused"` \| `"bazaar_listing_unavailable"` \| `"bazaar_listing_changed"`
 \| `"bazaar_subscription_exists"` \| `"bazaar_checkout_open"` \|
-`"bazaar_seller_not_ready"` \| `"bazaar_owner_required"`; `ref?`: `string`; \}
-\| `null`\>
+`"bazaar_seller_not_ready"` \| `"bazaar_owner_required"` \|
+`"media_composition_unavailable"` \| `"media_format_mismatch"` \|
+`"media_permission_unchecked"` \| `"media_save_failed"` \|
+`"media_estimate_failed"` \| `"media_spending_unchecked"` \|
+`"media_spending_unrecorded"` \| `"media_billing_unavailable"` \|
+`"media_output_unusable"` \| `"media_output_unretained"` \|
+`"media_operation_unresolved"` \| `"media_in_progress"` \|
+`"media_interrupted"`; `ref?`: `string`; \} \| `null`\>
 
 ## References
 

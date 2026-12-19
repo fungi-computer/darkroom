@@ -4,6 +4,9 @@ import {
 } from "../src/index.js";
 import sharp from "sharp";
 import { createMediaService } from "../src/server.js";
+import { mediaFailureSchema } from "../src/browser-failure.js";
+import { describeAppError } from "@fungi.computer/agar/errors";
+import { MediaGenerationError } from "@fungi.computer/agar/media";
 import * as Effect from "effect/Effect";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -289,6 +292,13 @@ it.each([
         error: message,
       });
       expect(JSON.stringify(body)).not.toContain(rpcError.message);
+      // The page words the failure from its stated reason, not the code alone.
+      const { error, ...stated } = mediaFailureSchema.parse(body);
+      expect(
+        describeAppError(
+          new MediaGenerationError({ ...stated, message: error }),
+        ).message,
+      ).toBe(message);
       expect(provider).toHaveBeenCalledTimes(operation === "admit" ? 0 : 1);
     } finally {
       test.close();

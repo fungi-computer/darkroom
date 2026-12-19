@@ -56,6 +56,7 @@ import {
 import { withBillingUnit } from "./model-catalog.js";
 import { z } from "zod";
 import { AppError, describeAppError } from "@fungi.computer/agar/errors";
+import type { AppFailureReason } from "@fungi.computer/agar/failure";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { mediaPathSchema } from "./media-path.js";
@@ -322,6 +323,50 @@ const headers = {
   "X-Content-Type-Options": "nosniff",
 };
 
+/** The host's own media failures, each stated by a closed reason. */
+type StatedMediaReason = Extract<
+  AppFailureReason,
+  | "media_composition_unavailable"
+  | "media_format_mismatch"
+  | "media_permission_unchecked"
+  | "media_save_failed"
+  | "media_estimate_failed"
+  | "media_spending_unchecked"
+  | "media_spending_unrecorded"
+  | "media_billing_unavailable"
+  | "media_output_unusable"
+  | "media_output_unretained"
+  | "media_operation_unresolved"
+  | "media_in_progress"
+  | "media_interrupted"
+>;
+
+/** A media failure the host states: its words come from the reason. */
+function statedFailure(
+  reason: StatedMediaReason,
+  stage: string,
+  retryable: boolean,
+  status: number,
+  provider?: MediaExecutionError["provider"],
+): Response {
+  const code =
+    reason === "media_composition_unavailable"
+      ? "HOST_UNSUPPORTED"
+      : "HOST_FAILURE";
+  return Response.json(
+    {
+      error: describeAppError(new AppError(reason, { code, retryable, reason }))
+        .message,
+      stage,
+      code,
+      retryable,
+      reason,
+      provider,
+    },
+    { status, headers },
+  );
+}
+
 const billingRefusalWire = {
   insufficient_credits: { code: "INSUFFICIENT_CREDIT", status: 402 },
   denied: { code: "CAPABILITY_DENIED", status: 403 },
@@ -339,14 +384,11 @@ function failure(
     error instanceof MediaExecutionError &&
     error.cause instanceof MediaAssemblyUnavailableError
   )
-    return Response.json(
-      {
-        error: error.cause.message,
-        stage: error.stage,
-        code: "HOST_FAILURE",
-        retryable: false,
-      },
-      { status: 503, headers },
+    return statedFailure(
+      "media_composition_unavailable",
+      error.stage,
+      false,
+      503,
     );
   if (
     error instanceof MediaExecutionError &&
@@ -384,19 +426,7 @@ function failure(
     error instanceof MediaExecutionError &&
     error.cause instanceof MediaOutputFormatMismatch
   )
-    return Response.json(
-      {
-        error:
-          "Media provider did not return the requested image format; nothing was saved. Start a new request.",
-        stage: error.stage,
-        code: "HOST_FAILURE",
-        retryable: false,
-      },
-      {
-        status: 503,
-        headers,
-      },
-    );
+    return statedFailure("media_format_mismatch", error.stage, false, 503);
   if (
     error instanceof MediaExecutionError &&
     error.stage === "billing" &&
@@ -458,40 +488,27 @@ function failure(
       { status: 503, headers },
     );
   }
-  const messages = {
-    "generation-authorization":
-      "Media generation permission could not be checked; try again.",
-    "destination-authorization":
-      "Media destination permission could not be checked; try again.",
-    "destination-write":
-      "Media generated an image but could not save it; retry this request to save the retained result.",
-    estimate:
-      "Media could not prepare the image inputs or estimate their cost; check the reference files and retry.",
+  const reasons = {
+    "generation-authorization": "media_permission_unchecked",
+    "destination-authorization": "media_permission_unchecked",
+    "destination-write": "media_save_failed",
+    estimate: "media_estimate_failed",
     billing:
       error.cause instanceof DailyMediaMeterError
         ? error.cause.operation === "admit"
-          ? "Couldn't check today's spending limit. Try again."
-          : "Couldn't record this generation's spending. Retry this request."
-        : "Media billing is unavailable; retry this request.",
-    normalization:
-      "Media provider returned an unusable image; start a new request only after checking provider status.",
-    artifact:
-      "Media generated output could not be retained or read; try again.",
-    operation: "Media operation is unresolved; try again.",
-  };
-  return Response.json(
-    {
-      error: messages[error.stage],
-      stage: error.stage,
-      code: "HOST_FAILURE",
-      retryable: error.stage !== "normalization",
-      provider:
-        error instanceof MediaExecutionError ? error.provider : undefined,
-    },
-    {
-      status: 503,
-      headers,
-    },
+          ? "media_spending_unchecked"
+          : "media_spending_unrecorded"
+        : "media_billing_unavailable",
+    normalization: "media_output_unusable",
+    artifact: "media_output_unretained",
+    operation: "media_operation_unresolved",
+  } as const satisfies Record<typeof error.stage, StatedMediaReason>;
+  return statedFailure(
+    reasons[error.stage],
+    error.stage,
+    error.stage !== "normalization",
+    503,
+    error instanceof MediaExecutionError ? error.provider : undefined,
   );
 }
 
@@ -673,33 +690,9 @@ function outcomeResponse(
       },
     );
   if (outcome.kind === "pending")
-    return Response.json(
-      {
-        error:
-          "Media generation is still in progress; retry this request to check its durable result.",
-        stage: "operation",
-        code: "HOST_FAILURE",
-        retryable: true,
-      },
-      {
-        status: 409,
-        headers,
-      },
-    );
+    return statedFailure("media_in_progress", "operation", true, 409);
   if (outcome.kind === "interrupted" || outcome.kind === "unavailable")
-    return Response.json(
-      {
-        error:
-          "Media generation was interrupted before completion; start a new request.",
-        stage: "operation",
-        code: "HOST_FAILURE",
-        retryable: false,
-      },
-      {
-        status: 503,
-        headers,
-      },
-    );
+    return statedFailure("media_interrupted", "operation", false, 503);
   if ("assembly" in outcome)
     return Response.json(
       mediaAssemblyResultSchema.parse({
