@@ -72,6 +72,152 @@ const mediaFailureSchema: ZodObject<{
   }>;
   retryable: ZodBoolean;
   provider: ZodOptional<ZodType<MediaProviderDiagnostic, unknown, $ZodTypeInternals<MediaProviderDiagnostic, unknown>>>;
+  reason: ZodOptional<ZodType<
+     | "suspended"
+     | "daily_limit_reached"
+     | "capacity"
+     | "unavailable"
+     | "conflict"
+     | "not_found"
+     | "cancelled"
+     | "command_access"
+     | "authority_error"
+     | "exec_isolation_required"
+     | "execution_not_admitted"
+     | "artifact_unavailable"
+     | "disabled"
+     | "timed_out"
+     | "permission_changed"
+     | "binding_reply_invalid"
+     | "backend_error"
+     | "free_storage_full"
+     | "restoring"
+     | "starting"
+     | "permissions_updating"
+     | "request_too_large"
+     | "not_offered"
+     | "internal"
+     | "invalid_principal"
+     | "wrong_team"
+     | "actor_not_allowed"
+     | "app_rail_unconfigured"
+     | "host_unsupported"
+     | "app_configuration_failed"
+     | "capability_denied"
+     | "command_not_declared"
+     | "delivery_pending"
+     | "delivery_refused"
+     | "desktop_observation_limit_reached"
+     | "disconnected"
+     | "file_exists"
+     | "file_not_found"
+     | "file_read_only"
+     | "file_too_large"
+     | "identity"
+     | "insufficient_credit"
+     | "invalid_argument"
+     | "media_provider_failure"
+     | "media_provider_failure_uncharged"
+     | "protocol"
+     | "safety_filter_refused"
+     | "selection_changed"
+     | "setup_required"
+     | "billing_access_denied"
+     | "computer_busy"
+     | "computer_unresponsive"
+     | "computer_save_failed"
+     | "computer_stop_failed"
+     | "computer_storage_full"
+     | "computer_machine_unreachable"
+     | "computer_refused"
+     | "process_request_id_required"
+     | "approval_required"
+     | "binding_not_granted"
+     | "binding_unavailable"
+     | "computer_stopped"
+     | "computer_starting"
+     | "unfunded_capacity_full"
+     | "media_paused"
+     | "games_paused"
+     | "bazaar_listing_unavailable"
+     | "bazaar_listing_changed"
+     | "bazaar_subscription_exists"
+     | "bazaar_checkout_open"
+     | "bazaar_seller_not_ready"
+     | "bazaar_owner_required", unknown, $ZodTypeInternals<
+     | "suspended"
+     | "daily_limit_reached"
+     | "capacity"
+     | "unavailable"
+     | "conflict"
+     | "not_found"
+     | "cancelled"
+     | "command_access"
+     | "authority_error"
+     | "exec_isolation_required"
+     | "execution_not_admitted"
+     | "artifact_unavailable"
+     | "disabled"
+     | "timed_out"
+     | "permission_changed"
+     | "binding_reply_invalid"
+     | "backend_error"
+     | "free_storage_full"
+     | "restoring"
+     | "starting"
+     | "permissions_updating"
+     | "request_too_large"
+     | "not_offered"
+     | "internal"
+     | "invalid_principal"
+     | "wrong_team"
+     | "actor_not_allowed"
+     | "app_rail_unconfigured"
+     | "host_unsupported"
+     | "app_configuration_failed"
+     | "capability_denied"
+     | "command_not_declared"
+     | "delivery_pending"
+     | "delivery_refused"
+     | "desktop_observation_limit_reached"
+     | "disconnected"
+     | "file_exists"
+     | "file_not_found"
+     | "file_read_only"
+     | "file_too_large"
+     | "identity"
+     | "insufficient_credit"
+     | "invalid_argument"
+     | "media_provider_failure"
+     | "media_provider_failure_uncharged"
+     | "protocol"
+     | "safety_filter_refused"
+     | "selection_changed"
+     | "setup_required"
+     | "billing_access_denied"
+     | "computer_busy"
+     | "computer_unresponsive"
+     | "computer_save_failed"
+     | "computer_stop_failed"
+     | "computer_storage_full"
+     | "computer_machine_unreachable"
+     | "computer_refused"
+     | "process_request_id_required"
+     | "approval_required"
+     | "binding_not_granted"
+     | "binding_unavailable"
+     | "computer_stopped"
+     | "computer_starting"
+     | "unfunded_capacity_full"
+     | "media_paused"
+     | "games_paused"
+     | "bazaar_listing_unavailable"
+     | "bazaar_listing_changed"
+     | "bazaar_subscription_exists"
+     | "bazaar_checkout_open"
+     | "bazaar_seller_not_ready"
+    | "bazaar_owner_required", unknown>>>;
+  ref: ZodOptional<ZodType<string, unknown, $ZodTypeInternals<string, unknown>>>;
 }, $strict>;
 ```
 
@@ -122,6 +268,80 @@ function readMediaFailure(
     | "SAFETY_FILTER_REFUSED";
   retryable: boolean;
   provider?: MediaProviderDiagnostic;
+  reason?:
+    | "suspended"
+    | "daily_limit_reached"
+    | "capacity"
+    | "unavailable"
+    | "conflict"
+    | "not_found"
+    | "cancelled"
+    | "command_access"
+    | "authority_error"
+    | "exec_isolation_required"
+    | "execution_not_admitted"
+    | "artifact_unavailable"
+    | "disabled"
+    | "timed_out"
+    | "permission_changed"
+    | "binding_reply_invalid"
+    | "backend_error"
+    | "free_storage_full"
+    | "restoring"
+    | "starting"
+    | "permissions_updating"
+    | "request_too_large"
+    | "not_offered"
+    | "internal"
+    | "invalid_principal"
+    | "wrong_team"
+    | "actor_not_allowed"
+    | "app_rail_unconfigured"
+    | "host_unsupported"
+    | "app_configuration_failed"
+    | "capability_denied"
+    | "command_not_declared"
+    | "delivery_pending"
+    | "delivery_refused"
+    | "desktop_observation_limit_reached"
+    | "disconnected"
+    | "file_exists"
+    | "file_not_found"
+    | "file_read_only"
+    | "file_too_large"
+    | "identity"
+    | "insufficient_credit"
+    | "invalid_argument"
+    | "media_provider_failure"
+    | "media_provider_failure_uncharged"
+    | "protocol"
+    | "safety_filter_refused"
+    | "selection_changed"
+    | "setup_required"
+    | "billing_access_denied"
+    | "computer_busy"
+    | "computer_unresponsive"
+    | "computer_save_failed"
+    | "computer_stop_failed"
+    | "computer_storage_full"
+    | "computer_machine_unreachable"
+    | "computer_refused"
+    | "process_request_id_required"
+    | "approval_required"
+    | "binding_not_granted"
+    | "binding_unavailable"
+    | "computer_stopped"
+    | "computer_starting"
+    | "unfunded_capacity_full"
+    | "media_paused"
+    | "games_paused"
+    | "bazaar_listing_unavailable"
+    | "bazaar_listing_changed"
+    | "bazaar_subscription_exists"
+    | "bazaar_checkout_open"
+    | "bazaar_seller_not_ready"
+    | "bazaar_owner_required";
+  ref?: string;
 } | null>;
 ```
 
@@ -143,7 +363,33 @@ Read and decode one Media host failure at the browser HTTP boundary.
 `"INVALID_ARGUMENT"` \| `"HOST_FAILURE"` \| `"CAPABILITY_DENIED"` \|
 `"DAILY_LIMIT_REACHED"` \| `"INSUFFICIENT_CREDIT"` \| `"MEDIA_PROVIDER_FAILURE"`
 \| `"MEDIA_PROVIDER_FAILURE_UNCHARGED"` \| `"SAFETY_FILTER_REFUSED"`;
-`retryable`: `boolean`; `provider?`: `MediaProviderDiagnostic`; \} \| `null`\>
+`retryable`: `boolean`; `provider?`: `MediaProviderDiagnostic`; `reason?`: \|
+`"suspended"` \| `"daily_limit_reached"` \| `"capacity"` \| `"unavailable"` \|
+`"conflict"` \| `"not_found"` \| `"cancelled"` \| `"command_access"` \|
+`"authority_error"` \| `"exec_isolation_required"` \| `"execution_not_admitted"`
+\| `"artifact_unavailable"` \| `"disabled"` \| `"timed_out"` \|
+`"permission_changed"` \| `"binding_reply_invalid"` \| `"backend_error"` \|
+`"free_storage_full"` \| `"restoring"` \| `"starting"` \|
+`"permissions_updating"` \| `"request_too_large"` \| `"not_offered"` \|
+`"internal"` \| `"invalid_principal"` \| `"wrong_team"` \| `"actor_not_allowed"`
+\| `"app_rail_unconfigured"` \| `"host_unsupported"` \|
+`"app_configuration_failed"` \| `"capability_denied"` \|
+`"command_not_declared"` \| `"delivery_pending"` \| `"delivery_refused"` \|
+`"desktop_observation_limit_reached"` \| `"disconnected"` \| `"file_exists"` \|
+`"file_not_found"` \| `"file_read_only"` \| `"file_too_large"` \| `"identity"`
+\| `"insufficient_credit"` \| `"invalid_argument"` \| `"media_provider_failure"`
+\| `"media_provider_failure_uncharged"` \| `"protocol"` \|
+`"safety_filter_refused"` \| `"selection_changed"` \| `"setup_required"` \|
+`"billing_access_denied"` \| `"computer_busy"` \| `"computer_unresponsive"` \|
+`"computer_save_failed"` \| `"computer_stop_failed"` \|
+`"computer_storage_full"` \| `"computer_machine_unreachable"` \|
+`"computer_refused"` \| `"process_request_id_required"` \| `"approval_required"`
+\| `"binding_not_granted"` \| `"binding_unavailable"` \| `"computer_stopped"` \|
+`"computer_starting"` \| `"unfunded_capacity_full"` \| `"media_paused"` \|
+`"games_paused"` \| `"bazaar_listing_unavailable"` \| `"bazaar_listing_changed"`
+\| `"bazaar_subscription_exists"` \| `"bazaar_checkout_open"` \|
+`"bazaar_seller_not_ready"` \| `"bazaar_owner_required"`; `ref?`: `string`; \}
+\| `null`\>
 
 ## References
 

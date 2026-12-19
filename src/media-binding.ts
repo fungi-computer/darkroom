@@ -313,6 +313,9 @@ export async function readMediaBindingReply(
     };
     if (failure.data.provider !== undefined)
       projected.provider = failure.data.provider;
+    if (failure.data.reason !== undefined)
+      projected.reason = failure.data.reason;
+    if (failure.data.ref !== undefined) projected.ref = failure.data.ref;
     return z.json().parse(appMediaBrokerFailureSchema.parse(projected));
   }
   if (input.operation === "voices.list" || input.operation === "voices.keep")

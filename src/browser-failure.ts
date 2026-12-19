@@ -3,6 +3,10 @@ import { mediaFailureStageSchema } from "./execution-error.js";
 import { Option, Schema } from "effect";
 import { reportCatchFailure } from "./failure.js";
 import { mediaProviderDiagnosticWireSchema } from "@fungi.computer/agar/errors";
+import {
+  appFailureReasonSchema,
+  failureReferenceSchema,
+} from "@fungi.computer/agar/failure";
 
 /** Host diagnostic sink; generation errors and retry truth remain transport-owned. */
 export type MediaGenerationDiagnostic = (
@@ -44,6 +48,10 @@ export const mediaFailureSchema = z.strictObject({
   retryable: z.boolean(),
   /** Allowlisted provider facts only; the original cause never crosses HTTP. */
   provider: mediaProviderDiagnosticWireSchema.optional(),
+  /** The host's stated cause, when it named one. */
+  reason: appFailureReasonSchema.optional(),
+  /** The host log reference for its own failure. */
+  ref: failureReferenceSchema.optional(),
 });
 
 /** Sanitized Media failure carried from the authenticated host to Agar. */

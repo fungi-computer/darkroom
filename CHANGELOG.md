@@ -1,5 +1,16 @@
 # @fungi.computer/darkroom
 
+## 0.14.15
+
+### Patch Changes
+
+- Changes since 0.14.14:
+
+  - fix(agar): carry host media and bazaar reasons and refs on the wire
+
+- Updated dependencies
+  - @fungi.computer/agar@0.45.10
+
 ## 0.14.14
 
 ### Patch Changes

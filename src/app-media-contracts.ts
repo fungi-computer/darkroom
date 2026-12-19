@@ -135,6 +135,10 @@ export const appMediaBrokerFailureSchema = /* @__PURE__ */ z.strictObject({
   retryable: mediaFailureSchema.shape.retryable,
   /** Original bounded provider facts, when available. */
   provider: mediaFailureSchema.shape.provider,
+  /** Original stated cause, when the host named one. */
+  reason: mediaFailureSchema.shape.reason,
+  /** Original host log reference, for the host's own failure. */
+  ref: mediaFailureSchema.shape.ref,
 });
 
 /** Refusal payloads emitted by the App media broker, separate from transport errors. */
