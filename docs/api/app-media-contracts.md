@@ -47,6 +47,7 @@ const mediaModelPriceEstimateSchema: ZodObject<{
         ultratall: "9:21";
      }>>;
      generateAudio: ZodOptional<ZodBoolean>;
+     useVirtualAvatar: ZodOptional<ZodBoolean>;
   }, $strict>;
 }, $strict>;
 ```
@@ -93,6 +94,7 @@ const mediaCatalogModelSchema: ZodReadonly<ZodObject<{
            ultratall: ...;
         }>>;
         generateAudio: ZodOptional<ZodBoolean>;
+        useVirtualAvatar: ZodOptional<ZodBoolean>;
      }, $strict>;
   }, $strict>>;
   id: ZodString;
@@ -241,6 +243,7 @@ const mediaModelsSchema: ZodLazy<ZodArray<ZodReadonly<ZodObject<{
         resolution: ZodOptional<...>;
         aspectRatio: ZodOptional<...>;
         generateAudio: ZodOptional<...>;
+        useVirtualAvatar: ZodOptional<...>;
      }, $strict>;
   }, $strict>>;
   id: ZodString;

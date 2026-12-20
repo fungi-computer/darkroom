@@ -1,4 +1,5 @@
 import { z } from "zod";
+import JSON5 from "json5";
 import {
   type MediaProviderReason,
   mediaProviderDetailMax,
@@ -45,6 +46,36 @@ const providerMessage = z
     return { code: Number(body.slice(0, cut)), rest: body.slice(cut + 2) };
   });
 
+// Cloudflare includes ByteDance's structured error in this message. The
+// recorded envelope uses object-literal syntax too; JSON5 owns that decoding.
+const realPersonRefusal = z
+  .string()
+  .regex(/^Model execution failed \(User Input Error\): /u)
+  .transform((message) =>
+    message.replace(/^Model execution failed \(User Input Error\): /u, ""),
+  )
+  .transform((body, context) => {
+    try {
+      const decoded: unknown = JSON5.parse(body);
+      return decoded;
+    } catch {
+      context.addIssue({
+        code: "custom",
+        message: "Unrecognized provider error body",
+      });
+      return z.NEVER;
+    }
+  })
+  .pipe(
+    z.object({
+      error: z.object({
+        code: z.literal(
+          "InputImageSensitiveContentDetected.PrivacyInformation",
+        ),
+      }),
+    }),
+  );
+
 // Native Miniflare's local AI stub has no code field. Decode its complete
 // vendor grammar here, alongside Workers AI's numeric message grammar.
 const disabledRemoteBinding = z.literal("Binding AI needs to be run remotely");
@@ -77,14 +108,12 @@ export function providerReason(
   if (name === "TimeoutError") return "timeout";
   const parsed = providerMessage.safeParse(message);
   if (!parsed.success) return undefined;
-  // Observed Seedance refusal with an image, with the upstream sub-code
-  // removed. Keep explicit validation prose and every other model unchanged.
   if (
     context.seedanceWithImage &&
     parsed.data.code === 7003 &&
-    parsed.data.rest === "User Input Error"
+    realPersonRefusal.safeParse(parsed.data.rest).success
   )
-    return "reference_refused";
+    return "reference_has_real_person";
   const byCode = reasonByCode.get(parsed.data.code);
   return byCode;
 }
@@ -105,5 +134,10 @@ export function providerDetail(
   const sentence = safeSentence.safeParse(
     (reason?.[1] ?? parsed.data.rest).replace(/^(?:AiError: )+/u, ""),
   );
-  return sentence.success ? sentence.data : undefined;
+  if (!sentence.success) return undefined;
+  // The generic input-error label is not an explanation, even when wrapped
+  // in the model-execution envelope. Keep its numeric invalid-input cause.
+  return parsed.data.code === 7003 && sentence.data === "User Input Error"
+    ? undefined
+    : sentence.data;
 }

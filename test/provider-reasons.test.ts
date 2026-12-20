@@ -1,3 +1,4 @@
+import { providerReason } from "../src/cloudflare/provider-reason.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { generate, type MediaAiPort } from "../src/cloudflare/provider.js";
 import { MediaExecutionError } from "../src/execution-error.js";
@@ -51,7 +52,7 @@ it.each([
   [
     "AiGatewayError",
     "7003: User Input Error",
-    { code: 7003, reason: "invalid_input", detail: "User Input Error" },
+    { code: 7003, reason: "invalid_input" },
   ],
   [
     "Error",
@@ -239,26 +240,22 @@ it("keeps an ordinary sentence with periods", async () => {
   });
 });
 
-// A bare 7003 on Seedance with an image reference is the observed refusal.
-// A stated schema error keeps its own reason; text-only and other models do too.
+// A numeric input error alone never proves a reference refusal.
+// Preserve explicit validation causes, text-only inputs and other providers.
 it.each([
-  [
-    "bytedance/seedance-2.0",
-    true,
-    "7003: User Input Error",
-    "reference_refused",
-  ],
-  [
-    "bytedance/seedance-2.5",
-    true,
-    "7003: User Input Error",
-    "reference_refused",
-  ],
+  ["bytedance/seedance-2.0", true, "7003: User Input Error", "invalid_input"],
+  ["bytedance/seedance-2.5", true, "7003: User Input Error", "invalid_input"],
   [
     "bytedance/seedance-2.0-mini",
     true,
     "7003: User Input Error",
-    "reference_refused",
+    "invalid_input",
+  ],
+  [
+    "bytedance/seedance-2.0",
+    true,
+    "7003: Model execution failed (User Input Error): User Input Error",
+    "invalid_input",
   ],
   ["bytedance/seedance-2.0", false, "7003: User Input Error", "invalid_input"],
   ["google/veo-3.1", true, "7003: User Input Error", "invalid_input"],
@@ -313,7 +310,58 @@ it.each([
     ).catch((cause: unknown) => cause);
     expect(run).toHaveBeenCalledOnce();
     expect(failure).toMatchObject({ stage: "provider", provider: { reason } });
-    if (reason === "reference_refused")
+    if (message.endsWith(": User Input Error"))
       expect(failure).not.toHaveProperty("provider.detail");
   },
 );
+
+it.each([
+  '{"error":{"code":"InputImageSensitiveContentDetected.PrivacyInformation","message":"The input image may contain real person"}}',
+  "{error:{code:'InputImageSensitiveContentDetected.PrivacyInformation',message:'The input image may contain real person'}}",
+])(
+  "names the ByteDance real-person refusal without forwarding its body: %s",
+  async (body) => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const run = vi
+      .fn<MediaAiPort["run"]>()
+      .mockRejectedValue(
+        new Error(`7003: Model execution failed (User Input Error): ${body}`),
+      );
+    const input = validateMediaGenerationSettings({
+      model: "bytedance/seedance-2.0",
+      prompt: "a virtual mushroom knight waves",
+      width: 854,
+      height: 480,
+      durationSeconds: 4,
+      references: [
+        { computerId: "fixture", path: "/character.png", role: "first-frame" },
+      ],
+    });
+    const failure = await generate({ run }, input, [
+      {
+        bytes: new Uint8Array([0]),
+        format: "png",
+        width: 854,
+        height: 480,
+      },
+    ]).catch((cause: unknown) => cause);
+    expect(failure).toMatchObject({
+      provider: { code: 7003, reason: "reference_has_real_person" },
+    });
+    expect(failure).not.toHaveProperty("provider.detail");
+  },
+);
+
+it.each([
+  "{error:{code:'OtherProviderCode',message:'InputImageSensitiveContentDetected.PrivacyInformation'}}",
+  "{error:{code:['InputImageSensitiveContentDetected.PrivacyInformation']}}",
+  "{error:{code:'InputImageSensitiveContentDetected.PrivacyInformation'",
+])("requires the complete typed ByteDance code, not prose: %s", (body) => {
+  expect(
+    providerReason(
+      "AiGatewayError",
+      `7003: Model execution failed (User Input Error): ${body}`,
+      { seedanceWithImage: true },
+    ),
+  ).toBe("invalid_input");
+});

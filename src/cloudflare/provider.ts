@@ -40,8 +40,6 @@ import {
   ELEVENLABS_MAX_BYTES,
 } from "../audio-providers/elevenlabs.js";
 
-import { providerDetail, providerReason } from "./provider-reason.js";
-
 type ImageEstimateParams = {
   width: number;
   height: number;
@@ -148,51 +146,26 @@ const safetyFilterMessage = z.lazy(() =>
 );
 
 /** Encode multipart once with the platform's boundary, as required by AI.run. */
-function workersAiInput(payload: ReturnType<typeof buildProviderInput>) {
+async function workersAiInput(payload: ReturnType<typeof buildProviderInput>) {
   if (payload.transport === "json") return { ...payload.body };
   const encoded = new Response(payload.body);
   return {
     multipart: {
-      body: encoded.body,
+      body: await encoded.arrayBuffer(),
       contentType: encoded.headers.get("Content-Type"),
     },
   };
 }
 
-/**
- * The one AI Gateway routing rule: a call keeps the host's gateway option only
- * when its input is gateway-compatible.
- * - A stream input never is. The binding's documented multipart input is a
- *   ReadableStream body
- *   (https://developers.cloudflare.com/changelog/2025-11-25-flux-2-dev-workers-ai/),
- *   and the gateway route rejects it: "AI Gateway does not support
- *   ReadableStreams yet".
- * - An image or frame input never is. AI Gateway documents no request body
- *   limit (https://developers.cloudflare.com/ai-gateway/reference/limits/), yet
- *   it rejects a first-frame Seedance request (~700 KB data URI) with
- *   `7003: User Input Error` that succeeds on the direct binding.
- * Metering stays correct either way: Media meters from its own estimate, not
- * from gateway logs.
- */
-function routedOptions(
-  options: AiOptions | undefined,
-  signal: AbortSignal | undefined,
-  input: Readonly<{ stream: boolean; images: number }>,
-): AiOptions | undefined {
-  const compatible = !input.stream && input.images === 0;
-  if (compatible || options === undefined)
-    return signal === undefined ? options : { ...options, signal };
-  const { gateway, ...direct } = options;
-  void gateway;
-  return signal === undefined ? direct : { ...direct, signal };
-}
-
 /** Retain the original provider failure alongside its bounded code and category. */
-function providerFailure(
+async function providerFailure(
   model: string,
   cause: unknown,
   hasImageReferences: boolean,
-): MediaExecutionError {
+): Promise<MediaExecutionError> {
+  // Decode vendor errors on failure, without loading their parser at host startup.
+  const { providerDetail, providerReason } =
+    await import("./provider-reason.js");
   const category = decodeMediaProviderErrorCategory(
     cause instanceof Error ? cause.name : undefined,
   );
@@ -209,13 +182,21 @@ function providerFailure(
   const message = cause instanceof Error ? cause.message : undefined;
   const safetyRefused =
     cause instanceof Error && safetyFilterMessage.safeParse(message).success;
-  const reason = safetyRefused
-    ? "content_refused"
-    : providerReason(cause instanceof Error ? cause.name : undefined, message, {
-        seedanceWithImage:
-          getGatewayModel(model)?.video?.provider === "seedance" &&
-          hasImageReferences,
-      });
+  const classifiedReason = providerReason(
+    cause instanceof Error ? cause.name : undefined,
+    message,
+    {
+      seedanceWithImage:
+        getGatewayModel(model)?.video?.provider === "seedance" &&
+        hasImageReferences,
+    },
+  );
+  const reason =
+    classifiedReason === "reference_has_real_person"
+      ? classifiedReason
+      : safetyRefused
+        ? "content_refused"
+        : classifiedReason;
   // Plain provider sentences help only where the class alone does not explain.
   const detail =
     reason === undefined || reason === "invalid_input"
@@ -246,7 +227,7 @@ function providerFailure(
     },
     Redacted.make(cause),
   );
-  return safetyRefused
+  return reason === "content_refused"
     ? new MediaSafetyFilterRefusal({ cause, provider })
     : new MediaExecutionError("provider", { cause, provider });
 }
@@ -273,13 +254,10 @@ async function generateThroughGateway(
     providerValue = await ai.run(
       settings.model,
       input,
-      routedOptions(options, signal, {
-        stream: false,
-        images: references.length,
-      }),
+      signal === undefined ? options : { ...options, signal },
     );
   } catch (cause) {
-    throw providerFailure(settings.model, cause, references.length > 0);
+    throw await providerFailure(settings.model, cause, references.length > 0);
   }
   const model = getGatewayModel(settings.model);
   const video = model?.kind === "video";
@@ -359,11 +337,8 @@ export async function generate(
   const invoke = async (): Promise<MediaAiResult> => {
     return ai.run(
       settings.model,
-      workersAiInput(providerInput),
-      routedOptions(options, signal, {
-        stream: providerInput.transport === "multipart",
-        images: references.length,
-      }),
+      await workersAiInput(providerInput),
+      signal === undefined ? options : { ...options, signal },
     );
   };
   let providerValue: MediaAiResult;
@@ -380,12 +355,12 @@ export async function generate(
       ) !== 3040 ||
       signal?.aborted
     )
-      throw providerFailure(settings.model, cause, references.length > 0);
+      throw await providerFailure(settings.model, cause, references.length > 0);
     try {
       providerValue = await invoke();
     } catch (cause) {
       // One terminal diagnostic for the product call, not one per attempt.
-      throw providerFailure(settings.model, cause, references.length > 0);
+      throw await providerFailure(settings.model, cause, references.length > 0);
     }
   }
   try {

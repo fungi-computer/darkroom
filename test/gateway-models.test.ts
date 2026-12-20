@@ -437,8 +437,7 @@ describe("gateway Media models", () => {
       ).toThrow("not gif");
     });
 
-    // Image inputs bypass the AI Gateway route (see routedOptions in cloudflare/provider.ts).
-    it("dispatches the references on the direct binding with a fake transport", async () => {
+    it("dispatches references through the configured gateway with a fake transport", async () => {
       const settings = withReferences(2);
       const run = vi.fn(() =>
         Promise.resolve({
@@ -457,7 +456,7 @@ describe("gateway Media models", () => {
       expect(run).toHaveBeenCalledWith(
         "openai/gpt-image-2",
         expect.objectContaining({ images: [dataUri, dataUri] }),
-        {},
+        { gateway: { id: "fungi-hub" } },
       );
     });
 

@@ -255,6 +255,7 @@
     "package/test/standalone.cloudflare.test.mjs",
     "package/test/standalone.worker.mjs",
     "package/test/transform-models.test.ts",
+    "package/test/video-avatar-settings.test.ts",
     "package/test/video-capabilities.test.ts",
     "package/test/video-contract.test.ts",
     "package/test/video-failure-lifecycle.test.ts",

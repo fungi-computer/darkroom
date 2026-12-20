@@ -45,12 +45,12 @@ export const unifiedVideoAdapter: VideoProviderAdapter = {
       // Every Seedance input schema lists these in `required`, with
       // `additionalProperties: false`; the gateway refuses a body without
       // them. Send the documented defaults (24 fps, fixed camera off, no
-      // watermark, no virtual avatar); Seedance 2.5 also requires the
-      // container. https://developers.cloudflare.com/ai/models/bytedance/seedance-2.5/schema-input.json
+      // watermark). AI-character references opt in explicitly; Seedance 2.5
+      // also requires the container. https://developers.cloudflare.com/ai/models/bytedance/seedance-2.5/schema-input.json
       input.fps = 24;
       input.camera_fixed = false;
       input.watermark = false;
-      input.use_virtual_avatar = false;
+      input.use_virtual_avatar = checked.useVirtualAvatar ?? false;
       if (model.id === "bytedance/seedance-2.5") input.output_format = "mp4";
     }
     if (checked.generateAudio !== undefined)

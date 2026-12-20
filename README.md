@@ -673,6 +673,20 @@ destination and settings to recover the retained result. The host chooses the
 output path, such as `prints-<requestId>.mp4`; Darkroom adds no output-naming
 rule or human-review gate.
 
+#### AI-character references and stored requests
+
+`useVirtualAvatar` is an optional boolean on generation and video selections.
+Seedance sends it as `use_virtual_avatar`; other providers refuse the setting.
+Its omitted default is false only at provider dispatch. Normalization preserves
+omission, so existing stored commands and operation replay identities remain
+valid without rewriting Oyster data. Explicit false and true are retained.
+
+Cloudflare's structured ByteDance
+`InputImageSensitiveContentDetected.PrivacyInformation` code becomes the safe
+`reference_has_real_person` diagnostic. Provider messages and bodies remain
+private. All calls retain the host's gateway options; multipart inputs are
+encoded with the platform as buffered bytes and their matching content type.
+
 ### Audio
 
 Speech and music run through Cloudflare's Unified Billing, so Teams pay Team

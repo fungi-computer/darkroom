@@ -1,5 +1,19 @@
 # @fungi.computer/darkroom
 
+## 0.14.23
+
+### Patch Changes
+
+- Changes since 0.14.22:
+
+  - fix(darkroom): defer provider diagnostics until dispatch fails
+  - fix(darkroom): distinguish wrapped input labels from saved refusal copy
+  - fix(prints): read saved Seedance refusals without guessing new failures
+  - fix(prints): identify AI characters and keep Seedance on the gateway
+
+- Updated dependencies
+  - @fungi.computer/agar@0.46.2
+
 ## 0.14.22
 
 ### Patch Changes

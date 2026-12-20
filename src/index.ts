@@ -146,6 +146,8 @@ export type MediaGenerationSettings = Readonly<{
   aspectRatio?: MediaVideoAspectRatio;
   /** Audio selection; omitted for Seedance when its default is undocumented. */
   generateAudio?: boolean;
+  /** Seedance only: the references are AI-generated or virtual characters. */
+  useVirtualAvatar?: boolean;
   /** Host-authorized reference files. */
   references?: readonly MediaReference[];
   /** Host-authorized reference audio clips; video models declaring `audioReferences` only. */
@@ -272,6 +274,8 @@ export const mediaGenerationSettingsSchema = /* @__PURE__ */ z
     aspectRatio: /* @__PURE__ */ mediaVideoAspectRatioSchema.optional(),
     /** Video audio selection. */
     generateAudio: /* @__PURE__ */ z.boolean().optional(),
+    /** Omitted legacy commands retain the provider's false default. */
+    useVirtualAvatar: /* @__PURE__ */ z.boolean().optional(),
     /** Host-authorized reference images. */
     references: /* @__PURE__ */ z
       .array(
@@ -363,6 +367,8 @@ type MutableMediaGenerationSettings<Reference> = {
   aspectRatio?: MediaVideoAspectRatio;
   /** Audio selection; omitted for Seedance when its default is undocumented. */
   generateAudio?: boolean;
+  /** Seedance only: the references are AI-generated or virtual characters. */
+  useVirtualAvatar?: boolean;
   references?: readonly Reference[];
   audioReferences?: readonly Reference[];
 };
@@ -465,6 +471,13 @@ function normalizeGenerationSettings<
   const model = getMediaModel(modelId, catalogue);
   if (model === undefined)
     throw new MediaSettingsError(`unknown Media model "${modelId}"`);
+  if (
+    input.useVirtualAvatar !== undefined &&
+    model.video?.provider !== "seedance"
+  )
+    throw new MediaSettingsError(
+      `${model.label} does not take an AI character setting`,
+    );
   const prompt = requiredString(input.prompt, "prompt");
   if (prompt.length > model.maxPromptLength)
     throw new MediaSettingsError(
@@ -616,6 +629,9 @@ function normalizeGenerationSettings<
     normalized.aspectRatio = format.aspectRatio;
     const generateAudio = input.generateAudio ?? video.defaultGenerateAudio;
     if (generateAudio !== null) normalized.generateAudio = generateAudio;
+    // Do not materialize false: existing stored requests must replay unchanged.
+    if (input.useVirtualAvatar !== undefined)
+      normalized.useVirtualAvatar = input.useVirtualAvatar;
     if (references !== undefined) {
       references = references.map((reference) => ({
         ...reference,
@@ -759,6 +775,8 @@ export const mediaVideoSelectionSchema = /* @__PURE__ */ z.lazy(() =>
     /** Veo defaults true; Seedance omits the provider option when unset;
      * MiniMax H3 Max has no audio field and refuses an explicit choice. */
     generateAudio: z.boolean().optional(),
+    /** Seedance AI/virtual-character references; absent stays absent on replay. */
+    useVirtualAvatar: z.boolean().optional(),
     /** Up to four references, with provider-specific roles and mode limits. */
     references: z
       .array(mediaVideoReferenceSchema)
@@ -803,6 +821,8 @@ export type MediaVideoSelection = Readonly<{
   durationSeconds: number;
   /** Explicit audio choice, omitted for Seedance when unset. */
   generateAudio?: boolean;
+  /** Seedance only: the references are AI-generated or virtual characters. */
+  useVirtualAvatar?: boolean;
   /** Normalized paths and required frame/reference roles. */
   references?: readonly Readonly<MediaVideoReference>[];
   /** Normalized reference audio paths. */
@@ -850,6 +870,8 @@ export function validateMediaVideoSelection(
   };
   if (normalized.generateAudio !== undefined)
     selection.generateAudio = normalized.generateAudio;
+  if (normalized.useVirtualAvatar !== undefined)
+    selection.useVirtualAvatar = normalized.useVirtualAvatar;
   if (normalized.references !== undefined)
     selection.references = Object.freeze(
       normalized.references.map((reference) =>

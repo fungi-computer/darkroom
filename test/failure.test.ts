@@ -161,7 +161,7 @@ it("recognizes the captured Flux output rejection without treating 3030 as trans
   );
 });
 
-it("retries documented capacity exhaustion once with a fresh multipart stream, then stops", async () => {
+it("retries documented capacity exhaustion once with a fresh buffered multipart body, then stops", async () => {
   // https://developers.cloudflare.com/workers-ai/platform/errors/
   // 3040: "Capacity temporarily exceeded, please try again."
   const diagnostic = vi
@@ -170,7 +170,7 @@ it("retries documented capacity exhaustion once with a fresh multipart stream, t
   const bodies: FormData[] = [];
   const multipart = z.object({
     multipart: z.object({
-      body: z.instanceof(ReadableStream),
+      body: z.instanceof(ArrayBuffer),
       contentType: z.string(),
     }),
   });

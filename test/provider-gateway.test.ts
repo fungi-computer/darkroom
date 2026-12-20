@@ -18,7 +18,7 @@ const workersAiModels = listMediaModels()
   .filter((id) => !isGatewayModel(id));
 
 it.each(workersAiModels)(
-  "routes %s through the AI Gateway only when its input is not a stream",
+  "routes %s through the AI Gateway for every input transport",
   async (model) => {
     const run = vi.fn<MediaAiPort["run"]>().mockResolvedValue({ image: png });
     const signal = new AbortController().signal;
@@ -36,11 +36,11 @@ it.each(workersAiModels)(
     expect(options?.signal).toBe(signal);
     const multipart = getMediaModel(model)?.input.transport === "multipart";
     expect(input !== undefined && "multipart" in input).toBe(multipart);
-    expect(options?.gateway).toEqual(multipart ? undefined : { id: "default" });
+    expect(options?.gateway).toEqual({ id: "default" });
   },
 );
 
-it("keeps flux-2 on its stream input and drops only the gateway option", async () => {
+it("buffers flux-2 multipart with its content type and keeps the gateway", async () => {
   const run = vi.fn<MediaAiPort["run"]>().mockResolvedValue({ image: png });
   await generate(
     { run },
@@ -57,10 +57,15 @@ it("keeps flux-2 on its stream input and drops only the gateway option", async (
   const [, input, options] = run.mock.calls[0] ?? [];
   expect(() =>
     z
-      .object({ multipart: z.object({ body: z.instanceof(ReadableStream) }) })
+      .object({
+        multipart: z.object({
+          body: z.instanceof(ArrayBuffer),
+          contentType: z.string().startsWith("multipart/form-data; boundary="),
+        }),
+      })
       .parse(input),
   ).not.toThrow();
-  expect(options).toEqual({});
+  expect(options).toEqual({ gateway: { id: "default" } });
 });
 
 const video = validateMediaGenerationSettings({
@@ -77,9 +82,9 @@ const mp4 = Uint8Array.from([
 ]);
 
 it.each([
-  ["a text-only video keeps", video, [], { id: "default" }],
+  ["a text-only video", video, []],
   [
-    "a first-frame video drops",
+    "a first-frame video",
     {
       ...video,
       references: [
@@ -91,9 +96,8 @@ it.each([
       ],
     },
     [{ bytes: frame, format: "png" as const, width: 1, height: 1 }],
-    undefined,
   ],
-])("%s the AI Gateway option", async (_, settings, references, gateway) => {
+])("%s retains the host gateway option", async (_, settings, references) => {
   const run = vi.fn<MediaAiPort["run"]>().mockResolvedValue({
     state: "Completed",
     result: { video: "https://results.example/clip.mp4" },
@@ -110,5 +114,5 @@ it.each([
   ).resolves.toEqual({ bytes: mp4, format: "mp4" });
   const [, input, options] = run.mock.calls[0] ?? [];
   expect(input !== undefined && "image" in input).toBe(references.length > 0);
-  expect(options?.gateway).toEqual(gateway);
+  expect(options?.gateway).toEqual({ id: "default" });
 });

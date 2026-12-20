@@ -35,9 +35,8 @@ export const mediaModelInputSchema = /* @__PURE__ */ z.lazy(() =>
   z
     .strictObject({
       /**
-       * Provider input transport. Multipart is the binding's documented
-       * ReadableStream body, which AI Gateway cannot carry, so multipart models
-       * run without the gateway option (see cloudflare/provider.ts).
+       * Provider input transport. Multipart uses an encoded ArrayBuffer and
+       * its content type, preserving the host's configured gateway options.
        */
       transport: z.enum({
         /** JSON provider input. */
