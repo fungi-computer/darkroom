@@ -36,9 +36,11 @@ metering.
 
 ## Quick start
 
-Save this as `worker.ts`. TypeScript hosts use
-`lib: ["ES2023", "ESNext.Disposable"]` and
-`types: ["@cloudflare/workers-types/experimental"]` in their compiler options.
+Save this as `worker.ts`. TypeScript hosts use `target: "ES2024"`,
+`lib: ["ES2024", "ESNext.Disposable"]`,
+`types: ["@cloudflare/workers-types/experimental"]` and `skipLibCheck: true` in
+the `compilerOptions` of their `tsconfig.json`. `skipLibCheck` is needed because
+Effect's own types name the DOM `Storage`, which Workers types do not provide.
 This local example uses a fixed provider that returns a one-pixel GIF, so you
 can try the save and retry path without a model account. Replace `provider` with
 your own `MediaProvider` for real generation.

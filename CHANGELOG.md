@@ -1,5 +1,16 @@
 # @fungi.computer/darkroom
 
+## 0.14.26
+
+### Patch Changes
+
+- Changes since 0.14.25:
+
+  - fix(darkroom): say where the Workers quick start settings go
+
+- Updated dependencies
+  - @fungi.computer/agar@0.46.5
+
 ## 0.14.25
 
 ### Patch Changes
