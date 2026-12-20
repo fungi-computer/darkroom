@@ -68,6 +68,7 @@ const safeSentence = z
 export function providerReason(
   name: string | undefined,
   message: string | undefined,
+  context: { seedanceWithImage: boolean },
 ): MediaProviderReason | undefined {
   // Native Miniflare AI binding error, reproduced with Wrangler 4.159.0 and
   // dev.remote: false. This is local configuration, not a provider outage.
@@ -76,6 +77,14 @@ export function providerReason(
   if (name === "TimeoutError") return "timeout";
   const parsed = providerMessage.safeParse(message);
   if (!parsed.success) return undefined;
+  // Observed Seedance refusal with an image, with the upstream sub-code
+  // removed. Keep explicit validation prose and every other model unchanged.
+  if (
+    context.seedanceWithImage &&
+    parsed.data.code === 7003 &&
+    parsed.data.rest === "User Input Error"
+  )
+    return "reference_refused";
   const byCode = reasonByCode.get(parsed.data.code);
   return byCode;
 }

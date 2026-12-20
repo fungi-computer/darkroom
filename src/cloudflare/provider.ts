@@ -188,7 +188,11 @@ function routedOptions(
 }
 
 /** Retain the original provider failure alongside its bounded code and category. */
-function providerFailure(model: string, cause: unknown): MediaExecutionError {
+function providerFailure(
+  model: string,
+  cause: unknown,
+  hasImageReferences: boolean,
+): MediaExecutionError {
   const category = decodeMediaProviderErrorCategory(
     cause instanceof Error ? cause.name : undefined,
   );
@@ -207,7 +211,11 @@ function providerFailure(model: string, cause: unknown): MediaExecutionError {
     cause instanceof Error && safetyFilterMessage.safeParse(message).success;
   const reason = safetyRefused
     ? "content_refused"
-    : providerReason(cause instanceof Error ? cause.name : undefined, message);
+    : providerReason(cause instanceof Error ? cause.name : undefined, message, {
+        seedanceWithImage:
+          getGatewayModel(model)?.video?.provider === "seedance" &&
+          hasImageReferences,
+      });
   // Plain provider sentences help only where the class alone does not explain.
   const detail =
     reason === undefined || reason === "invalid_input"
@@ -271,7 +279,7 @@ async function generateThroughGateway(
       }),
     );
   } catch (cause) {
-    throw providerFailure(settings.model, cause);
+    throw providerFailure(settings.model, cause, references.length > 0);
   }
   const model = getGatewayModel(settings.model);
   const video = model?.kind === "video";
@@ -372,12 +380,12 @@ export async function generate(
       ) !== 3040 ||
       signal?.aborted
     )
-      throw providerFailure(settings.model, cause);
+      throw providerFailure(settings.model, cause, references.length > 0);
     try {
       providerValue = await invoke();
     } catch (cause) {
       // One terminal diagnostic for the product call, not one per attempt.
-      throw providerFailure(settings.model, cause);
+      throw providerFailure(settings.model, cause, references.length > 0);
     }
   }
   try {

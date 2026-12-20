@@ -1,5 +1,19 @@
 # @fungi.computer/darkroom
 
+## 0.14.20
+
+### Patch Changes
+
+- Changes since 0.14.19:
+
+  - fix(prints): retain failed videos and explain reference refusals
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.45.15
+  - @fungi.computer/watchdog@0.4.0
+  - @fungi.computer/puffball@0.26.5
+
 ## 0.14.19
 
 ### Patch Changes

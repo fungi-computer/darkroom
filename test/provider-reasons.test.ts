@@ -238,3 +238,82 @@ it("keeps an ordinary sentence with periods", async () => {
     provider: { detail: "the image is too small. Use a larger one." },
   });
 });
+
+// A bare 7003 on Seedance with an image reference is the observed refusal.
+// A stated schema error keeps its own reason; text-only and other models do too.
+it.each([
+  [
+    "bytedance/seedance-2.0",
+    true,
+    "7003: User Input Error",
+    "reference_refused",
+  ],
+  [
+    "bytedance/seedance-2.5",
+    true,
+    "7003: User Input Error",
+    "reference_refused",
+  ],
+  [
+    "bytedance/seedance-2.0-mini",
+    true,
+    "7003: User Input Error",
+    "reference_refused",
+  ],
+  ["bytedance/seedance-2.0", false, "7003: User Input Error", "invalid_input"],
+  ["google/veo-3.1", true, "7003: User Input Error", "invalid_input"],
+  [
+    "bytedance/seedance-2.0",
+    true,
+    "7003: Model execution failed (User Input Error): image dimensions are too small",
+    "invalid_input",
+  ],
+  [
+    "bytedance/seedance-2.0",
+    true,
+    "7005: Provider unavailable",
+    "provider_unavailable",
+  ],
+] as const)(
+  "classifies %s image=%s %s as %s",
+  async (model, image, message, reason) => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const run = vi
+      .fn<MediaAiPort["run"]>()
+      .mockRejectedValue(new Error(message));
+    const references = image
+      ? [
+          {
+            bytes: new Uint8Array([0]),
+            format: "png" as const,
+            width: 1280,
+            height: 720,
+          },
+        ]
+      : [];
+    const failure = await generate(
+      { run },
+      validateMediaGenerationSettings({
+        prompt: "fern fronds unfurling",
+        model,
+        width: 1280,
+        height: 720,
+        durationSeconds: 4,
+        ...(image && {
+          references: [
+            {
+              computerId: "fixture",
+              path: "/image.png",
+              role: "first-frame" as const,
+            },
+          ],
+        }),
+      }),
+      references,
+    ).catch((cause: unknown) => cause);
+    expect(run).toHaveBeenCalledOnce();
+    expect(failure).toMatchObject({ stage: "provider", provider: { reason } });
+    if (reason === "reference_refused")
+      expect(failure).not.toHaveProperty("provider.detail");
+  },
+);
