@@ -1,5 +1,22 @@
 # @fungi.computer/darkroom
 
+## 0.14.24
+
+### Patch Changes
+
+- Changes since 0.14.23:
+
+  - fix(tooling): pack each package once for every stranger proof
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.46.3
+  - @fungi.computer/cairn@0.1.2
+  - @fungi.computer/puffball@0.26.7
+  - @fungi.computer/watchdog@0.4.2
+
 ## 0.14.23
 
 ### Patch Changes
