@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as Schema from "effect/Schema";
 import { listMediaModels } from "../src/index.js";
+import { mediaFailureSchema } from "../src/browser-failure.js";
 import {
   appMediaGenerationResultSchema,
   destinationSchema,
@@ -18,6 +19,49 @@ import {
 const decode = <A>(schema: Schema.Codec<A>, raw: unknown) =>
   Schema.decodeUnknownSync(schema, { onExcessProperty: "error" })(raw);
 describe("App broker media contract leaves", () => {
+  it.each([
+    { code: "FUTURE_PLATFORM_FAILURE" },
+    { stage: "future_stage" },
+    { reason: "future_platform_failure" },
+  ])(
+    "keeps unknown classifications out of host admission while Apps carry them: %j",
+    (change) => {
+      const hostFailure = {
+        error: "The platform could not complete this request.",
+        code: "HOST_FAILURE",
+        stage: "provider",
+        retryable: false,
+        ...change,
+      };
+      expect(mediaFailureSchema.safeParse(hostFailure).success).toBe(false);
+      const { error, code, ...fields } = hostFailure;
+      expect(
+        appMediaBrokerFailureSchema.parse({
+          error: code,
+          message: error,
+          ...fields,
+        }),
+      ).toEqual({ error: code, message: error, ...fields });
+    },
+  );
+  it.each([
+    { error: "" },
+    { stage: "x".repeat(257) },
+    { reason: "" },
+    { message: 42 },
+    { retryable: "yes" },
+    { privateBody: "private response" },
+  ])("keeps the App-facing envelope bounded and strict: %j", (change) => {
+    expect(
+      appMediaBrokerFailureSchema.safeParse({
+        error: "FUTURE_PLATFORM_FAILURE",
+        message: "The platform could not complete this request.",
+        stage: "future_stage",
+        retryable: false,
+        ...change,
+      }).success,
+    ).toBe(false);
+  });
   it("keeps transformed failures and Agar polling separate from HTTP and transport envelopes", () => {
     const failure = {
       error: "HOST_FAILURE",

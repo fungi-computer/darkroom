@@ -88,6 +88,7 @@ const mediaFailureSchema: ZodObject<{
      | "disabled"
      | "timed_out"
      | "permission_changed"
+     | "read_only"
      | "binding_reply_invalid"
      | "backend_error"
      | "free_storage_full"
@@ -173,6 +174,7 @@ const mediaFailureSchema: ZodObject<{
      | "disabled"
      | "timed_out"
      | "permission_changed"
+     | "read_only"
      | "binding_reply_invalid"
      | "backend_error"
      | "free_storage_full"
@@ -310,6 +312,7 @@ function readMediaFailure(
     | "disabled"
     | "timed_out"
     | "permission_changed"
+    | "read_only"
     | "binding_reply_invalid"
     | "backend_error"
     | "free_storage_full"
@@ -407,8 +410,8 @@ Read and decode one Media host failure at the browser HTTP boundary.
 `"conflict"` \| `"not_found"` \| `"cancelled"` \| `"command_access"` \|
 `"authority_error"` \| `"exec_isolation_required"` \| `"execution_not_admitted"`
 \| `"artifact_unavailable"` \| `"disabled"` \| `"timed_out"` \|
-`"permission_changed"` \| `"binding_reply_invalid"` \| `"backend_error"` \|
-`"free_storage_full"` \| `"restoring"` \| `"starting"` \|
+`"permission_changed"` \| `"read_only"` \| `"binding_reply_invalid"` \|
+`"backend_error"` \| `"free_storage_full"` \| `"restoring"` \| `"starting"` \|
 `"permissions_updating"` \| `"request_too_large"` \| `"not_offered"` \|
 `"internal"` \| `"invalid_principal"` \| `"wrong_team"` \| `"actor_not_allowed"`
 \| `"app_rail_unconfigured"` \| `"host_unsupported"` \|

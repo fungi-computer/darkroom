@@ -1,5 +1,17 @@
 # @fungi.computer/darkroom
 
+## 0.14.34
+
+### Patch Changes
+
+- Changes since 0.14.33:
+
+  - fix(darkroom): separate platform causes from App method pins
+  - fix(oyster): distinguish read-only actions from missing approval
+
+- Updated dependencies
+  - @fungi.computer/agar@0.49.0
+
 ## 0.14.33
 
 ### Patch Changes

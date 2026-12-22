@@ -391,8 +391,13 @@ closed admission codes, the Media attachment-budget refusal, the existing
 `agentAppMediaLibraryFailureSchema`, and `appMediaBrokerFailureSchema`. The
 latter preserves the broker projection: HTTP `code` becomes `error`, HTTP
 `error` becomes `message`, and `stage`, `retryable` and optional `provider`
-facts stay unchanged. HTTP failures and transport envelopes are separate
-representations and do not decode as these outcomes.
+facts stay unchanged. App-facing error, stage, reason and provider
+classifications are bounded strings, so a later platform vocabulary does not
+change an App method pin or break an already bundled refusal parser. Host
+admission still uses the canonical closed classifications before projecting this
+carrier; App-owned error enums remain part of the method contract. HTTP failures
+and transport envelopes are separate representations and do not decode as these
+outcomes.
 
 Provider facts use Agar's canonical Media grammar: an allowlisted error category
 and bounded numeric code, or `result_download` and a native HTTP status. The

@@ -12,6 +12,8 @@ import { listMediaModels, mediaModelSchema } from "./model-catalog.js";
 import { mediaResultSchema } from "./media-operation-contract.js";
 import { pendingSchema } from "@fungi.computer/agar/backend-definition";
 import { mediaFailureSchema } from "./browser-failure.js";
+import { platformFailureCodeSchema } from "@fungi.computer/agar/failure";
+import { appMediaProviderDiagnosticSchema } from "@fungi.computer/agar/errors";
 import { mediaGenerationSettingsSchema } from "./index.js";
 
 /** A labelled estimate for one explicitly described generation, never a receipt. */
@@ -126,17 +128,17 @@ export const agentAppMediaLibraryFailureSchema = /* @__PURE__ */ z.lazy(() =>
 /** Broker projection of an HTTP failure: code becomes error and error becomes message. */
 export const appMediaBrokerFailureSchema = /* @__PURE__ */ z.strictObject({
   /** Original typed HTTP failure code. */
-  error: mediaFailureSchema.shape.code,
+  error: platformFailureCodeSchema,
   /** Original HTTP failure presentation copy. */
   message: mediaFailureSchema.shape.error,
   /** Original failure stage. */
-  stage: mediaFailureSchema.shape.stage,
+  stage: platformFailureCodeSchema,
   /** Original retry truth. */
   retryable: mediaFailureSchema.shape.retryable,
   /** Original bounded provider facts, when available. */
-  provider: mediaFailureSchema.shape.provider,
+  provider: appMediaProviderDiagnosticSchema.optional(),
   /** Original stated cause, when the host named one. */
-  reason: mediaFailureSchema.shape.reason,
+  reason: platformFailureCodeSchema.optional(),
   /** Original host log reference, for the host's own failure. */
   ref: mediaFailureSchema.shape.ref,
 });
