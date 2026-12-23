@@ -375,8 +375,6 @@ const billingRefusalWire = {
   insufficient_credits: { code: "INSUFFICIENT_CREDIT", status: 402 },
   denied: { code: "CAPABILITY_DENIED", status: 403 },
   daily_limit_reached: { code: "DAILY_LIMIT_REACHED", status: 429 },
-  rate_limited: { code: "HOST_FAILURE", status: 429 },
-  admission_unavailable: { code: "HOST_FAILURE", status: 503 },
 } as const satisfies Record<
   MediaBillingRefusalCode,
   { code: string; status: number }
@@ -450,14 +448,6 @@ function failure(
     error.stage === "billing" &&
     error.cause instanceof MediaBillingRefusal
   ) {
-    const after =
-      error.cause.code === "rate_limited" ||
-      error.cause.code === "admission_unavailable"
-        ? error.cause.retryAfterMs
-        : undefined;
-    const refusalHeaders = new Headers(headers);
-    if (after !== undefined)
-      refusalHeaders.set("Retry-After", String(Math.ceil(after / 1000)));
     return Response.json(
       {
         error:
@@ -466,11 +456,11 @@ function failure(
           "Media generation was refused by the host.",
         stage: "billing",
         code: billingRefusalWire[error.cause.code].code,
-        retryable: after !== undefined,
+        retryable: false,
       },
       {
         status: billingRefusalWire[error.cause.code].status,
-        headers: refusalHeaders,
+        headers,
       },
     );
   }

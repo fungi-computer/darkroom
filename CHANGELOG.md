@@ -1,5 +1,20 @@
 # @fungi.computer/darkroom
 
+## 0.15.1
+
+### Patch Changes
+
+- Changes since 0.15.0:
+
+  - fix(ai): remove retired media count refusals
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.4
+  - @fungi.computer/puffball@0.26.14
+  - @fungi.computer/veil@0.14.17
+
 ## 0.15.0
 
 ### Minor Changes
