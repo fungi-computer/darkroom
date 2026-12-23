@@ -91,14 +91,15 @@ A definitive billing refusal before dispatch; nothing was generated or charged.
 ##### Constructor
 
 ```ts
-new MediaBillingRefusal(code): MediaBillingRefusal;
+new MediaBillingRefusal(code, says?): MediaBillingRefusal;
 ```
 
 ###### Parameters
 
-| Parameter | Type                                                  | Description                        |
-| --------- | ----------------------------------------------------- | ---------------------------------- |
-| `code`    | [`MediaBillingRefusalCode`](#mediabillingrefusalcode) | Bounded refusal or failure reason. |
+| Parameter | Type                                                  | Description                                                               |
+| --------- | ----------------------------------------------------- | ------------------------------------------------------------------------- |
+| `code`    | [`MediaBillingRefusalCode`](#mediabillingrefusalcode) | Bounded refusal or failure reason.                                        |
+| `says?`   | `string`                                              | The host's own words for this refusal, in place of its copy for the code. |
 
 ###### Returns
 
@@ -119,6 +120,14 @@ readonly code: MediaBillingRefusalCode;
 ```
 
 Bounded refusal or failure reason.
+
+##### says?
+
+```ts
+readonly optional says?: string;
+```
+
+The host's own words for this refusal, in place of its copy for the code.
 
 ---
 

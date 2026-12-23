@@ -131,6 +131,8 @@ const mediaFailureSchema: ZodObject<{
      | "computer_storage_full"
      | "computer_machine_unreachable"
      | "computer_refused"
+     | "shell_silent"
+     | "terminal_connection_timeout"
      | "process_request_id_required"
      | "approval_required"
      | "binding_not_granted"
@@ -217,6 +219,8 @@ const mediaFailureSchema: ZodObject<{
      | "computer_storage_full"
      | "computer_machine_unreachable"
      | "computer_refused"
+     | "shell_silent"
+     | "terminal_connection_timeout"
      | "process_request_id_required"
      | "approval_required"
      | "binding_not_granted"
@@ -355,6 +359,8 @@ function readMediaFailure(
     | "computer_storage_full"
     | "computer_machine_unreachable"
     | "computer_refused"
+    | "shell_silent"
+    | "terminal_connection_timeout"
     | "process_request_id_required"
     | "approval_required"
     | "binding_not_granted"
@@ -425,8 +431,9 @@ Read and decode one Media host failure at the browser HTTP boundary.
 `"billing_access_denied"` \| `"computer_busy"` \| `"computer_unresponsive"` \|
 `"computer_save_failed"` \| `"computer_stop_failed"` \|
 `"computer_storage_full"` \| `"computer_machine_unreachable"` \|
-`"computer_refused"` \| `"process_request_id_required"` \| `"approval_required"`
-\| `"binding_not_granted"` \| `"binding_unavailable"` \| `"computer_stopped"` \|
+`"computer_refused"` \| `"shell_silent"` \| `"terminal_connection_timeout"` \|
+`"process_request_id_required"` \| `"approval_required"` \|
+`"binding_not_granted"` \| `"binding_unavailable"` \| `"computer_stopped"` \|
 `"computer_starting"` \| `"unfunded_capacity_full"` \| `"media_paused"` \|
 `"games_paused"` \| `"bazaar_listing_unavailable"` \| `"bazaar_listing_changed"`
 \| `"bazaar_subscription_exists"` \| `"bazaar_checkout_open"` \|

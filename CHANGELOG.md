@@ -1,5 +1,19 @@
 # @fungi.computer/darkroom
 
+## 0.14.36
+
+### Patch Changes
+
+- Changes since 0.14.35:
+
+  - fix(darkroom): publish current terminal failure documentation
+  - fix(hub): say a refill is on its way wherever credit runs short
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.2
+  - @fungi.computer/puffball@0.26.13
+
 ## 0.14.35
 
 ### Patch Changes

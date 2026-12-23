@@ -83,6 +83,8 @@ export class MediaBillingRefusal extends Error {
   constructor(
     /** Bounded refusal or failure reason. */
     readonly code: MediaBillingRefusalCode,
+    /** The host's own words for this refusal, in place of its copy for the code. */
+    readonly says?: string,
   ) {
     super(`Media billing refused: ${code}`);
     this.name = "MediaBillingRefusal";

@@ -435,6 +435,7 @@ function failure(
     return Response.json(
       {
         error:
+          error.cause.says ??
           refusalMessages?.[error.cause.code] ??
           "Media generation was refused by the host.",
         stage: "billing",
