@@ -193,15 +193,23 @@ describe("ElevenLabs audio models", () => {
         voice_id: voice,
         output_format: "mp3_44100_128",
       },
-      { gateway: { id: "fungi-hub" } },
+      {
+        gateway: { id: "fungi-hub" },
+        extraHeaders: { "cf-aig-collect-log-payload": "false" },
+      },
     );
     expect(fetchResult.mock.calls[0]?.[0]).toBe(liveAnswer.result.audio);
   });
 
   it("sends music as prompt plus music_length_ms and reads the same answer", async () => {
     const run = vi.fn(() => Promise.resolve(liveAnswer));
-    await generate({ run }, song(12), [], undefined, undefined, () =>
-      Promise.resolve(new Response(mp3)),
+    await generate(
+      { run },
+      song(12),
+      [],
+      undefined,
+      { gateway: { id: "test-gateway" } },
+      () => Promise.resolve(new Response(mp3)),
     );
     expect(run).toHaveBeenCalledWith(
       music,
@@ -210,7 +218,10 @@ describe("ElevenLabs audio models", () => {
         music_length_ms: 12_000,
         output_format: "mp3_44100_128",
       },
-      undefined,
+      {
+        gateway: { id: "test-gateway" },
+        extraHeaders: { "cf-aig-collect-log-payload": "false" },
+      },
     );
   });
 
@@ -235,7 +246,7 @@ describe("ElevenLabs audio models", () => {
         speech(),
         [],
         undefined,
-        undefined,
+        { gateway: { id: "test-gateway" } },
         fetchResult,
       ),
     ).rejects.toMatchObject({ stage: "normalization" });
@@ -251,7 +262,7 @@ describe("ElevenLabs audio models", () => {
         speech(),
         [],
         undefined,
-        undefined,
+        { gateway: { id: "test-gateway" } },
         () => Promise.resolve(new Response("gone", { status: 404 })),
       ),
     ).rejects.toMatchObject({
@@ -342,7 +353,7 @@ describe("audio through the durable service", () => {
         selection,
         references,
         signal,
-        undefined,
+        { gateway: { id: "test-gateway" } },
         fetchResult,
         format,
       );

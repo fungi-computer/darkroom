@@ -82,7 +82,12 @@ export function nativeHost(
   images: ImagesBinding,
 ) {
   const operation = new MediaOperationDO(state, env);
-  const nativeProvider: MediaProvider = createWorkersAiMediaProvider(ai);
+  const nativeProvider: MediaProvider = createWorkersAiMediaProvider(
+    ai,
+    env.AI_GATEWAY_ID === undefined
+      ? undefined
+      : { gateway: { id: env.AI_GATEWAY_ID } },
+  );
   const reference = createImagesReferenceFitter(images);
   const view = createImagesViewFitter(images);
   return { operation, namespace, nativeProvider, reference, view };

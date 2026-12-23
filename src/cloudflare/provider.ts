@@ -1,3 +1,4 @@
+import { aiGatewayHeaders } from "@fungi.computer/veil/ai-gateway-privacy";
 import { z } from "zod";
 import * as Redacted from "effect/Redacted";
 import {
@@ -232,6 +233,28 @@ async function providerFailure(
     : new MediaExecutionError("provider", { cause, provider });
 }
 
+/** Normalize native binding headers inside the provider failure boundary. */
+function mediaAiOptions(
+  options: AiOptions | undefined,
+  signal: AbortSignal | undefined,
+): AiOptions {
+  // Workerd spreads the deprecated session dictionary before extraHeaders.
+  // Fold both into native Headers once so mixed-case caller values cannot
+  // survive as duplicate payload-log headers on the real binding request.
+  const nativeOptions: AiOptions & {
+    sessionOptions?: { extraHeaders?: object };
+  } = options ?? {};
+  const { sessionOptions, ...bindingOptions } = nativeOptions;
+  return {
+    ...bindingOptions,
+    ...(signal !== undefined && { signal }),
+    extraHeaders: aiGatewayHeaders({
+      ...sessionOptions?.extraHeaders,
+      ...bindingOptions.extraHeaders,
+    }),
+  };
+}
+
 /** Run a gateway model and fetch its result URL within the byte bound. */
 async function generateThroughGateway(
   ai: MediaAiPort,
@@ -254,7 +277,7 @@ async function generateThroughGateway(
     providerValue = await ai.run(
       settings.model,
       input,
-      signal === undefined ? options : { ...options, signal },
+      mediaAiOptions(options, signal),
     );
   } catch (cause) {
     throw await providerFailure(settings.model, cause, references.length > 0);
@@ -317,6 +340,19 @@ export async function generate(
   outputFormat?: "png" | "jpeg" | "webp",
   audioReferences: readonly MediaAudioReferenceBytes[] = [],
 ): Promise<{ bytes: Uint8Array; format: string }> {
+  const gatewayId = options?.gateway?.id.trim();
+  if (gatewayId === undefined || gatewayId === "") {
+    throw new MediaExecutionError("provider", {
+      cause: new Error(
+        "AI_GATEWAY_ID is not configured; no generation was sent",
+      ),
+      provider: {
+        category: "Error",
+        code: null,
+        reason: "gateway_not_configured",
+      },
+    });
+  }
   if (isGatewayModel(settings.model))
     return generateThroughGateway(
       ai,
@@ -338,7 +374,7 @@ export async function generate(
     return ai.run(
       settings.model,
       await workersAiInput(providerInput),
-      signal === undefined ? options : { ...options, signal },
+      mediaAiOptions(options, signal),
     );
   };
   let providerValue: MediaAiResult;

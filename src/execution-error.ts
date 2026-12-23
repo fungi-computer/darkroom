@@ -76,18 +76,30 @@ export class MediaSafetyFilterRefusal extends MediaExecutionError {
 
 /** Why the host's billing owner refused to admit a new generation. */
 export type MediaBillingRefusalCode =
-  "insufficient_credits" | "denied" | "daily_limit_reached";
+  | "insufficient_credits"
+  | "denied"
+  | "daily_limit_reached"
+  | "rate_limited"
+  | "admission_unavailable";
 
 /** A definitive billing refusal before dispatch; nothing was generated or charged. */
 export class MediaBillingRefusal extends Error {
+  /** Bounded retry delay for a definitive capacity refusal. */
+  readonly retryAfterMs: number | undefined;
   constructor(
     /** Bounded refusal or failure reason. */
     readonly code: MediaBillingRefusalCode,
     /** The host's own words for this refusal, in place of its copy for the code. */
     readonly says?: string,
+    /** Host-provided capacity delay; never a supplier retry. */
+    retryAfterMs?: number,
   ) {
     super(`Media billing refused: ${code}`);
     this.name = "MediaBillingRefusal";
+    this.retryAfterMs =
+      retryAfterMs === undefined
+        ? undefined
+        : z.number().int().positive().max(60_000).parse(retryAfterMs);
   }
 }
 

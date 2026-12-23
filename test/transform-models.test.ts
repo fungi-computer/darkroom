@@ -208,7 +208,7 @@ describe("providers", () => {
       settings(removeBackground),
       [source],
       undefined,
-      undefined,
+      { gateway: { id: "test-gateway" } },
       fetchResult,
     );
     expect(cut.format).toBe("png");
@@ -218,20 +218,26 @@ describe("providers", () => {
         image: `data:image/png;base64,${Buffer.from(source.bytes).toString("base64")}`,
         preserve_alpha: true,
       },
-      undefined,
+      {
+        gateway: { id: "test-gateway" },
+        extraHeaders: { "cf-aig-collect-log-payload": "false" },
+      },
     );
     await generate(
       ai,
       settings(upscale, { targetMegapixels: 8 }),
       [source],
       undefined,
-      undefined,
+      { gateway: { id: "test-gateway" } },
       fetchResult,
     );
     expect(run).toHaveBeenLastCalledWith(
       upscale,
       expect.objectContaining({ target: 8, output_format: "webp" }),
-      undefined,
+      {
+        gateway: { id: "test-gateway" },
+        extraHeaders: { "cf-aig-collect-log-payload": "false" },
+      },
     );
     const body = z.object({ image: z.string() }).parse(run.mock.lastCall?.[1]);
     expect(body.image.startsWith("data:image/png;base64,")).toBe(true);
@@ -272,7 +278,7 @@ describe("providers", () => {
             request,
             references,
             signal,
-            undefined,
+            { gateway: { id: "test-gateway" } },
             fetchResult,
             format,
             audio,

@@ -77,10 +77,12 @@ import { quoteMediaGeneration } from "./media-quote.js";
 import {
   validateMediaGenerationSettings,
   listMediaModels,
+  getMediaModel,
   mediaGenerationSettingsSchema,
   mediaRequestedImageFormatSchema,
   MediaSettingsError,
   type MediaCatalogue,
+  type MediaCatalogueModel,
   type MediaProvider,
   type MediaReference,
   type MediaReferenceBytes,
@@ -225,7 +227,7 @@ export type MediaScope = Readonly<{
 
 /** Customer-visible refusal text owned by a metered host. */
 export type MediaRefusalMessages = Readonly<
-  Record<MediaBillingRefusalCode, string>
+  Partial<Record<MediaBillingRefusalCode, string>>
 >;
 
 /** Host authority, durable operations, provider, metering and destination access. */
@@ -279,6 +281,8 @@ export type MediaServiceHost = Readonly<{
    * image's XMP metadata. Omitted keeps the prompt private.
    */
   embedPrompt?: boolean | undefined;
+  /** Owner-facing configuration instructions; omitted uses public hosted-service copy. */
+  gatewayUnavailableHelp?: string;
   /** Translate host authority failures; undefined uses the shared Media failure. */
   onFailure?: (error: MediaExecutionError) => Response | undefined;
 }> &
@@ -371,14 +375,28 @@ const billingRefusalWire = {
   insufficient_credits: { code: "INSUFFICIENT_CREDIT", status: 402 },
   denied: { code: "CAPABILITY_DENIED", status: 403 },
   daily_limit_reached: { code: "DAILY_LIMIT_REACHED", status: 429 },
+  rate_limited: { code: "HOST_FAILURE", status: 429 },
+  admission_unavailable: { code: "HOST_FAILURE", status: 503 },
 } as const satisfies Record<
   MediaBillingRefusalCode,
   { code: string; status: number }
 >;
 
+function unavailableMediaSubject(
+  model: MediaCatalogueModel | undefined,
+): string {
+  if (model?.kind === "image") return "Images are";
+  if (model?.kind === "video") return "Video is";
+  if (model?.kind === "audio")
+    return model.audio?.mode === "speech" ? "Speech is" : "Music is";
+  return "Media generation is";
+}
+
 function failure(
   error: MediaExecutionError | MediaSettingsError,
-  refusalMessages?: Readonly<Record<MediaBillingRefusalCode, string>>,
+  refusalMessages?: MediaRefusalMessages,
+  gatewayUnavailableHelp = "This is on our side.",
+  model?: MediaCatalogueModel,
 ): Response {
   if (
     error instanceof MediaExecutionError &&
@@ -431,7 +449,15 @@ function failure(
     error instanceof MediaExecutionError &&
     error.stage === "billing" &&
     error.cause instanceof MediaBillingRefusal
-  )
+  ) {
+    const after =
+      error.cause.code === "rate_limited" ||
+      error.cause.code === "admission_unavailable"
+        ? error.cause.retryAfterMs
+        : undefined;
+    const refusalHeaders = new Headers(headers);
+    if (after !== undefined)
+      refusalHeaders.set("Retry-After", String(Math.ceil(after / 1000)));
     return Response.json(
       {
         error:
@@ -440,13 +466,14 @@ function failure(
           "Media generation was refused by the host.",
         stage: "billing",
         code: billingRefusalWire[error.cause.code].code,
-        retryable: false,
+        retryable: after !== undefined,
       },
       {
         status: billingRefusalWire[error.cause.code].status,
-        headers,
+        headers: refusalHeaders,
       },
     );
+  }
   if (
     error instanceof MediaSettingsError ||
     (error.stage === "estimate" && error.cause instanceof MediaSettingsError)
@@ -475,12 +502,14 @@ function failure(
         : "MEDIA_PROVIDER_FAILURE";
     return Response.json(
       {
-        error: describeAppError(
-          new AppError(error.message, {
-            code,
-            retryable: false,
-          }),
-        ).message,
+        error:
+          error.provider !== undefined &&
+          "reason" in error.provider &&
+          error.provider.reason === "gateway_not_configured"
+            ? `${unavailableMediaSubject(model)} not available right now. ${gatewayUnavailableHelp}`
+            : describeAppError(
+                new AppError(error.message, { code, retryable: false }),
+              ).message,
         stage: error.stage,
         code,
         retryable: false,
@@ -823,10 +852,21 @@ export function createMediaService(host: MediaServiceHost) {
       { headers },
     ),
   );
-  const hostFailure = (error: MediaExecutionError | MediaSettingsError) =>
+  const hostFailure = (
+    error: MediaExecutionError | MediaSettingsError,
+    modelId?: string,
+  ) =>
     (error instanceof MediaExecutionError
       ? host.onFailure?.(error)
-      : undefined) ?? failure(error, host.refusalMessages);
+      : undefined) ??
+    failure(
+      error,
+      host.refusalMessages,
+      host.gatewayUnavailableHelp,
+      modelId === undefined
+        ? undefined
+        : getMediaModel(modelId, host.catalogue),
+    );
   app.use(
     "/assemble",
     bodyLimit({
@@ -891,7 +931,7 @@ export function createMediaService(host: MediaServiceHost) {
       ).pipe(
         Effect.match({
           onSuccess: outcomeResponse,
-          onFailure: hostFailure,
+          onFailure: (error) => hostFailure(error, input.data.settings.model),
         }),
       ),
     );

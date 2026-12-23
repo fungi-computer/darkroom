@@ -22,6 +22,7 @@ export type StandaloneMediaEnv = {
   APP_ARTIFACTS: R2Bucket;
   OUTPUTS: R2Bucket;
   AI: Ai;
+  AI_GATEWAY_ID: string;
   IMAGES: MediaImagePort;
 };
 
@@ -36,7 +37,9 @@ export class StandaloneMedia extends DurableObject<StandaloneMediaEnv> {
         destinationId: "outputs",
       },
       operations: this.env.MEDIA_OPERATION,
-      provider: createWorkersAiMediaProvider(this.env.AI),
+      provider: createWorkersAiMediaProvider(this.env.AI, {
+        gateway: { id: this.env.AI_GATEWAY_ID },
+      }),
       // This single-tenant host pays its own Workers AI account; nothing to bill.
       metering: "unmetered",
       // Reference images are read from, and outputs written to, the OUTPUTS bucket.

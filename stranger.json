@@ -271,6 +271,7 @@
     "../agar",
     "../cairn",
     "../puffball",
+    "../veil",
     "../watchdog"
   ],
   "runtimeFixture": "test/stranger/runtime.mjs",

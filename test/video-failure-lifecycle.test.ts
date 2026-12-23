@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generate, type MediaAiPort } from "../src/cloudflare/provider.js";
 import type { MediaProvider } from "../src/index.js";
-import { createMediaService } from "../src/server.js";
+import { createMediaService, type MediaServiceHost } from "../src/server.js";
 import { readMediaFailure } from "../src/browser-failure.js";
 import { MediaOperationOwner } from "../src/media-operation-owner.js";
 import { mediaOperationFixture } from "./fixtures/media-operation.fixture.js";
@@ -21,7 +21,14 @@ const settings = {
 };
 
 describe("background video diagnostic contract", () => {
-  it.each(["dispatch", "download", "safety", "credits"])(
+  it.each([
+    "dispatch",
+    "download",
+    "safety",
+    "credits",
+    "gateway-hosted",
+    "gateway-oyster",
+  ])(
     "retains a %s diagnostic through alarm, restart and HTTP replay without redispatch",
     async (failureKind) => {
       const requestId = mediaRequestIds.request.generate();
@@ -35,8 +42,10 @@ describe("background video diagnostic contract", () => {
       );
       failure.name =
         failureKind === "credits" ? "Error" : "InferenceUpstreamError";
-      const diagnostic =
-        failureKind === "download"
+      const gatewayMissing = failureKind.startsWith("gateway-");
+      const diagnostic = gatewayMissing
+        ? { category: "Error", code: null, reason: "gateway_not_configured" }
+        : failureKind === "download"
           ? { category: "result_download", status: 503 }
           : failureKind === "credits"
             ? { category: "Error", code: 2021, reason: "credits_exhausted" }
@@ -71,7 +80,7 @@ describe("background video diagnostic contract", () => {
           selection,
           references,
           signal,
-          undefined,
+          gatewayMissing ? undefined : { gateway: { id: "test-gateway" } },
           fetchResult,
           format,
         );
@@ -82,7 +91,7 @@ describe("background video diagnostic contract", () => {
         () => provider,
       );
       try {
-        const service = createMediaService({
+        const host = {
           scope: {
             actorId: "actor-video",
             namespace: "team-video",
@@ -100,7 +109,16 @@ describe("background video diagnostic contract", () => {
               return Promise.resolve();
             },
           },
-        });
+        } satisfies MediaServiceHost;
+        const service = createMediaService(
+          failureKind === "gateway-oyster"
+            ? {
+                ...host,
+                gatewayUnavailableHelp:
+                  "Set AI_GATEWAY_ID in your Oyster's configuration.",
+              }
+            : host,
+        );
         const request = {
           method: "POST",
           headers: {
@@ -123,7 +141,7 @@ describe("background video diagnostic contract", () => {
         expect(replay.status).toBe(status);
         expect(await replay.text()).not.toContain(marker);
         await owner.alarm();
-        expect(dispatches).toBe(1);
+        expect(dispatches).toBe(gatewayMissing ? 0 : 1);
         expect(downloads).toBe(failureKind === "download" ? 1 : 0);
         expect(writes).toBe(0);
         const body = await response.text();
@@ -135,6 +153,14 @@ describe("background video diagnostic contract", () => {
           stage: failureKind === "download" ? "normalization" : "provider",
         });
         expect(browserFailure?.provider).toEqual(diagnostic);
+        if (gatewayMissing) {
+          expect(browserFailure?.error).toBe(
+            failureKind === "gateway-oyster"
+              ? "Video is not available right now. Set AI_GATEWAY_ID in your Oyster's configuration."
+              : "Video is not available right now. This is on our side.",
+          );
+          expect(browserFailure?.retryable).toBe(false);
+        }
         const broker = await readMediaBindingReply(
           mediaBindingCallSchema.parse({
             operation: "generate",
@@ -163,6 +189,8 @@ describe("background video diagnostic contract", () => {
           retryable: false,
         });
         expect(broker).toHaveProperty("provider", diagnostic);
+        if (gatewayMissing)
+          expect(broker).toHaveProperty("message", browserFailure?.error);
         expect(JSON.stringify(broker)).not.toContain(marker);
         const stored = test.storage.sql
           .exec(

@@ -5,7 +5,11 @@ import {
   abortAllDurableObjects,
 } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { listMediaModels } from "../dist/index.js";
+import {
+  listMediaModels,
+  validateMediaGenerationSettings,
+} from "../dist/index.js";
+import { generate as generateProvider } from "../dist/cloudflare/provider.js";
 import { imageBytes } from "./standalone.worker.mjs";
 
 const requestId = "media_request_000000000000000000001";
@@ -514,3 +518,72 @@ it("releases a leftover native wake after an empty media operation alarm", async
   });
   expect(alarm).toBeNull();
 });
+
+// Instantiate workerd's own AI implementation with an offline supplier, rather
+// than reproducing its extraHeaders serialization in a fake ai.run method.
+it.each([
+  [
+    "Workers AI image",
+    "@cf/black-forest-labs/flux-1-schnell",
+    { width: 1024, height: 768 },
+  ],
+  ["gateway image", "openai/gpt-image-2", { width: 1024, height: 1024 }],
+  [
+    "video",
+    "bytedance/seedance-2.0",
+    { width: 1280, height: 720, durationSeconds: 5 },
+  ],
+  ["speech", "elevenlabs/eleven-multilingual-v2", {}],
+])(
+  "%s disables payload logs on the native binding's outgoing HTTP request",
+  async (_kind, model, dimensions) => {
+    const requests = [];
+    const ai = new env.AI.constructor({
+      fetch: async (input, init) => {
+        requests.push(new globalThis.Request(input, init));
+        // Deliberately refuse: prove dispatch without calling a paid provider or
+        // exercising unrelated image/video decoders and result downloads.
+        return globalThis.Response.json(
+          { errors: [{ code: 3001, message: "Offline supplier" }] },
+          { status: 503 },
+        );
+      },
+    });
+    const signal = new globalThis.AbortController().signal;
+    await expect(
+      generateProvider(
+        ai,
+        validateMediaGenerationSettings({
+          model,
+          prompt: "Private fixture",
+          ...dimensions,
+        }),
+        [],
+        signal,
+        {
+          gateway: { id: "fixture-gateway" },
+          extraHeaders: {
+            "CF-AIG-Collect-Log-Payload": "true",
+            "cf-aig-metadata": '{"execution":"fixture"}',
+          },
+          sessionOptions: {
+            extraHeaders: {
+              "Cf-Aig-Collect-Log-Payload": "true",
+              "x-session": "preserved",
+            },
+          },
+        },
+      ),
+    ).rejects.toMatchObject({ stage: "provider" });
+    expect(requests).toHaveLength(1);
+    expect(new globalThis.URL(requests[0].url).pathname).toBe(
+      "/ai-gateway/run",
+    );
+    expect(requests[0].headers.get("cf-aig-collect-log-payload")).toBe("false");
+    expect(requests[0].headers.get("cf-aig-metadata")).toBe(
+      '{"execution":"fixture"}',
+    );
+    expect(requests[0].headers.get("x-session")).toBe("preserved");
+    expect(requests[0].headers.has("cf-aig-collect-log")).toBe(false);
+  },
+);

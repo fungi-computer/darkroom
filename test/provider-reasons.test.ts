@@ -20,7 +20,9 @@ function failed(name: string, message: string) {
   const error = new Error(message);
   error.name = name;
   const run = vi.fn<MediaAiPort["run"]>().mockRejectedValue(error);
-  return generate({ run }, settings, []).then(
+  return generate({ run }, settings, [], undefined, {
+    gateway: { id: "test-gateway" },
+  }).then(
     () => {
       throw new Error("expected a provider failure");
     },
@@ -146,9 +148,9 @@ it("logs and carries a 7003 schema rejection's own words, still redacting the ca
     `7003: Model execution failed (User Input Error): must have required property 'camera_fixed' ${secret}`,
   );
   const ai: MediaAiPort = { run: () => Promise.reject(rejection) };
-  const failure = await generate(ai, settings, []).catch(
-    (error: unknown) => error,
-  );
+  const failure = await generate(ai, settings, [], undefined, {
+    gateway: { id: "test-gateway" },
+  }).catch((error: unknown) => error);
   expect(failure).toBeInstanceOf(MediaExecutionError);
   // The sentence ends in a long private-looking token, so it is withheld whole.
   expect(JSON.stringify(report.mock.calls)).not.toContain(secret);
@@ -161,6 +163,8 @@ it("logs and carries a 7003 schema rejection's own words, still redacting the ca
     { run: () => Promise.reject(plain) },
     settings,
     [],
+    undefined,
+    { gateway: { id: "test-gateway" } },
   ).catch((error: unknown) => error);
   const detail = "must have required property 'camera_fixed'";
   // The failure reason Prints reads.
@@ -211,6 +215,8 @@ it.each([
     },
     settings,
     [],
+    undefined,
+    { gateway: { id: "test-gateway" } },
   ).catch((error: unknown) => error);
   expect(failure).toMatchObject({
     provider: { code: 7003, reason: "invalid_input" },
@@ -234,6 +240,8 @@ it("keeps an ordinary sentence with periods", async () => {
     },
     settings,
     [],
+    undefined,
+    { gateway: { id: "test-gateway" } },
   ).catch((error: unknown) => error);
   expect(failure).toMatchObject({
     provider: { detail: "the image is too small. Use a larger one." },
@@ -307,6 +315,8 @@ it.each([
         }),
       }),
       references,
+      undefined,
+      { gateway: { id: "test-gateway" } },
     ).catch((cause: unknown) => cause);
     expect(run).toHaveBeenCalledOnce();
     expect(failure).toMatchObject({ stage: "provider", provider: { reason } });
@@ -337,14 +347,20 @@ it.each([
         { computerId: "fixture", path: "/character.png", role: "first-frame" },
       ],
     });
-    const failure = await generate({ run }, input, [
-      {
-        bytes: new Uint8Array([0]),
-        format: "png",
-        width: 854,
-        height: 480,
-      },
-    ]).catch((cause: unknown) => cause);
+    const failure = await generate(
+      { run },
+      input,
+      [
+        {
+          bytes: new Uint8Array([0]),
+          format: "png",
+          width: 854,
+          height: 480,
+        },
+      ],
+      undefined,
+      { gateway: { id: "test-gateway" } },
+    ).catch((cause: unknown) => cause);
     expect(failure).toMatchObject({
       provider: { code: 7003, reason: "reference_has_real_person" },
     });

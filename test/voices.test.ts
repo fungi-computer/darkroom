@@ -197,13 +197,16 @@ describe("Team preset voices", () => {
         }),
         [],
         undefined,
-        undefined,
+        { gateway: { id: "test-gateway" } },
         () => Promise.resolve(new Response(bytes)),
       );
       expect(run).toHaveBeenCalledWith(
         model,
         { ...input, voice_id: voice.id },
-        undefined,
+        {
+          gateway: { id: "test-gateway" },
+          extraHeaders: { "cf-aig-collect-log-payload": "false" },
+        },
       );
       expect(result.bytes).toEqual(bytes);
       expect(result.format).toBe("mp3");

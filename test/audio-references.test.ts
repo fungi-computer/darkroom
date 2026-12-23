@@ -306,7 +306,7 @@ describe("reference audio through the durable background service", () => {
         selection,
         references,
         signal,
-        undefined,
+        { gateway: { id: "test-gateway" } },
         () => Promise.resolve(new Response(mp4)),
         format,
         audioReferences,

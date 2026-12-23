@@ -11,8 +11,10 @@ export default defineConfig({
       miniflare: {
         compatibilityDate: "2026-09-02",
         compatibilityFlags: ["nodejs_compat"],
+        ai: { binding: "AI" },
         bindings: {
           MEDIA_TOKEN: "local-media-proof",
+          AI_GATEWAY_ID: "default",
           RECORDED_SPEECH: readFileSync(
             new URL(
               "./test/fixtures/voices/speech-JBFqnCBsd6RMkjVDRZzb.mp3",

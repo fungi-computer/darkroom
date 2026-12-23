@@ -44,7 +44,14 @@ describe("video provider failure diagnostics", () => {
       return Promise.resolve(new Response(mp4));
     };
     await expect(
-      generate(completed, settings, [], undefined, undefined, fetchResult),
+      generate(
+        completed,
+        settings,
+        [],
+        undefined,
+        { gateway: { id: "test-gateway" } },
+        fetchResult,
+      ),
     ).resolves.toEqual({ bytes: mp4, format: "mp4" });
     expect(downloaded).toEqual([resultUrl]);
   });
@@ -63,8 +70,13 @@ describe("video provider failure diagnostics", () => {
       height: 720,
       durationSeconds: 5,
     });
-    await generate({ run }, prompt, [], undefined, undefined, () =>
-      Promise.resolve(new Response(mp4)),
+    await generate(
+      { run },
+      prompt,
+      [],
+      undefined,
+      { gateway: { id: "test-gateway" } },
+      () => Promise.resolve(new Response(mp4)),
     );
     expect(run).toHaveBeenCalledExactlyOnceWith(
       "bytedance/seedance-2.0-mini",
@@ -80,7 +92,10 @@ describe("video provider failure diagnostics", () => {
         use_virtual_avatar: false,
         watermark: false,
       },
-      undefined,
+      {
+        gateway: { id: "test-gateway" },
+        extraHeaders: { "cf-aig-collect-log-payload": "false" },
+      },
     );
   });
 
@@ -128,8 +143,13 @@ describe("video provider failure diagnostics", () => {
         durationSeconds: 5,
       });
       await expect(
-        generate({ run }, checked, [], undefined, undefined, () =>
-          Promise.resolve(new Response(mp4)),
+        generate(
+          { run },
+          checked,
+          [],
+          undefined,
+          { gateway: { id: "test-gateway" } },
+          () => Promise.resolve(new Response(mp4)),
         ),
       ).resolves.toEqual({ bytes: mp4, format: "mp4" });
     },
@@ -143,7 +163,11 @@ describe("video provider failure diagnostics", () => {
       "7003: Model execution failed (User Input Error): resolution 1080p is not supported",
     );
     const ai: MediaAiPort = { run: () => Promise.reject(refusal) };
-    await expect(generate(ai, settings, [])).rejects.toMatchObject({
+    await expect(
+      generate(ai, settings, [], undefined, {
+        gateway: { id: "test-gateway" },
+      }),
+    ).rejects.toMatchObject({
       stage: "provider",
       provider: {
         code: 7003,
@@ -158,7 +182,11 @@ describe("video provider failure diagnostics", () => {
     const failure = new Error("3031: sanitized upstream failure");
     failure.name = "InferenceUpstreamError";
     const ai: MediaAiPort = { run: () => Promise.reject(failure) };
-    await expect(generate(ai, settings, [])).rejects.toMatchObject({
+    await expect(
+      generate(ai, settings, [], undefined, {
+        gateway: { id: "test-gateway" },
+      }),
+    ).rejects.toMatchObject({
       stage: "provider",
       provider: { category: "InferenceUpstreamError", code: 3031 },
     });
@@ -171,7 +199,14 @@ describe("video provider failure diagnostics", () => {
       return Promise.resolve(new Response(null, { status: 503 }));
     };
     await expect(
-      generate(completed, settings, [], undefined, undefined, fetchResult),
+      generate(
+        completed,
+        settings,
+        [],
+        undefined,
+        { gateway: { id: "test-gateway" } },
+        fetchResult,
+      ),
     ).rejects.toMatchObject({
       stage: "normalization",
       provider: { category: "result_download", status: 503 },
@@ -184,9 +219,9 @@ describe("video provider failure diagnostics", () => {
     const failure = new Error(marker);
     failure.name = marker;
     const ai: MediaAiPort = { run: () => Promise.reject(failure) };
-    const error: unknown = await generate(ai, settings, []).catch(
-      (cause: unknown) => cause,
-    );
+    const error: unknown = await generate(ai, settings, [], undefined, {
+      gateway: { id: "test-gateway" },
+    }).catch((cause: unknown) => cause);
     expect(error).toBeInstanceOf(MediaExecutionError);
     expect(error).toMatchObject({
       stage: "provider",
@@ -202,9 +237,9 @@ describe("video provider failure diagnostics", () => {
     );
     failure.name = "InferenceUpstreamError";
     const ai: MediaAiPort = { run: () => Promise.reject(failure) };
-    const error: unknown = await generate(ai, settings, []).catch(
-      (cause: unknown) => cause,
-    );
+    const error: unknown = await generate(ai, settings, [], undefined, {
+      gateway: { id: "test-gateway" },
+    }).catch((cause: unknown) => cause);
     expect(error).toBeInstanceOf(MediaSafetyFilterRefusal);
     expect(error).toMatchObject({
       provider: { category: "InferenceUpstreamError", code: 3031 },

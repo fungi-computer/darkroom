@@ -21,6 +21,12 @@ with `MEDIA_TOKEN="your-local-token"`, then run:
 pnpm --filter @fungi.computer/darkroom exec wrangler dev --config examples/standalone/wrangler.jsonc
 ```
 
+Create an authenticated AI Gateway in your Cloudflare account and set
+`AI_GATEWAY_ID` in the Wrangler configuration to its name (`default` in the
+example). The host and operation DO use the same gateway. Missing or blank
+gateway configuration refuses generation before a provider call; it never falls
+back to direct Workers AI.
+
 The AI binding needs Cloudflare provider access for actual inference. The native
 test injects image bytes and does not call a live provider. Local native SQL/R2
 proof does not establish hosted AI availability. No deployment or bucket

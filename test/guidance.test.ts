@@ -29,7 +29,9 @@ const sentBody = async (input: {
     height: 1024,
     ...input,
   });
-  await generate({ run }, settings, []);
+  await generate({ run }, settings, [], undefined, {
+    gateway: { id: "test-gateway" },
+  });
   expect(run).toHaveBeenCalledTimes(1);
   const body = run.mock.calls[0]?.[1];
   if (body === undefined) throw new Error("the binding was not called");

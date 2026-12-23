@@ -416,7 +416,7 @@ describe("video refinements and provider prices", () => {
           hydrate(select(model)),
           [],
           undefined,
-          undefined,
+          { gateway: { id: "test-gateway" } },
           fetchResult,
         ),
       ).resolves.toEqual({ bytes, format: "mp4" });
@@ -438,7 +438,7 @@ describe("video refinements and provider prices", () => {
         hydrate(select()),
         [],
         undefined,
-        undefined,
+        { gateway: { id: "test-gateway" } },
         fetchResult,
       ),
     ).rejects.toMatchObject({ stage: "normalization" });
@@ -457,7 +457,7 @@ describe("video refinements and provider prices", () => {
         hydrate(select()),
         [],
         undefined,
-        undefined,
+        { gateway: { id: "test-gateway" } },
         fetchResult,
       ),
     ).rejects.toMatchObject({ stage: "normalization" });

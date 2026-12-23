@@ -90,7 +90,11 @@ it.each(["@cf/black-forest-labs/flux-1-schnell", "openai/gpt-image-2"])(
       width: 1024,
       height: 1024,
     });
-    await expect(generate({ run }, settings, [])).rejects.toMatchObject({
+    await expect(
+      generate({ run }, settings, [], undefined, {
+        gateway: { id: "test-gateway" },
+      }),
+    ).rejects.toMatchObject({
       name: "MediaExecutionError",
       stage: "provider",
       cause: failure,
@@ -119,7 +123,11 @@ it("keeps an ordinary 8007 failure opaque instead of treating its number as a sa
     width: 1024,
     height: 768,
   });
-  await expect(generate({ run }, settings, [])).rejects.toMatchObject({
+  await expect(
+    generate({ run }, settings, [], undefined, {
+      gateway: { id: "test-gateway" },
+    }),
+  ).rejects.toMatchObject({
     name: "MediaExecutionError",
     stage: "provider",
     cause,
@@ -142,7 +150,11 @@ it("recognizes the captured Flux output rejection without treating 3030 as trans
     width: 1280,
     height: 720,
   });
-  await expect(generate({ run }, settings, [])).rejects.toMatchObject({
+  await expect(
+    generate({ run }, settings, [], undefined, {
+      gateway: { id: "test-gateway" },
+    }),
+  ).rejects.toMatchObject({
     name: "MediaSafetyFilterRefusal",
     stage: "provider",
     cause,
@@ -189,7 +201,11 @@ it("retries documented capacity exhaustion once with a fresh buffered multipart 
     width: 1024,
     height: 768,
   });
-  await expect(generate({ run }, settings, [])).rejects.toMatchObject({
+  await expect(
+    generate({ run }, settings, [], undefined, {
+      gateway: { id: "test-gateway" },
+    }),
+  ).rejects.toMatchObject({
     stage: "provider",
     provider: { code: 3040 },
   });
@@ -216,7 +232,11 @@ it.each([3030, 3043, 3007, 3008])(
       width: 1024,
       height: 768,
     });
-    await expect(generate({ run }, settings, [])).rejects.toMatchObject({
+    await expect(
+      generate({ run }, settings, [], undefined, {
+        gateway: { id: "test-gateway" },
+      }),
+    ).rejects.toMatchObject({
       name: "MediaExecutionError",
       provider: { code },
     });

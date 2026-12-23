@@ -35,7 +35,11 @@ it.each([false, true])(
       .fn<MediaAiPort["run"]>()
       .mockRejectedValue(new Error("fixture dispatch stop"));
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await expect(generate({ run }, settings, [])).rejects.toMatchObject({
+    await expect(
+      generate({ run }, settings, [], undefined, {
+        gateway: { id: "test-gateway" },
+      }),
+    ).rejects.toMatchObject({
       stage: "provider",
     });
     expect(run.mock.calls[0]?.[1]).toHaveProperty(

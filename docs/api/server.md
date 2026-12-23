@@ -91,15 +91,20 @@ A definitive billing refusal before dispatch; nothing was generated or charged.
 ##### Constructor
 
 ```ts
-new MediaBillingRefusal(code, says?): MediaBillingRefusal;
+new MediaBillingRefusal(
+   code,
+   says?,
+   retryAfterMs?
+): MediaBillingRefusal;
 ```
 
 ###### Parameters
 
-| Parameter | Type                                                  | Description                                                               |
-| --------- | ----------------------------------------------------- | ------------------------------------------------------------------------- |
-| `code`    | [`MediaBillingRefusalCode`](#mediabillingrefusalcode) | Bounded refusal or failure reason.                                        |
-| `says?`   | `string`                                              | The host's own words for this refusal, in place of its copy for the code. |
+| Parameter       | Type                                                  | Description                                                               |
+| --------------- | ----------------------------------------------------- | ------------------------------------------------------------------------- |
+| `code`          | [`MediaBillingRefusalCode`](#mediabillingrefusalcode) | Bounded refusal or failure reason.                                        |
+| `says?`         | `string`                                              | The host's own words for this refusal, in place of its copy for the code. |
+| `retryAfterMs?` | `number`                                              | Host-provided capacity delay; never a supplier retry.                     |
 
 ###### Returns
 
@@ -112,6 +117,14 @@ Error.constructor;
 ```
 
 #### Properties
+
+##### retryAfterMs
+
+```ts
+readonly retryAfterMs: number | undefined;
+```
+
+Bounded retry delay for a definitive capacity refusal.
 
 ##### code
 
@@ -1336,7 +1349,11 @@ Private cause plus an independently decoded, safe provider diagnostic.
 
 ```ts
 type MediaBillingRefusalCode =
-  "insufficient_credits" | "denied" | "daily_limit_reached";
+  | "insufficient_credits"
+  | "denied"
+  | "daily_limit_reached"
+  | "rate_limited"
+  | "admission_unavailable";
 ```
 
 Why the host's billing owner refused to admit a new generation.
@@ -2231,7 +2248,9 @@ Identity supplied by the admitting host, never selected by a request body.
 ### MediaRefusalMessages
 
 ```ts
-type MediaRefusalMessages = Readonly<Record<MediaBillingRefusalCode, string>>;
+type MediaRefusalMessages = Readonly<
+  Partial<Record<MediaBillingRefusalCode, string>>
+>;
 ```
 
 Customer-visible refusal text owned by a metered host.
@@ -2259,6 +2278,7 @@ type MediaServiceHost = Readonly<{
      readAudioReference?: (reference) => Promise<Uint8Array>;
   }>;
   embedPrompt?: boolean;
+  gatewayUnavailableHelp?: string;
   onFailure?: (error) => Response | undefined;
 }> &
   | Readonly<{

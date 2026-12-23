@@ -1,5 +1,25 @@
 # @fungi.computer/darkroom
 
+## 0.15.0
+
+### Minor Changes
+
+- Changes since 0.14.36:
+
+  - feat(hub): share media and search admission before credit holds
+  - fix(darkroom): name the media kind in gateway refusals
+  - fix: keep ai payloads out of gateway logs
+  - fix(media): explain missing gateway configuration truthfully
+  - fix(media): configure gateways in maintained callers
+  - fix(hub): require the gateway for paid media and search
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.3
+  - @fungi.computer/veil@0.14.16
+
 ## 0.14.36
 
 ### Patch Changes

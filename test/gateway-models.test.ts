@@ -185,6 +185,7 @@ describe("gateway Media models", () => {
       ).resolves.toMatchObject({ format });
       expect(run).toHaveBeenCalledWith(settings.model, gatewayInput(settings), {
         gateway: { id: "fungi-hub" },
+        extraHeaders: { "cf-aig-collect-log-payload": "false" },
       });
       expect(fetchResult.mock.calls[0]?.[0]).toBe(
         `https://results.example/${field}`,
@@ -219,7 +220,14 @@ describe("gateway Media models", () => {
     );
     const ai = { run };
     await expect(
-      generate(ai, settings, [], undefined, undefined, fetchResult),
+      generate(
+        ai,
+        settings,
+        [],
+        undefined,
+        { gateway: { id: "test-gateway" } },
+        fetchResult,
+      ),
     ).resolves.toEqual({ bytes: mp4, format: "mp4" });
     expect(run).toHaveBeenCalledWith(
       settings.model,
@@ -229,7 +237,10 @@ describe("gateway Media models", () => {
         resolution: "768P",
         ratio: "16:9",
       },
-      undefined,
+      {
+        gateway: { id: "test-gateway" },
+        extraHeaders: { "cf-aig-collect-log-payload": "false" },
+      },
     );
     expect(fetchResult.mock.calls[0]?.[0]).toBe(
       "https://examples.aig.cloudflare.com/minimax/h3-max/clip.mp4",
@@ -241,7 +252,9 @@ describe("gateway Media models", () => {
     async (status) => {
       const run = () => Promise.resolve({ task: { id: "1", status } });
       await expect(
-        generate({ run }, minimaxVideo(5), []),
+        generate({ run }, minimaxVideo(5), [], undefined, {
+          gateway: { id: "test-gateway" },
+        }),
       ).rejects.toMatchObject({ stage: "normalization" });
     },
   );
@@ -253,7 +266,11 @@ describe("gateway Media models", () => {
           task: { id: "1", status: "succeeded", content: { url: "http://x" } },
         }),
     };
-    await expect(generate(plain, minimaxVideo(5), [])).rejects.toMatchObject({
+    await expect(
+      generate(plain, minimaxVideo(5), [], undefined, {
+        gateway: { id: "test-gateway" },
+      }),
+    ).rejects.toMatchObject({
       stage: "normalization",
     });
     const notMp4 = {
@@ -267,8 +284,13 @@ describe("gateway Media models", () => {
         }),
     };
     await expect(
-      generate(notMp4, minimaxVideo(5), [], undefined, undefined, () =>
-        Promise.resolve(new Response(png)),
+      generate(
+        notMp4,
+        minimaxVideo(5),
+        [],
+        undefined,
+        { gateway: { id: "test-gateway" } },
+        () => Promise.resolve(new Response(png)),
       ),
     ).rejects.toMatchObject({ stage: "normalization" });
   });
@@ -278,15 +300,24 @@ describe("gateway Media models", () => {
       run: () => Promise.resolve({ result: { video: "http://x.example/v" } }),
     };
 
-    await expect(generate(plain, video(5), [])).rejects.toMatchObject({
+    await expect(
+      generate(plain, video(5), [], undefined, {
+        gateway: { id: "test-gateway" },
+      }),
+    ).rejects.toMatchObject({
       stage: "normalization",
     });
     const notMp4 = {
       run: () => Promise.resolve({ result: { video: "https://x.example/v" } }),
     };
     await expect(
-      generate(notMp4, video(5), [], undefined, undefined, () =>
-        Promise.resolve(new Response(png)),
+      generate(
+        notMp4,
+        video(5),
+        [],
+        undefined,
+        { gateway: { id: "test-gateway" } },
+        () => Promise.resolve(new Response(png)),
       ),
     ).rejects.toMatchObject({ stage: "normalization" });
   });
@@ -456,7 +487,10 @@ describe("gateway Media models", () => {
       expect(run).toHaveBeenCalledWith(
         "openai/gpt-image-2",
         expect.objectContaining({ images: [dataUri, dataUri] }),
-        { gateway: { id: "fungi-hub" } },
+        {
+          gateway: { id: "fungi-hub" },
+          extraHeaders: { "cf-aig-collect-log-payload": "false" },
+        },
       );
     });
 
@@ -610,7 +644,7 @@ describe("Seedream 5 Pro", () => {
         sized("1536x864"),
         [],
         undefined,
-        undefined,
+        { gateway: { id: "test-gateway" } },
         fetchResult,
       ),
     ).resolves.toMatchObject({ format: "png" });
@@ -621,7 +655,10 @@ describe("Seedream 5 Pro", () => {
     expect(run).toHaveBeenCalledWith(
       id,
       { prompt: "a mushroom knight", size: "1536x864", watermark: false },
-      undefined,
+      {
+        gateway: { id: "test-gateway" },
+        extraHeaders: { "cf-aig-collect-log-payload": "false" },
+      },
     );
   });
 });

@@ -68,7 +68,7 @@ describe.each(["bytedance/seedance-2.0", "bytedance/seedance-2.5"])(
               settings,
               Array.from({ length: entry.references }, (_, i) => png(i + 1)),
               undefined,
-              undefined,
+              { gateway: { id: "test-gateway" } },
               () => Promise.resolve(new Response(mp4)),
             );
             expect(bodies).toHaveLength(1);
