@@ -113,6 +113,7 @@ export class MediaOperationDO
     );
     this.wakes = new DurableWakes({
       storage: ctx.storage,
+      recover: () => this.recoverBackgroundOutcome(),
       sources: [
         {
           next: () => {
@@ -123,6 +124,10 @@ export class MediaOperationDO
         },
       ],
     });
+  }
+  /** A host reconciles its bill from retained terminal facts, including after a failed wake. */
+  protected recoverBackgroundOutcome(): Promise<void> {
+    return Promise.resolve();
   }
   /** A host may pin the namespace through its own local lifecycle facts. */
   protected retainedNamespace(): string | null {
@@ -207,6 +212,10 @@ export class MediaOperationDO
     ...input: Parameters<MediaOperationOwner["erase"]>
   ): ReturnType<MediaOperationOwner["erase"]> {
     return this.owner.erase(...input);
+  }
+  /** {@inheritDoc MediaOperationOwner.stop} */
+  stop(...input: Parameters<MediaOperationOwner["stop"]>) {
+    return this.owner.stop(...input);
   }
   /** {@inheritDoc MediaOperationOwner.retained} */
   retained(

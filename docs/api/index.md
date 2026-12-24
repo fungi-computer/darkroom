@@ -917,6 +917,16 @@ Public diagnostic labels only; never provider messages or request data.
 
 ---
 
+### GATEWAY\_VIDEO\_MAX\_BYTES
+
+```ts
+const GATEWAY_VIDEO_MAX_BYTES: number;
+```
+
+Byte ceilings for fetched results; video stays within Worker memory.
+
+---
+
 ### MIN\_VIEW\_DIMENSION
 
 ```ts
@@ -1306,6 +1316,17 @@ const MAX_MEDIA_PROMPT_LENGTH: 32000 = 32_000;
 
 Private cross-model prompt ceiling shared by browser validation and the provider
 catalog.
+
+---
+
+### backgroundProviderTimeoutMs
+
+```ts
+const backgroundProviderTimeoutMs: number;
+```
+
+The longest a background provider call runs before it is cut off, safely inside
+the 15-minute alarm wall-clock limit that would kill the call.
 
 ---
 

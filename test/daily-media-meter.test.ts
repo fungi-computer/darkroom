@@ -305,3 +305,32 @@ it.each([
     }
   },
 );
+
+it.each(["cancelled", "failedVideo"] as const)(
+  "does not give a %s video's unverified supplier cost back to Oyster's daily budget",
+  async (outcome) => {
+    const { port, test } = meterFixture();
+    const metering = createDailyMediaMetering(port, 1000);
+    const admit = (operationId: string) =>
+      metering.admit({
+        operationId,
+        model: "bytedance/seedance-2.0",
+        unit: "video_second",
+        units: 5,
+        providerCostMilliunits: 600,
+      });
+    try {
+      await admit("stopped-video");
+      await metering.settle(
+        outcome === "cancelled"
+          ? { operationId: "stopped-video", units: 0, cancelled: true }
+          : { operationId: "stopped-video", units: 0, failedVideo: "unknown" },
+      );
+      await expect(admit("repeat-after-stop")).rejects.toMatchObject({
+        code: "daily_limit_reached",
+      });
+    } finally {
+      test.close();
+    }
+  },
+);

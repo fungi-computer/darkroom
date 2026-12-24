@@ -22,6 +22,7 @@ export {
   type R2MediaDestinationOptions,
 } from "./cloudflare/r2-destination.js";
 
+export { measureVideoSeconds } from "./video-seconds.js";
 export { MediaOperationOwner } from "./media-operation-owner.js";
 export type {
   MediaErasure,

@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/darkroom",
-  "version": "0.15.1",
+  "version": "0.15.2",
   "author": "Levi <levi@technomancy.dev>",
   "description": "Media generation, durable output retention and provenance with host-owned authority and billing",
   "type": "module",
@@ -69,7 +69,7 @@
     "zod": "4.4.3",
     "json5": "2.2.3",
     "@fungi.computer/cairn": "0.1.2",
-    "@fungi.computer/watchdog": "0.4.3",
+    "@fungi.computer/watchdog": "0.4.4",
     "effect": "4.0.2",
     "hono": "4.13.5",
     "png-chunks-extract": "1.0.0",
@@ -80,12 +80,12 @@
     "exifreader": "4.46.0",
     "@fungi.computer/ts-webp": "0.1.7-fungi.1",
     "@xmldom/xmldom": "0.9.12",
-    "@fungi.computer/agar": "0.49.4",
-    "@fungi.computer/capnweb": "0.12.0-fungi.2",
+    "@fungi.computer/agar": "0.49.5",
+    "@fungi.computer/capnweb": "0.12.0-fungi.3",
     "p-limit": "7.3.3",
-    "@fungi.computer/puffball": "0.26.14",
+    "@fungi.computer/puffball": "0.26.15",
     "@types/dom-webcodecs": "0.1.19",
-    "@fungi.computer/veil": "0.14.17"
+    "@fungi.computer/veil": "0.15.0"
   },
   "devDependencies": {
     "@types/node": "24.13.3",

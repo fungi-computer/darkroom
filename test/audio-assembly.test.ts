@@ -7,6 +7,7 @@ import {
   tagVoiceAudio,
 } from "../src/audio-assembly.js";
 import { embedProvenance } from "../src/provenance.js";
+import { measureVideoSeconds } from "../src/video-seconds.js";
 
 const george = new URL(
   "./fixtures/voices/speech-JBFqnCBsd6RMkjVDRZzb.mp3",
@@ -149,4 +150,13 @@ it("lays the exact speech packets under a real video and refuses a shorter clip"
   await expect(layVoiceUnderVideo(clip, tooLong.bytes)).rejects.toThrow(
     "shorter than its dialogue",
   );
+});
+
+it("measures a real clip and reports nothing for bytes that are no video", async () => {
+  const clip = await bytes(
+    new URL("./fixtures/assembly/over-duration.mp4", import.meta.url),
+  );
+  expect(await measureVideoSeconds(clip)).toBeGreaterThan(1200);
+  expect(await measureVideoSeconds(clip.slice(0, 24))).toBeNull();
+  expect(await measureVideoSeconds(new Uint8Array(64))).toBeNull();
 });

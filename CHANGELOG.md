@@ -1,5 +1,27 @@
 # @fungi.computer/darkroom
 
+## 0.15.2
+
+### Patch Changes
+
+- Changes since 0.15.1:
+
+  - fix(billing): collect old bills only from credit a refund or dispute left
+  - fix(hub): tell agents and keys only that media credit is short
+  - fix(billing): never let an old bill start a card payment or reopen a hold
+  - fix: keep funded videos available after failures
+  - fix: refund failed stopped videos and bound failure pauses
+  - fix: reconcile retained videos without another browser poll
+  - fix: retain video refunds and bill verified stopped usage
+  - fix(billing): return credit for supplier-failed videos
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/veil@0.15.0
+  - @fungi.computer/watchdog@0.4.4
+  - @fungi.computer/agar@0.49.5
+  - @fungi.computer/puffball@0.26.15
+
 ## 0.15.1
 
 ### Patch Changes

@@ -1,3 +1,5 @@
+import { createWorkersAiMediaProvider } from "../src/cloudflare/provider.js";
+import { mediaRequestIds } from "@fungi.computer/agar/media-request-id";
 import {
   mediaGenerationSettingsSchema,
   validateMediaGenerationSettings,
@@ -13,6 +15,7 @@ import {
 } from "../src/media-operation-owner.js";
 import {
   eraseMediaOperation,
+  createMediaService,
   readRetainedMedia,
   retainedMedia,
   removeMediaIfWritten,
@@ -613,7 +616,7 @@ describe("recovering and erasing by operation id", () => {
     }
   });
 
-  it("settles an abandoned generation's billing hold at zero, and never a finished one", async () => {
+  it("marks an abandoned generation as cancelled, and never a finished one", async () => {
     for (const finished of [false, true]) {
       const test = make();
       const settle = vi.fn(() => Promise.resolve());
@@ -635,6 +638,7 @@ describe("recovering and erasing by operation id", () => {
           expect(settle).toHaveBeenCalledWith({
             operationId: "media:request-a",
             units: 0,
+            cancelled: true,
           });
       } finally {
         test.close();
@@ -662,4 +666,325 @@ describe("recovering and erasing by operation id", () => {
       test.close();
     }
   });
+});
+
+it("fences a stop before admission so a late request starts no provider or billing work", async () => {
+  const requestId = mediaRequestIds.request.generate();
+  const test = fixture(":memory:", new Map(), undefined, `media:${requestId}`);
+  const aiRun = vi.fn(() => Promise.resolve(generated));
+  const provider = createWorkersAiMediaProvider({ run: aiRun });
+  const admit = vi.fn(() => Promise.resolve({ priceMilliunits: 125 }));
+  try {
+    const service = createMediaService({
+      ...host(test, new Map()),
+      metering: { admit, settle: () => Promise.resolve() },
+      refusalMessages: {},
+      provider,
+    });
+    expect(
+      (
+        await service.request("/stop", {
+          method: "POST",
+          headers: { "X-Request-Id": requestId },
+        })
+      ).status,
+    ).toBe(200);
+    const response = await service.request("/generate", {
+      method: "POST",
+      headers: {
+        "X-Request-Id": requestId,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        path: request.path,
+        settings: {
+          model: request.model,
+          prompt: request.prompt,
+          width: request.width,
+          height: request.height,
+        },
+      }),
+    });
+    expect(response.ok).toBe(false);
+    expect(aiRun).not.toHaveBeenCalled();
+    expect(admit).not.toHaveBeenCalled();
+  } finally {
+    test.close();
+  }
+});
+
+it.each(["owner", "computer"])(
+  "does not stop another %s's video in the same Team",
+  async (other) => {
+    const requestId = mediaRequestIds.request.generate();
+    const test = fixture(
+      ":memory:",
+      new Map(),
+      undefined,
+      `media:${requestId}`,
+    );
+    const settle = vi.fn(() => Promise.resolve());
+    try {
+      test.owner.admit("actor-a", coordinates, requestId, {
+        ...request,
+        model: "bytedance/seedance-2.0",
+        width: 1280,
+        height: 720,
+        durationSeconds: 5,
+        path: "generated/fern.mp4",
+      });
+      const claimed = await test.owner.claim();
+      if (claimed.leaseId === undefined)
+        throw new Error("Missing fixture lease");
+      test.owner.recordEstimate(claimed.leaseId, 125);
+      const metering = {
+        admit: () => Promise.resolve({ priceMilliunits: 125 }),
+        settle,
+      };
+      const scoped = host(test, new Map());
+      const scope = {
+        ...scoped.scope,
+        ...(other === "owner"
+          ? { owner: "another-app" }
+          : { destinationId: "another-computer" }),
+      };
+      const mayManageTeam = vi.fn(() => Promise.resolve(true));
+      const service = createMediaService({
+        ...scoped,
+        scope,
+        mayManageTeam,
+        metering,
+        refusalMessages: {},
+        provider: createWorkersAiMediaProvider({
+          run: () => Promise.resolve(generated),
+        }),
+      });
+      const response = await service.request("/stop", {
+        method: "POST",
+        headers: { "X-Request-Id": requestId },
+      });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        error: "This video belongs to another App or Computer.",
+      });
+      expect(mayManageTeam).not.toHaveBeenCalled();
+      expect(settle).not.toHaveBeenCalled();
+      expect(test.owner.read()?.state).toBe("generating");
+    } finally {
+      test.close();
+    }
+  },
+);
+
+it.each(["admitted", "estimating"])(
+  "stops a video during %s before it can dispatch",
+  async (state) => {
+    const requestId = mediaRequestIds.request.generate();
+    const test = fixture(
+      ":memory:",
+      new Map(),
+      undefined,
+      `media:${requestId}`,
+    );
+    const provider = vi.fn(() =>
+      Promise.reject(new Error("must not dispatch")),
+    );
+    const admit = vi.fn(() => Promise.resolve({ priceMilliunits: 125 }));
+    try {
+      test.owner.admit("actor-a", coordinates, requestId, {
+        ...request,
+        model: "bytedance/seedance-2.0",
+        width: 1280,
+        height: 720,
+        durationSeconds: 5,
+        path: "generated/stopped.mp4",
+      });
+      if (state === "estimating") await test.owner.claim();
+      const service = createMediaService({
+        ...host(test, new Map()),
+        provider,
+        metering: { admit, settle: () => Promise.resolve() },
+        refusalMessages: {},
+      });
+      expect(
+        (
+          await service.request("/stop", {
+            method: "POST",
+            headers: { "X-Request-Id": requestId },
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        await test.owner.retained(coordinates.namespace, requestId),
+      ).toBeNull();
+      const late = await service.request("/generate", {
+        method: "POST",
+        headers: {
+          "X-Request-Id": requestId,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          path: "generated/stopped.mp4",
+          settings: {
+            model: "bytedance/seedance-2.0",
+            prompt: request.prompt,
+            width: 1280,
+            height: 720,
+            durationSeconds: 5,
+          },
+        }),
+      });
+      expect(late.ok).toBe(false);
+      expect(provider).not.toHaveBeenCalled();
+      expect(admit).not.toHaveBeenCalled();
+    } finally {
+      test.close();
+    }
+  },
+);
+
+it("refuses another member's stop in the same App and Computer", async () => {
+  const requestId = mediaRequestIds.request.generate();
+  const test = fixture(":memory:", new Map(), undefined, `media:${requestId}`);
+  const settle = vi.fn(() => Promise.resolve());
+  try {
+    test.owner.admit("actor-a", coordinates, requestId, {
+      ...request,
+      model: "bytedance/seedance-2.0",
+      width: 1280,
+      height: 720,
+      durationSeconds: 5,
+      path: "generated/stopped.mp4",
+    });
+    const original = host(test, new Map());
+    const service = createMediaService({
+      ...original,
+      scope: { ...original.scope, actorId: "another-member" },
+      provider: vi.fn(() => Promise.reject(new Error("unused"))),
+      metering: {
+        admit: () => Promise.resolve({ priceMilliunits: 125 }),
+        settle,
+      },
+      refusalMessages: {},
+    });
+    expect(
+      (
+        await service.request("/stop", {
+          method: "POST",
+          headers: { "X-Request-Id": requestId },
+        })
+      ).status,
+    ).toBe(403);
+    expect(settle).not.toHaveBeenCalled();
+  } finally {
+    test.close();
+  }
+});
+
+it("lets a current Team manager stop another member's video", async () => {
+  const requestId = mediaRequestIds.request.generate();
+  const test = fixture(":memory:", new Map(), undefined, `media:${requestId}`);
+  const mayManageTeam = vi.fn(() => Promise.resolve(true));
+  try {
+    test.owner.admit("actor-a", coordinates, requestId, {
+      ...request,
+      model: "bytedance/seedance-2.0",
+      width: 1280,
+      height: 720,
+      durationSeconds: 5,
+      path: "generated/stopped.mp4",
+    });
+    const original = host(test, new Map());
+    const service = createMediaService({
+      ...original,
+      scope: { ...original.scope, actorId: "team-manager" },
+      mayManageTeam,
+      metering: "unmetered",
+      provider: vi.fn(() => Promise.reject(new Error("unused"))),
+    });
+    expect(
+      (
+        await service.request("/stop", {
+          method: "POST",
+          headers: { "X-Request-Id": requestId },
+        })
+      ).status,
+    ).toBe(200);
+    expect(mayManageTeam).toHaveBeenCalledOnce();
+    expect(
+      await test.owner.retained(coordinates.namespace, requestId),
+    ).toBeNull();
+  } finally {
+    test.close();
+  }
+});
+
+it("two tabs stop an estimating video while admission is still in flight, without dispatch or an unknown charge", async () => {
+  const requestId = mediaRequestIds.request.generate();
+  const test = fixture(":memory:", new Map(), undefined, `media:${requestId}`);
+  const entered = Promise.withResolvers<undefined>();
+  const finishAdmission = Promise.withResolvers<undefined>();
+  const admit = vi.fn(async () => {
+    entered.resolve(undefined);
+    await finishAdmission.promise;
+    return { priceMilliunits: 125 };
+  });
+  const settle = vi.fn<
+    (input: {
+      operationId: string;
+      units: number;
+      failedVideo?: "unknown" | "uncharged";
+      cancelled?: true;
+    }) => Promise<void>
+  >(() => Promise.resolve());
+  const provider = vi.fn(() => Promise.reject(new Error("must not dispatch")));
+  try {
+    const service = createMediaService({
+      ...host(test, new Map()),
+      provider,
+      metering: { admit, settle },
+      refusalMessages: {},
+    });
+    const generating = service.request("/generate", {
+      method: "POST",
+      headers: {
+        "X-Request-Id": requestId,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        path: "generated/stopped.mp4",
+        settings: {
+          model: "bytedance/seedance-2.0",
+          prompt: request.prompt,
+          width: 1280,
+          height: 720,
+          durationSeconds: 5,
+        },
+      }),
+    });
+    await entered.promise;
+    const stops = await Promise.all(
+      [0, 1].map(() =>
+        Promise.resolve(
+          service.request("/stop", {
+            method: "POST",
+            headers: { "X-Request-Id": requestId },
+          }),
+        ),
+      ),
+    );
+    for (const stop of stops) expect(stop.status).toBe(200);
+    finishAdmission.resolve(undefined);
+    expect((await generating).ok).toBe(false);
+    expect(admit).toHaveBeenCalledOnce();
+    expect(provider).not.toHaveBeenCalled();
+    expect(
+      settle.mock.calls.every(
+        ([input]) => !("failedVideo" in input) && !("cancelled" in input),
+      ),
+    ).toBe(true);
+  } finally {
+    finishAdmission.resolve(undefined);
+    test.close();
+  }
 });

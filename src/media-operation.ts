@@ -119,14 +119,23 @@ export function executeMediaOperation(input: MediaExecution) {
       settings !== null &&
       getMediaModel(settings.model, input.catalogue)?.kind !== "image";
     /** Best-effort release; true proves customer settlement, not supplier billing. */
-    const settleNothing = () =>
+    const settleNothing = (supplierCharge?: "unknown" | "uncharged") =>
       billing === null
         ? Effect.succeed(false)
         : call(
-            () => billing.meter.settle({ operationId, units: 0 }),
+            () =>
+              billing.meter.settle(
+                supplierCharge !== undefined && billing.unit === "video_second"
+                  ? { operationId, units: 0, failedVideo: supplierCharge }
+                  : { operationId, units: 0 },
+              ),
             "billing",
           ).pipe(
-            Effect.match({ onFailure: () => false, onSuccess: () => true }),
+            Effect.match({
+              onFailure: () => false,
+              onSuccess: () =>
+                billing.unit !== "video_second" || supplierCharge !== "unknown",
+            }),
           );
     const claim = yield* call(() => input.operation.claim(), "operation");
     if (
@@ -144,7 +153,12 @@ export function executeMediaOperation(input: MediaExecution) {
     if (claim.kind === "interrupted" && claim.operation.spentFailure !== null) {
       if (billing !== null)
         yield* call(
-          () => billing.meter.settle({ operationId, units: billing.units }),
+          () =>
+            billing.meter.settle(
+              billing.unit === "video_second"
+                ? { operationId, units: 0, failedVideo: "unknown" }
+                : { operationId, units: billing.units },
+            ),
           "billing",
         );
       return yield* Effect.fail(
@@ -154,7 +168,13 @@ export function executeMediaOperation(input: MediaExecution) {
       );
     }
     if (claim.kind === "interrupted") {
-      const uncharged = yield* settleNothing();
+      const uncharged = yield* settleNothing(
+        claim.operation.localRefusal !== null
+          ? undefined
+          : !claim.operation.providerDispatched
+            ? "uncharged"
+            : "unknown",
+      );
       if (claim.operation.localRefusal !== null)
         return yield* Effect.fail(
           new MediaExecutionError("estimate", {
@@ -399,7 +419,12 @@ export function executeMediaOperation(input: MediaExecution) {
           // this idempotent charge, so replay cannot refund or redispatch it.
           if (billing !== null)
             yield* call(
-              () => billing.meter.settle({ operationId, units: billing.units }),
+              () =>
+                billing.meter.settle(
+                  billing.unit === "video_second"
+                    ? { operationId, units: 0, failedVideo: "unknown" }
+                    : { operationId, units: billing.units },
+                ),
               "billing",
             );
           return yield* Effect.fail(

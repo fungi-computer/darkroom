@@ -150,6 +150,8 @@ export function createDailyMediaMetering(
       return { priceMilliunits: input.providerCostMilliunits };
     },
     settle: async (input) => {
+      // A stop cannot undo provider work already admitted against today's limit.
+      if (input.cancelled === true || input.failedVideo === "unknown") return;
       try {
         await meter.dailySettle({
           operationId: input.operationId,

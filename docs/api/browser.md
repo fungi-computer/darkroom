@@ -256,17 +256,6 @@ const mediaFailureSchema: ZodObject<{
 Sanitized HTTP refusal emitted by a Media host and decoded at the browser
 boundary.
 
----
-
-### backgroundProviderTimeoutMs
-
-```ts
-const backgroundProviderTimeoutMs: number;
-```
-
-The longest a background provider call runs before it is cut off, safely inside
-the 15-minute alarm wall-clock limit that would kill the call.
-
 ## Functions
 
 ### readMediaFailure()
@@ -447,6 +436,12 @@ Read and decode one Media host failure at the browser HTTP boundary.
 `"media_interrupted"`; `ref?`: `string`; \} \| `null`\>
 
 ## References
+
+### backgroundProviderTimeoutMs
+
+Re-exports [backgroundProviderTimeoutMs](index.md#backgroundprovidertimeoutms)
+
+---
 
 ### MAX\_MEDIA\_PROMPT\_LENGTH
 

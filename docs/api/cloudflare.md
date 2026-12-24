@@ -196,6 +196,7 @@ read(...input):
      | "written"
      | "succeeded"
      | "interrupted";
+  providerDispatched: boolean;
   spentFailure: "output_format_mismatch" | null;
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
@@ -255,18 +256,19 @@ erasure.
 \| `Readonly`\<\{ `operationId`: `string`; `requestId`: `string`; `namespace`:
 `string`; `owner`: `string`; `state`: \| `"admitted"` \| `"estimating"` \|
 `"generating"` \| `"writing"` \| `"charging"` \| `"written"` \| `"succeeded"` \|
-`"interrupted"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
-`providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
-`safetyRefused`: `boolean`; `provider?`: `MediaProviderDiagnostic`; \}\> \|
-`null`; `localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number`
-\| `null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \|
-\{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
-`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
-`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
-\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
-`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
-`number`; `updatedAt`: `number`; \}\> \| `null`
+`"interrupted"`; `providerDispatched`: `boolean`; `spentFailure`:
+`"output_format_mismatch"` \| `null`; `providerFailure`: \| `Readonly`\<\{
+`stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`;
+`provider?`: `MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string`
+\| `null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{
+`bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`:
+`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
+\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
+`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
+`generationId`: `string`; `bytes`: `number`; `format`: `string`;
+`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
+`number`; \}\> \| `null`
 
 ##### readShare()
 
@@ -366,6 +368,38 @@ failure resumes the cleanup.
 ###### Returns
 
 `Promise`\<[`MediaErasure`](server.md#mediaerasure)\>
+
+##### stop()
+
+```ts
+stop(...input): Promise<
+  | Readonly<{
+  kind: "denied";
+  reason: "scope" | "actor";
+}>
+  | Readonly<{
+  kind: "unsent";
+}>
+  | Readonly<{
+  kind: "retained";
+  operation: MediaOperationProjection;
+}>>;
+```
+
+Stop authority and the unsent fence are decided by the operation's own facts.
+
+###### Parameters
+
+| Parameter  | Type                                                                                                                                                          | Description |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| ...`input` | \[`Readonly`\<\{ `namespace`: `string`; `requestId`: `string`; `actorId`: `string`; `owner`: `string`; `computerId`: `string`; `mayManage`: `boolean`; \}\>\] | -           |
+
+###### Returns
+
+`Promise`\< \| `Readonly`\<\{ `kind`: `"denied"`; `reason`: `"scope"` \|
+`"actor"`; \}\> \| `Readonly`\<\{ `kind`: `"unsent"`; \}\> \| `Readonly`\<\{
+`kind`: `"retained"`; `operation`:
+[`MediaOperationProjection`](server.md#mediaoperationprojection); \}\>\>
 
 ##### retained()
 
@@ -577,6 +611,7 @@ dispatchInBackground(...input): Promise<Readonly<{
      | "written"
      | "succeeded"
      | "interrupted";
+  providerDispatched: boolean;
   spentFailure: "output_format_mismatch" | null;
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
@@ -636,19 +671,19 @@ output, and releases the lease so a later retry saves and charges it.
 `Promise`\<`Readonly`\<\{ `operationId`: `string`; `requestId`: `string`;
 `namespace`: `string`; `owner`: `string`; `state`: \| `"admitted"` \|
 `"estimating"` \| `"generating"` \| `"writing"` \| `"charging"` \| `"written"`
-\| `"succeeded"` \| `"interrupted"`; `spentFailure`: `"output_format_mismatch"`
-\| `null`; `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \|
-`"normalization"`; `safetyRefused`: `boolean`; `provider?`:
-`MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string` \| `null`;
-`estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`: `number`;
-`format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{
+\| `"succeeded"` \| `"interrupted"`; `providerDispatched`: `boolean`;
+`spentFailure`: `"output_format_mismatch"` \| `null`; `providerFailure`: \|
+`Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`:
+`boolean`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`;
+`localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number` \|
+`null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{
 `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
-`kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
-`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
-`generationId`: `string`; `bytes`: `number`; `format`: `string`;
-`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
-`number`; \}\>\>
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
+\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
+`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
+`number`; `updatedAt`: `number`; \}\>\>
 
 ##### alarm()
 
@@ -1172,6 +1207,27 @@ Private App previews use the same decoder and native transform as Media.
 #### Returns
 
 [`ImageResizer`](preview-response.md#imageresizer)
+
+---
+
+### measureVideoSeconds()
+
+```ts
+function measureVideoSeconds(bytes): Promise<number | null>;
+```
+
+Seconds measured in a supplier's finished video, or null when it is no readable
+MP4. The media parser loads only when a host asks.
+
+#### Parameters
+
+| Parameter | Type         |
+| --------- | ------------ |
+| `bytes`   | `Uint8Array` |
+
+#### Returns
+
+`Promise`\<`number` \| `null`\>
 
 ## References
 

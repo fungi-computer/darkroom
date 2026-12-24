@@ -11,6 +11,7 @@ import {
 } from "@fungi.computer/puffball/sql-storage";
 import {
   mediaModels,
+  getMediaModel,
   mediaRequestedImageFormatSchema,
   type MediaCatalogue,
 } from "./model-catalog.js";
@@ -253,6 +254,7 @@ type OperationRecord = Readonly<{
   fingerprint: string;
   input: MediaOperationRequest;
   state: MediaOperationState;
+  providerDispatched: boolean;
   leaseId: string | null;
   leaseExpiresAt: number | null;
   estimatedCostMilliunits: number | null;
@@ -277,6 +279,8 @@ export type MediaOperationProjection = Readonly<{
   owner: string;
   /** Current durable lifecycle state. */
   state: MediaOperationState;
+  /** The durable provider call crossed its send boundary. */
+  providerDispatched: boolean;
   /** Terminal format mismatch after provider execution. */
   spentFailure: "output_format_mismatch" | null;
   /** Safe terminal provider failure; no original cause or provider message. */
@@ -752,6 +756,7 @@ export class MediaOperationOwner {
       fingerprint: row.fingerprint,
       input: decodeStoredRequest(row.input, this.catalogue()),
       state: row.state,
+      providerDispatched: row.dispatched_at !== null,
       leaseId: row.lease_id,
       leaseExpiresAt: row.lease_expires_at,
       estimatedCostMilliunits: row.estimated_cost_milliunits,
@@ -804,6 +809,7 @@ export class MediaOperationOwner {
       namespace: record.namespace,
       owner: record.owner,
       state: record.state,
+      providerDispatched: record.providerDispatched,
       spentFailure,
       providerFailure,
       localRefusal: record.localRefusal,
@@ -1049,6 +1055,68 @@ export class MediaOperationOwner {
       format: retainedFormatSchema.parse(head.httpMetadata?.contentType),
       version: head.version,
     };
+  }
+
+  /** Stop authority and the unsent fence are decided by the operation's own facts. */
+  public async stop(
+    input: Readonly<{
+      /** Host-admitted Team namespace. */
+      namespace: string;
+      /** Original caller request identity. */
+      requestId: string;
+      /** Current person or delegated host actor. */
+      actorId: string;
+      /** Host-admitted App owner. */
+      owner: string;
+      /** Host-admitted destination Computer. */
+      computerId: string;
+      /** True only after the host's live Team-management check. */
+      mayManage: boolean;
+    }>,
+  ): Promise<
+    | Readonly<{
+        /** No stop or monetary mutation was allowed. */
+        kind: "denied";
+        /** Wrong App/Computer, or a person without stop authority. */
+        reason: "scope" | "actor";
+      }>
+    | Readonly<{
+        /** Unsent work is durably fenced against a later dispatch. */
+        kind: "unsent";
+      }>
+    | Readonly<{
+        /** Existing provider work or output remains recoverable. */
+        kind: "retained";
+        /** Fresh lifecycle facts from the stop decision. */
+        operation: MediaOperationProjection;
+      }>
+  > {
+    const record = this.readRecord();
+    this.assertScope(input.namespace, input.requestId, record);
+    if (
+      record !== null &&
+      (record.owner !== input.owner ||
+        record.input.computerId !== input.computerId)
+    )
+      return { kind: "denied", reason: "scope" };
+    if (
+      record !== null &&
+      record.actorUserId !== input.actorId &&
+      !input.mayManage
+    )
+      return { kind: "denied", reason: "actor" };
+    if (
+      record === null ||
+      ["admitted", "estimating"].includes(record.state) ||
+      (record.state === "generating" &&
+        !record.providerDispatched &&
+        "model" in record.input &&
+        getMediaModel(record.input.model, this.catalogue())?.kind === "video")
+    ) {
+      await this.erase(input.namespace, input.requestId);
+      return { kind: "unsent" };
+    }
+    return { kind: "retained", operation: this.project(record) };
   }
 
   /** List what this operation retains: its destination path and exact provider output. Null once erased. */
@@ -1579,10 +1647,6 @@ export class MediaOperationOwner {
       }
       return;
     }
-    this.ctx.storage.sql.exec(
-      "UPDATE hub_media_operation SET dispatched_at=? WHERE singleton=1",
-      Date.now(),
-    );
     const provider = this.mediaProvider();
     let output: Readonly<{
       bytes: Uint8Array;
@@ -1650,6 +1714,14 @@ export class MediaOperationOwner {
         }, backgroundProviderTimeoutMs);
       });
       try {
+        // Preparation may suspend. A stop fences the send at the last synchronous boundary.
+        const current = this.requireRecord();
+        if (current.state !== "generating" || current.leaseId !== leaseId)
+          throw new MediaOperationError("lease_lost");
+        this.ctx.storage.sql.exec(
+          "UPDATE hub_media_operation SET dispatched_at=? WHERE singleton=1",
+          Date.now(),
+        );
         output = await Promise.race([
           provider(
             settings,

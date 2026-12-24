@@ -1417,8 +1417,16 @@ describe("MediaOperationOwner internal durable owner", () => {
         expect(aiRun).toHaveBeenCalledOnce();
         expect(write).not.toHaveBeenCalled();
         expect(billing.settlements).toEqual([
-          { operationId: "media-operation-a", units: 0 },
-          { operationId: "media-operation-a", units: 0 },
+          {
+            operationId: "media-operation-a",
+            units: 0,
+            failedVideo: "unknown",
+          },
+          {
+            operationId: "media-operation-a",
+            units: 0,
+            failedVideo: "unknown",
+          },
         ]);
         expect(JSON.stringify(report.mock.calls)).not.toContain(marker);
       } finally {
@@ -1426,6 +1434,68 @@ describe("MediaOperationOwner internal durable owner", () => {
         test.close();
       }
     });
+
+    it.each(["missing-provider", "missing-reference"])(
+      "does not hold or count a video when %s prevents supplier dispatch",
+      async (fault) => {
+        const outputs = new Map<string, Uint8Array>();
+        const aiRun = vi.fn(() =>
+          Promise.reject(new Error("must not dispatch")),
+        );
+        const test = fixture(
+          ":memory:",
+          outputs,
+          fault === "missing-provider" ? undefined : { run: aiRun },
+        );
+        const billing = perSecondLedger();
+        const write = vi.fn(() => Promise.resolve());
+        const input: MediaOperationRequest =
+          fault === "missing-reference"
+            ? {
+                ...videoRequest,
+                references: [
+                  { computerId: "computer-a", path: "/Pictures/panel.png" },
+                ],
+              }
+            : videoRequest;
+        try {
+          await executeVideo(
+            test.owner,
+            billing.metering,
+            write,
+            vi.fn(),
+            input,
+            fault === "missing-reference"
+              ? [
+                  {
+                    bytes: new Uint8Array([1, 2, 3]),
+                    format: "png",
+                    width: 1024,
+                    height: 1024,
+                  },
+                ]
+              : [],
+          );
+          outputs.clear(); // The fixture's admitted reference vanished before the alarm.
+          await test.owner.alarm();
+          await executeVideo(
+            test.owner,
+            billing.metering,
+            write,
+            vi.fn(),
+            input,
+          );
+          expect(aiRun).not.toHaveBeenCalled();
+          expect(billing.settlements).toContainEqual({
+            operationId: "media-operation-a",
+            units: 0,
+            failedVideo: "uncharged",
+          });
+        } finally {
+          test.close();
+        }
+      },
+    );
 
     it("returns at once, generates once in the alarm, then saves and bills every second", async () => {
       const aiRun = vi.fn(() =>
@@ -1590,9 +1660,9 @@ describe("MediaOperationOwner internal durable owner", () => {
       expect(test.owner.read()).toMatchObject({ state: "interrupted" });
       await expect(
         executeVideo(test.owner, billing.metering, write),
-      ).rejects.toMatchObject({ stage: "provider" });
+      ).rejects.toMatchObject({ stage: "provider", customerCharge: "unknown" });
       expect(billing.settlements).toEqual([
-        { operationId: "media-operation-a", units: 0 },
+        { operationId: "media-operation-a", units: 0, failedVideo: "unknown" },
       ]);
       test.close();
     });
@@ -1617,7 +1687,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       ).rejects.toMatchObject({
         stage: "provider",
         provider: { category: "media_service", failure: "interrupted" },
-        customerCharge: "none",
+        customerCharge: "unknown",
       });
       test.close();
     });
@@ -1654,7 +1724,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       ).rejects.toMatchObject({
         stage: "provider",
         provider: { category: "media_service", failure: "interrupted" },
-        customerCharge: "none",
+        customerCharge: "unknown",
       });
       results.mockRestore();
       test.close();
@@ -1695,7 +1765,7 @@ describe("MediaOperationOwner internal durable owner", () => {
         executeVideo(test.owner, billing.metering, write),
       ).rejects.toMatchObject({
         provider: { category: "media_service", failure: "not_saved" },
-        customerCharge: "none",
+        customerCharge: "unknown",
       });
       results.mockRestore();
       test.close();
@@ -1731,10 +1801,10 @@ describe("MediaOperationOwner internal durable owner", () => {
       ).rejects.toMatchObject({
         stage: "provider",
         provider: { category: "media_service", failure: "not_saved" },
-        customerCharge: "none",
+        customerCharge: "unknown",
       });
       expect(billing.settlements).toEqual([
-        { operationId: "media-operation-a", units: 0 },
+        { operationId: "media-operation-a", units: 0, failedVideo: "unknown" },
       ]);
       // The log names the store call that failed and the error it threw, never its message.
       expect(report).toHaveBeenCalledWith(
@@ -1751,7 +1821,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       test.close();
     });
 
-    it("ends a failed background generation and releases its hold at zero", async () => {
+    it("reports a failed background video without claiming a verified supplier charge", async () => {
       vi.spyOn(console, "error").mockImplementation(() => undefined);
       const aiRun = vi.fn(() => Promise.reject(new Error("3040: busy")));
 
@@ -1768,7 +1838,7 @@ describe("MediaOperationOwner internal durable owner", () => {
         provider: { category: "Error", code: 3040 },
       });
       expect(billing.settlements).toEqual([
-        { operationId: "media-operation-a", units: 0 },
+        { operationId: "media-operation-a", units: 0, failedVideo: "unknown" },
       ]);
       expect(write).not.toHaveBeenCalled();
       test.close();

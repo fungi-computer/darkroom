@@ -51,6 +51,10 @@ export type MediaMetering = Readonly<{
       operationId: string;
       /** Number of admitted or delivered units. */
       units: number;
+      /** No video arrived: unknown supplier charge, or an attributable uncharged refusal/unsent call. */
+      failedVideo?: "unknown" | "uncharged";
+      /** A person stopped unfinished work; the host retains verified usage billing. */
+      cancelled?: true;
     }>,
   ) => Promise<void>;
 }>;
@@ -73,6 +77,7 @@ export type MediaOperation = {
       | "releaseWrite"
       | "recordWriteIntent"
       | "retained"
+      | "stop"
       | "readRetained"
       | "erase"
   ]: (

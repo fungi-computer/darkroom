@@ -172,6 +172,20 @@ export async function joinDialogueAudio(
   return { bytes: completedBytes(target), durationSeconds: offset, timings };
 }
 
+/** How long a generated clip really is; null when it is no readable MP4. */
+export async function readVideoSeconds(
+  bytes: Uint8Array,
+): Promise<number | null> {
+  const clip = new Input({ formats: [MP4], source: new BufferSource(bytes) });
+  try {
+    if (!(await clip.canRead())) return null;
+    const track = await clip.getPrimaryVideoTrack();
+    return track === null ? null : await track.computeDuration();
+  } finally {
+    clip.dispose();
+  }
+}
+
 /** Replace a generated clip's audio with the exact speech packets, refusing any truncation. */
 export async function layVoiceUnderVideo(
   videoBytes: Uint8Array,
