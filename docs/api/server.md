@@ -507,7 +507,21 @@ admit(
    coordinatesInput,
    requestId,
    input
-): MediaOperationDecision;
+):
+  | Readonly<{
+  kind:   | "admitted"
+     | "succeeded"
+     | "interrupted"
+     | "conflict"
+     | "replayed"
+     | "claimed"
+     | "pending";
+  operation: MediaOperationProjection;
+  leaseId?: string;
+}>
+  | Readonly<{
+  kind: "erased";
+}>;
 ```
 
 Capture immutable host identity and input, replaying exact requests and refusing
@@ -526,7 +540,10 @@ changed input.
 
 ###### Returns
 
-[`MediaOperationDecision`](#mediaoperationdecision)
+\| `Readonly`\<\{ `kind`: \| `"admitted"` \| `"succeeded"` \| `"interrupted"` \|
+`"conflict"` \| `"replayed"` \| `"claimed"` \| `"pending"`; `operation`:
+[`MediaOperationProjection`](#mediaoperationprojection); `leaseId?`: `string`;
+\}\> \| `Readonly`\<\{ `kind`: `"erased"`; \}\>
 
 ##### claim()
 
@@ -1682,6 +1699,18 @@ type MediaOperationDecision = Readonly<{
 ```
 
 An admission or claim decision with a safe operation projection.
+
+---
+
+### MediaOperationErased
+
+```ts
+type MediaOperationErased = Readonly<{
+  kind: "erased";
+}>;
+```
+
+The request was erased, so nothing can ever run or be charged under it.
 
 ---
 

@@ -295,7 +295,7 @@ describe("erasing retained results", () => {
         APP_ARTIFACTS: test.bucket,
       });
       await Promise.resolve();
-      expect(() => admit(restarted)).toThrow("not_found");
+      expect(admit(restarted)).toEqual({ kind: "erased" });
       await expect(restarted.claim()).rejects.toThrow("not_found");
       expect(await restarted.erase("team-a", "request-a")).toEqual({
         clear: true,
@@ -308,7 +308,7 @@ describe("erasing retained results", () => {
         APP_ARTIFACTS: test.bucket,
       });
       await Promise.resolve();
-      expect(() => admit(again)).toThrow("not_found");
+      expect(admit(again)).toEqual({ kind: "erased" });
       expect((await again.erase("team-a", "request-a")).destinationPath).toBe(
         request.path,
       );
@@ -705,7 +705,11 @@ it("fences a stop before admission so a late request starts no provider or billi
         },
       }),
     });
-    expect(response.ok).toBe(false);
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({
+      reason: "media_interrupted",
+      retryable: false,
+    });
     expect(aiRun).not.toHaveBeenCalled();
     expect(admit).not.toHaveBeenCalled();
   } finally {
@@ -834,7 +838,11 @@ it.each(["admitted", "estimating"])(
           },
         }),
       });
-      expect(late.ok).toBe(false);
+      expect(late.status).toBe(503);
+      await expect(late.json()).resolves.toMatchObject({
+        reason: "media_interrupted",
+        retryable: false,
+      });
       expect(provider).not.toHaveBeenCalled();
       expect(admit).not.toHaveBeenCalled();
     } finally {

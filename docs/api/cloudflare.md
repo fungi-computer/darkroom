@@ -529,7 +529,21 @@ Read back empty SQL, alarm and retained output with the durable erasure marker.
 ##### admit()
 
 ```ts
-admit(...input): ReturnType<MediaOperationOwner["admit"]>;
+admit(...input):
+  | Readonly<{
+  kind:   | "admitted"
+     | "succeeded"
+     | "interrupted"
+     | "conflict"
+     | "replayed"
+     | "claimed"
+     | "pending";
+  operation: MediaOperationProjection;
+  leaseId?: string;
+}>
+  | Readonly<{
+  kind: "erased";
+}>;
 ```
 
 Capture immutable host identity and input, replaying exact requests and refusing
@@ -543,7 +557,10 @@ changed input.
 
 ###### Returns
 
-`ReturnType`\<[`MediaOperationOwner`](server.md#mediaoperationowner)\[`"admit"`\]\>
+\| `Readonly`\<\{ `kind`: \| `"admitted"` \| `"succeeded"` \| `"interrupted"` \|
+`"conflict"` \| `"replayed"` \| `"claimed"` \| `"pending"`; `operation`:
+[`MediaOperationProjection`](server.md#mediaoperationprojection); `leaseId?`:
+`string`; \}\> \| `Readonly`\<\{ `kind`: `"erased"`; \}\>
 
 ##### claim()
 

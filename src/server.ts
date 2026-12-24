@@ -139,6 +139,7 @@ export type {
   MediaAssemblyOperationRequest,
   MediaOperationProjection,
   MediaOperationDecision,
+  MediaOperationErased,
   MediaOperationState,
   MediaOperationResult,
   MediaOperationEnvironment,

@@ -349,6 +349,12 @@ export type MediaOperationDecision = Readonly<{
   leaseId?: string;
 }>;
 
+/** The request was erased, so nothing can ever run or be charged under it. */
+export type MediaOperationErased = Readonly<{
+  /** Final: only a new request id can generate. */
+  kind: "erased";
+}>;
+
 /** Scoped inactivity observation made before destructive erasure. */
 export type MediaErasurePreflight = Readonly<{
   /** Namespace supplied by the host's resource roster. */
@@ -1286,7 +1292,7 @@ export class MediaOperationOwner {
     coordinatesInput: MediaOperationCoordinates,
     requestId: string,
     input: MediaOperationRequest,
-  ): MediaOperationDecision {
+  ): MediaOperationDecision | MediaOperationErased {
     const actor = text.safeParse(actorUserId);
     const coordinates =
       mediaOperationCoordinatesSchema.safeParse(coordinatesInput);
@@ -1295,6 +1301,8 @@ export class MediaOperationOwner {
       throw new MediaOperationError("invalid_input");
     if (!requestIdentifier.success)
       throw new MediaOperationError("invalid_input");
+    // A stop erased this request for good; the caller must start a new one.
+    if (this.erased) return { kind: "erased" };
     const requestFingerprint = fingerprint(input);
     return this.ctx.storage.transactionSync(() => {
       this.ensureSchema();

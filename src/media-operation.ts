@@ -97,6 +97,7 @@ export function executeMediaOperation(input: MediaExecution) {
       "operation",
     );
     if (admission.kind === "conflict") return { kind: "conflict" as const };
+    if (admission.kind === "erased") return { kind: "interrupted" as const };
     yield* call(input.destination.authorize, "destination-authorization");
     const operationId = admission.operation.operationId;
     const settings =

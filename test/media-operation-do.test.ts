@@ -156,6 +156,7 @@ describe("MediaOperationOwner internal durable owner", () => {
         "media_request_aaaaaaaaaaaaaaaaaaaaa",
         request,
       );
+      if (decision.kind === "erased") throw new Error("nothing was erased");
       expect(decision.operation).toMatchObject({
         namespace: "studio",
         owner: "illustrator",
@@ -272,7 +273,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       ).toEqual(erased);
       expect(await test.owner.readErasure()).toEqual({ clear: true });
       expect(test.owner.read()).toBeNull();
-      expect(() => admit(test.owner)).toThrow();
+      expect(admit(test.owner)).toEqual({ kind: "erased" });
     } finally {
       test.close();
     }
@@ -357,6 +358,7 @@ describe("MediaOperationOwner internal durable owner", () => {
   it("persists immutable coordinates, replays exact requests, and sanitizes projection", () => {
     const test = fixture();
     const admitted = admit(test.owner);
+    if (admitted.kind === "erased") throw new Error("nothing was erased");
     expect(admitted.kind).toBe("admitted");
     expect(admitted.operation).toMatchObject({
       operationId: "media-operation-a",

@@ -1,5 +1,18 @@
 # @fungi.computer/darkroom
 
+## 0.15.3
+
+### Patch Changes
+
+- Changes since 0.15.2:
+
+  - fix(prints): keep a paid video when prints closes and let retry start after
+    a stop
+
+- Updated dependencies
+  - @fungi.computer/agar@0.49.6
+  - @fungi.computer/veil@0.15.1
+
 ## 0.15.2
 
 ### Patch Changes
