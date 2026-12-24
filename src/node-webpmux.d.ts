@@ -3,6 +3,8 @@ declare module "node-webpmux" {
   import type { Buffer } from "node:buffer";
   const webp: {
     Image: new () => {
+      exif: Buffer | undefined;
+      iccp: Buffer | undefined;
       xmp: Buffer | undefined;
       load(data: Buffer): Promise<void>;
       save(path: null): Promise<Buffer>;

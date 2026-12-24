@@ -437,7 +437,7 @@ const USD_TO_MILLIUNITS = 100_000;
 /** Bria RMBG 2.0's published price per image: https://developers.cloudflare.com/ai/models/bria/remove-background/ */
 const REMOVE_BACKGROUND_USD = 0.018;
 /** Botanical's own source bounds for both operations (see {@link mediaTransformSchema}). */
-const TRANSFORM_SOURCE_MAX_BYTES = 8 * 1024 * 1024;
+const TRANSFORM_SOURCE_MAX_BYTES = 20 * 1024 * 1024;
 const TRANSFORM_SOURCE_MAX_PIXELS = 25_000_000;
 
 /**

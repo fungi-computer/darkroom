@@ -940,7 +940,7 @@ The long-edge bounds a viewer may ask for when fitting an image to look at.
 ### MAX\_VIEW\_DIMENSION
 
 ```ts
-const MAX_VIEW_DIMENSION: 512 = 512;
+const MAX_VIEW_DIMENSION: 1024 = 1024;
 ```
 
 Maximum long-edge size accepted by an image viewer, in pixels.
@@ -974,7 +974,7 @@ const MAX_REFERENCE_BODY_BYTES: number;
 ```
 
 Maximum decoded bytes across every reference of one request. Base64 adds a
-third, so 24 MiB stays near 32 MiB on the wire, under OpenAI's 50 MB cap on one
+third, so 35 MiB becomes 49 MB on the wire, just under OpenAI's 50 MB cap on one
 image-edit request.
 https://platform.openai.com/docs/api-reference/images/createEdit
 

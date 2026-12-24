@@ -29,6 +29,7 @@ export type {
   MediaRetained,
   MediaRetainedBytes,
   MediaErasePolicy,
+  MediaPublicCopy,
   MediaShareSource,
 } from "./media-operation-owner.js";
 export type {

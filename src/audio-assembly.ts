@@ -256,3 +256,21 @@ export async function tagVoiceAudio(bytes: Uint8Array): Promise<Uint8Array> {
   const result = await joinDialogueAudio([bytes], 0, bytes);
   return result.bytes;
 }
+
+/** The size a player shows this MP4 at, or null when it has no video. */
+export async function videoSize(
+  bytes: Uint8Array,
+): Promise<Readonly<{ width: number; height: number }> | null> {
+  const clip = mediaInput(bytes, "mp4");
+  try {
+    const track = await clip.getPrimaryVideoTrack();
+    return track === null
+      ? null
+      : {
+          width: await track.getDisplayWidth(),
+          height: await track.getDisplayHeight(),
+        };
+  } finally {
+    clip.dispose();
+  }
+}

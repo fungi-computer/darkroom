@@ -78,7 +78,7 @@ describe("source-image operations in the catalog", () => {
       expect(model?.input.maxReferences, id).toBe(1);
       expect(model?.transform?.source, id).toEqual({
         formats: ["png", "jpeg"],
-        maxBytes: 8 * 1024 * 1024,
+        maxBytes: 20 * 1024 * 1024,
         maxPixels: 25_000_000,
       });
       expect(listMediaModels().map((entry) => entry.id)).toContain(id);
@@ -166,7 +166,7 @@ describe("source validation before any paid call", () => {
     await expect(
       resolveMediaReferences(
         settings(removeBackground),
-        reader({ ...huge, bytes: new Uint8Array(8 * 1024 * 1024 + 1) }),
+        reader({ ...huge, bytes: new Uint8Array(20 * 1024 * 1024 + 1) }),
       ),
     ).rejects.toThrow();
     await expect(

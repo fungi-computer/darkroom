@@ -395,7 +395,7 @@ describe("Images view fitting", () => {
         throw new Error("Unexpected transform");
       },
     });
-    await expect(fit(source, 1_024)).rejects.toThrow("out of bounds");
+    await expect(fit(source, 1_025)).rejects.toThrow("out of bounds");
     await expect(fit(source, 128)).rejects.toThrow("out of bounds");
   });
 });

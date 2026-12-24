@@ -306,8 +306,8 @@ it.each([
   },
 );
 
-it.each(["cancelled", "failedVideo"] as const)(
-  "does not give a %s video's unverified supplier cost back to Oyster's daily budget",
+it.each(["cancelled", "failedVideo", "unusable"] as const)(
+  "does not give %s work's unverified supplier cost back to Oyster's daily budget",
   async (outcome) => {
     const { port, test } = meterFixture();
     const metering = createDailyMediaMetering(port, 1000);
@@ -324,7 +324,13 @@ it.each(["cancelled", "failedVideo"] as const)(
       await metering.settle(
         outcome === "cancelled"
           ? { operationId: "stopped-video", units: 0, cancelled: true }
-          : { operationId: "stopped-video", units: 0, failedVideo: "unknown" },
+          : outcome === "unusable"
+            ? { operationId: "stopped-video", units: 0, unusable: true }
+            : {
+                operationId: "stopped-video",
+                units: 0,
+                failedVideo: "unknown",
+              },
       );
       await expect(admit("repeat-after-stop")).rejects.toMatchObject({
         code: "daily_limit_reached",

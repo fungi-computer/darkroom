@@ -60,12 +60,16 @@ async function claim(owner: MediaOperationOwner): Promise<ClaimedLease> {
   return { leaseId: result.leaseId };
 }
 
-async function reachCharging(owner: MediaOperationOwner) {
+async function reachCharging(
+  owner: MediaOperationOwner,
+  receipt = "computer-receipt",
+  file = generatedBytes,
+) {
   const claimed = await claim(owner);
   owner.recordEstimate(claimed.leaseId, 125);
-  await owner.recordGenerated(claimed.leaseId, generatedBytes, "png");
-  owner.recordWritten(claimed.leaseId, "computer-receipt", {
-    bytes: 3,
+  await owner.recordGenerated(claimed.leaseId, file, "png");
+  owner.recordWritten(claimed.leaseId, receipt, {
+    bytes: file.length,
     format: "png",
   });
   return claimed.leaseId;
@@ -741,6 +745,13 @@ describe("MediaOperationOwner internal durable owner", () => {
 
   it("hands its host a succeeded output and recipe to share, for its own namespace only", async () => {
     const outputs = new Map<string, Uint8Array>();
+    const file = new Uint8Array(
+      await sharp({
+        create: { width: 60, height: 20, channels: 3, background: "#0a0" },
+      })
+        .png()
+        .toBuffer(),
+    );
     const test = fixture(
       ":memory:",
       outputs,
@@ -749,36 +760,52 @@ describe("MediaOperationOwner internal durable owner", () => {
     );
     try {
       admit(test.owner);
-      expect(test.owner.readShare("team-a")).toBeNull();
-      const leaseId = await reachCharging(test.owner);
+      expect(await test.owner.readShare("team-a")).toBeNull();
+      const leaseId = await reachCharging(
+        test.owner,
+        `sha256:${"a".repeat(64)}`,
+        file,
+      );
       // Not shareable until settled.
-      expect(test.owner.readShare("team-a")).toBeNull();
+      expect(await test.owner.readShare("team-a")).toBeNull();
       test.owner.recordSucceeded(leaseId, {
         generationId: "media:media_request_aaaaaaaaaaaaaaaaaaaaa",
-        bytes: 3,
+        bytes: file.length,
         format: "png",
         costMilliunits: 125,
       });
-      expect(test.owner.readShare("team-a")).toEqual({
+      expect(await test.owner.readShare("team-a")).toEqual({
         requestId: "media_request_aaaaaaaaaaaaaaaaaaaaa",
         actorUserId: "actor-a",
         outputKey: "media-output/v1/media:media_request_aaaaaaaaaaaaaaaaaaaaa",
         contentType: "image/png",
-        bytes: 3,
+        bytes: file.length,
         kind: "image",
         prompt: "a quiet greenhouse",
         model: "@cf/black-forest-labs/flux-2-klein-4b",
-        width: 1_024,
-        height: 768,
+        // Asked for at 1024 × 768; the file is what it is.
+        width: 60,
+        height: 20,
         durationSeconds: null,
+        computerId: "computer-a",
+        savedSha256: "a".repeat(64),
       });
       expect(
         outputs.get(
           "media-output/v1/media:media_request_aaaaaaaaaaaaaaaaaaaaa",
         ),
-      ).toEqual(generatedBytes);
+      ).toEqual(file);
       // Another Team never learns it exists.
-      expect(test.owner.readShare("team-b")).toBeNull();
+      expect(await test.owner.readShare("team-b")).toBeNull();
+      // The copy for a page without the prompt goes when its output does.
+      const requestId = "media_request_aaaaaaaaaaaaaaaaaaaaa";
+      await expect(
+        test.owner.retainPublicCopy("team-b", generatedBytes),
+      ).rejects.toThrow();
+      const copy = await test.owner.retainPublicCopy("team-a", generatedBytes);
+      expect(outputs.get(copy.key)).toEqual(generatedBytes);
+      expect((await test.owner.erase("team-a", requestId)).clear).toBe(true);
+      expect(outputs.size).toBe(0);
     } finally {
       test.close();
     }
@@ -1885,7 +1912,7 @@ describe("durable requested image format", () => {
   });
 });
 
-it("charges a provider format mismatch durably and never redispatches or refunds its replay", async () => {
+it("charges nothing for a provider format mismatch and never redispatches its replay", async () => {
   const test = fixture();
   const run = vi.fn(() =>
     Promise.resolve({ bytes: generatedBytes, format: "jpeg" }),
@@ -1925,14 +1952,14 @@ it("charges a provider format mismatch durably and never redispatches or refunds
       Effect.runPromise(executeMediaOperation(execution)),
     ).rejects.toThrow();
     expect(settle.mock.calls).toEqual([
-      [{ operationId: "media-operation-a", units: 1 }],
+      [{ operationId: "media-operation-a", units: 0, unusable: true }],
     ]);
     await expect(
       Effect.runPromise(executeMediaOperation(execution)),
     ).rejects.toThrow();
     expect(settle.mock.calls).toEqual([
-      [{ operationId: "media-operation-a", units: 1 }],
-      [{ operationId: "media-operation-a", units: 1 }],
+      [{ operationId: "media-operation-a", units: 0, unusable: true }],
+      [{ operationId: "media-operation-a", units: 0, unusable: true }],
     ]);
     expect(run).toHaveBeenCalledOnce();
     expect(write).not.toHaveBeenCalled();

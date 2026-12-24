@@ -146,7 +146,10 @@ const mediaFailureSchema: ZodObject<{
      | "bazaar_listing_changed"
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
+     | "bazaar_payment_checking"
      | "bazaar_seller_not_ready"
+     | "bazaar_payment_unavailable"
+     | "bazaar_payouts_unavailable"
      | "bazaar_owner_required"
      | "media_composition_unavailable"
      | "media_format_mismatch"
@@ -234,7 +237,10 @@ const mediaFailureSchema: ZodObject<{
      | "bazaar_listing_changed"
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
+     | "bazaar_payment_checking"
      | "bazaar_seller_not_ready"
+     | "bazaar_payment_unavailable"
+     | "bazaar_payouts_unavailable"
      | "bazaar_owner_required"
      | "media_composition_unavailable"
      | "media_format_mismatch"
@@ -363,7 +369,10 @@ function readMediaFailure(
     | "bazaar_listing_changed"
     | "bazaar_subscription_exists"
     | "bazaar_checkout_open"
+    | "bazaar_payment_checking"
     | "bazaar_seller_not_ready"
+    | "bazaar_payment_unavailable"
+    | "bazaar_payouts_unavailable"
     | "bazaar_owner_required"
     | "media_composition_unavailable"
     | "media_format_mismatch"
@@ -426,14 +435,15 @@ Read and decode one Media host failure at the browser HTTP boundary.
 `"computer_starting"` \| `"unfunded_capacity_full"` \| `"media_paused"` \|
 `"games_paused"` \| `"bazaar_listing_unavailable"` \| `"bazaar_listing_changed"`
 \| `"bazaar_subscription_exists"` \| `"bazaar_checkout_open"` \|
-`"bazaar_seller_not_ready"` \| `"bazaar_owner_required"` \|
-`"media_composition_unavailable"` \| `"media_format_mismatch"` \|
-`"media_permission_unchecked"` \| `"media_save_failed"` \|
-`"media_estimate_failed"` \| `"media_spending_unchecked"` \|
-`"media_spending_unrecorded"` \| `"media_billing_unavailable"` \|
-`"media_output_unusable"` \| `"media_output_unretained"` \|
-`"media_operation_unresolved"` \| `"media_in_progress"` \|
-`"media_interrupted"`; `ref?`: `string`; \} \| `null`\>
+`"bazaar_payment_checking"` \| `"bazaar_seller_not_ready"` \|
+`"bazaar_payment_unavailable"` \| `"bazaar_payouts_unavailable"` \|
+`"bazaar_owner_required"` \| `"media_composition_unavailable"` \|
+`"media_format_mismatch"` \| `"media_permission_unchecked"` \|
+`"media_save_failed"` \| `"media_estimate_failed"` \|
+`"media_spending_unchecked"` \| `"media_spending_unrecorded"` \|
+`"media_billing_unavailable"` \| `"media_output_unusable"` \|
+`"media_output_unretained"` \| `"media_operation_unresolved"` \|
+`"media_in_progress"` \| `"media_interrupted"`; `ref?`: `string`; \} \| `null`\>
 
 ## References
 

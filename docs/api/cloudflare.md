@@ -273,7 +273,7 @@ erasure.
 ##### readShare()
 
 ```ts
-readShare(...input):
+readShare(...input): Promise<
   | Readonly<{
   requestId: string;
   actorUserId: string;
@@ -286,8 +286,10 @@ readShare(...input):
   width: number;
   height: number;
   durationSeconds: number | null;
+  computerId: string;
+  savedSha256: string;
 }>
-  | null;
+| null>;
 ```
 
 A settled operation's retained output and recipe, for a host that lets its owner
@@ -302,10 +304,33 @@ never reach another Team's output. References are never included.
 
 ###### Returns
 
-\| `Readonly`\<\{ `requestId`: `string`; `actorUserId`: `string`; `outputKey`:
-`string`; `contentType`: `string`; `bytes`: `number`; `kind`: `"video"` \|
-`"image"`; `prompt`: `string`; `model`: `string`; `width`: `number`; `height`:
-`number`; `durationSeconds`: `number` \| `null`; \}\> \| `null`
+`Promise`\< \| `Readonly`\<\{ `requestId`: `string`; `actorUserId`: `string`;
+`outputKey`: `string`; `contentType`: `string`; `bytes`: `number`; `kind`:
+`"video"` \| `"image"`; `prompt`: `string`; `model`: `string`; `width`:
+`number`; `height`: `number`; `durationSeconds`: `number` \| `null`;
+`computerId`: `string`; `savedSha256`: `string`; \}\> \| `null`\>
+
+##### retainPublicCopy()
+
+```ts
+retainPublicCopy(...input): Promise<Readonly<{
+  key: string;
+  bytes: number;
+}>>;
+```
+
+Keep the public copy of a picture whose page hides the prompt, beside its output
+and erased with it. Repeating replaces it.
+
+###### Parameters
+
+| Parameter  | Type                                            | Description |
+| ---------- | ----------------------------------------------- | ----------- |
+| ...`input` | \[`string`, `Uint8Array`\<`ArrayBufferLike`\>\] | -           |
+
+###### Returns
+
+`Promise`\<`Readonly`\<\{ `key`: `string`; `bytes`: `number`; \}\>\>
 
 ##### preflightErasure()
 
@@ -1098,6 +1123,19 @@ Retention storage and native background provider bindings for the operation DO.
 
 ---
 
+### MediaPublicCopy
+
+```ts
+type MediaPublicCopy = Readonly<{
+  key: string;
+  bytes: number;
+}>;
+```
+
+Where a picture's public copy is kept.
+
+---
+
 ### MediaShareSource
 
 ```ts
@@ -1113,6 +1151,8 @@ type MediaShareSource = Readonly<{
   width: number;
   height: number;
   durationSeconds: number | null;
+  computerId: string;
+  savedSha256: string;
 }>;
 ```
 

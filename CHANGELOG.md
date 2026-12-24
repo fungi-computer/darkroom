@@ -1,5 +1,33 @@
 # @fungi.computer/darkroom
 
+## 0.15.4
+
+### Patch Changes
+
+- Changes since 0.15.3:
+
+  - fix(computer): shrink a large picture for the agent instead of refusing it
+  - fix(marketplace): say when payouts wait for us and who can sell
+  - fix(marketplace): ask stripe about an open checkout before selling an app
+    again
+  - fix(files): stream uploads and Site files, and keep a paid Site open
+  - fix(darkroom): charge nothing for a finished image in the wrong format
+  - fix(darkroom): leave the colour profile out of a print's public copy
+  - fix(darkroom): offer the public copy from the server entry
+  - fix(hub): serve a copy made from pixels when a shared print hides its prompt
+  - fix(hub): keep crowds, former members and hidden metadata out of shared
+    prints
+  - fix(hub): end a shared print with its file and spend invites at sign-up
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.50.0
+  - @fungi.computer/puffball@0.27.0
+  - @fungi.computer/veil@0.15.2
+  - @fungi.computer/watchdog@0.4.5
+
 ## 0.15.3
 
 ### Patch Changes

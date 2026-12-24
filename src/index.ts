@@ -186,7 +186,7 @@ export type ReferenceImageFitter = (
 /** The long-edge bounds a viewer may ask for when fitting an image to look at. */
 export const MIN_VIEW_DIMENSION = 256;
 /** Maximum long-edge size accepted by an image viewer, in pixels. */
-export const MAX_VIEW_DIMENSION = 512;
+export const MAX_VIEW_DIMENSION = 1024;
 /** Decode a viewer long-edge size within the supported pixel bounds. */
 export const viewDimensionSchema = /* @__PURE__ */ z.lazy(() =>
   z.number().int().min(MIN_VIEW_DIMENSION).max(MAX_VIEW_DIMENSION),
@@ -204,14 +204,14 @@ export type ImageViewFitter = (
 /** Reference images in one video request: every verified video model's catalog value. */
 const MAX_VIDEO_REFERENCE_COUNT = 4;
 /** Maximum decoded bytes per reference image. */
-export const MAX_REFERENCE_BYTES = 8 * 1024 * 1024;
+export const MAX_REFERENCE_BYTES = 20 * 1024 * 1024;
 /**
  * Maximum decoded bytes across every reference of one request. Base64 adds a
- * third, so 24 MiB stays near 32 MiB on the wire, under OpenAI's 50 MB cap on
- * one image-edit request.
+ * third, so 35 MiB becomes 49 MB on the wire, just under OpenAI's 50 MB cap
+ * on one image-edit request.
  * https://platform.openai.com/docs/api-reference/images/createEdit
  */
-export const MAX_REFERENCE_BODY_BYTES = 24 * 1024 * 1024;
+export const MAX_REFERENCE_BODY_BYTES = 35 * 1024 * 1024;
 /** Maximum retained still-image output bytes. */
 export const MAX_OUTPUT_BYTES = 32 * 1024 * 1024;
 

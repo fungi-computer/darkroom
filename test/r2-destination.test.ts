@@ -78,7 +78,7 @@ describe("createR2MediaDestination", () => {
     // Size is checked from object metadata, so the oversized body is never loaded.
     objects.set("refs/big.png", {
       bytes: png,
-      size: MAX_AUDIO_REFERENCE_BYTES + 1,
+      size: Math.max(MAX_REFERENCE_BYTES, MAX_AUDIO_REFERENCE_BYTES) + 1,
     });
     const refused = [
       { ...reference, computerId: "bucket-b" },
@@ -97,15 +97,26 @@ describe("createR2MediaDestination", () => {
     expect(fit).not.toHaveBeenCalled();
   });
 
-  it("refuses an image just over the image limit but not an audio clip", async () => {
+  it("holds each kind to its own limit", async () => {
     const { objects, fit, destination } = fixture();
-    objects.set("refs/mid", { bytes: png, size: MAX_REFERENCE_BYTES + 1 });
+    objects.set("refs/image", { bytes: png, size: MAX_REFERENCE_BYTES + 1 });
+    objects.set("refs/mid", {
+      bytes: png,
+      size: MAX_AUDIO_REFERENCE_BYTES + 1,
+    });
+    const image = { ...reference, path: "refs/image" };
     const mid = { ...reference, path: "refs/mid" };
-    await expect(destination.readReference(mid, "model-a")).rejects.toThrow(
+    await expect(destination.readReference(image, "model-a")).rejects.toThrow(
       MediaSettingsError,
     );
-    await expect(destination.readAudioReference(mid)).resolves.toEqual(png);
+    await expect(destination.readAudioReference(mid)).rejects.toThrow(
+      MediaSettingsError,
+    );
     expect(fit).not.toHaveBeenCalled();
+    // A clip over the audio limit is still a good size for a picture.
+    await expect(
+      destination.readReference(mid, "model-a"),
+    ).resolves.toMatchObject({ bytes: png });
   });
 
   it("reads audio bytes without fitting", async () => {

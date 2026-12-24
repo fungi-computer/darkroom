@@ -264,7 +264,7 @@ Shared lifecycle fence, set synchronously before erasure can suspend.
 ##### readShare()
 
 ```ts
-readShare(namespace):
+readShare(namespace): Promise<
   | Readonly<{
   requestId: string;
   actorUserId: string;
@@ -277,8 +277,10 @@ readShare(namespace):
   width: number;
   height: number;
   durationSeconds: number | null;
+  computerId: string;
+  savedSha256: string;
 }>
-  | null;
+| null>;
 ```
 
 A settled operation's retained output and recipe, for a host that lets its owner
@@ -293,10 +295,34 @@ never reach another Team's output. References are never included.
 
 ###### Returns
 
-\| `Readonly`\<\{ `requestId`: `string`; `actorUserId`: `string`; `outputKey`:
-`string`; `contentType`: `string`; `bytes`: `number`; `kind`: `"video"` \|
-`"image"`; `prompt`: `string`; `model`: `string`; `width`: `number`; `height`:
-`number`; `durationSeconds`: `number` \| `null`; \}\> \| `null`
+`Promise`\< \| `Readonly`\<\{ `requestId`: `string`; `actorUserId`: `string`;
+`outputKey`: `string`; `contentType`: `string`; `bytes`: `number`; `kind`:
+`"video"` \| `"image"`; `prompt`: `string`; `model`: `string`; `width`:
+`number`; `height`: `number`; `durationSeconds`: `number` \| `null`;
+`computerId`: `string`; `savedSha256`: `string`; \}\> \| `null`\>
+
+##### retainPublicCopy()
+
+```ts
+retainPublicCopy(namespace, bytes): Promise<Readonly<{
+  key: string;
+  bytes: number;
+}>>;
+```
+
+Keep the public copy of a picture whose page hides the prompt, beside its output
+and erased with it. Repeating replaces it.
+
+###### Parameters
+
+| Parameter   | Type         |
+| ----------- | ------------ |
+| `namespace` | `string`     |
+| `bytes`     | `Uint8Array` |
+
+###### Returns
+
+`Promise`\<`Readonly`\<\{ `key`: `string`; `bytes`: `number`; \}\>\>
 
 ##### preflightErasure()
 
@@ -3644,6 +3670,37 @@ the operation wrote, so a path reused for something else is never lost.
 #### Returns
 
 `Promise`\<[`MediaRemoval`](#mediaremoval)\>
+
+---
+
+### publicPictureCopy()
+
+```ts
+function publicPictureCopy(
+  bytes,
+  resize,
+  facts,
+): Promise<Uint8Array<ArrayBufferLike>>;
+```
+
+A picture for a page that hides its prompt. Suppliers may write the prompt
+anywhere in a file, so nothing of the original file is kept: the image service
+decodes its pixels and encodes them again as WebP, and the muxer writes only
+that image and our own AI mark (IPTC's digital source type). A supplier's
+signature cannot cover new bytes, so the mark takes its place. Throws when there
+is no such copy; the original is never the answer.
+
+#### Parameters
+
+| Parameter | Type                                                          |
+| --------- | ------------------------------------------------------------- |
+| `bytes`   | `Uint8Array`                                                  |
+| `resize`  | [`ImageResizer`](preview-response.md#imageresizer)            |
+| `facts`   | `Readonly`\<\{ `model`: `string`; `createdAt`: `number`; \}\> |
+
+#### Returns
+
+`Promise`\<`Uint8Array`\<`ArrayBufferLike`\>\>
 
 ---
 

@@ -195,6 +195,12 @@ export class MediaOperationDO
   ): ReturnType<MediaOperationOwner["readShare"]> {
     return this.owner.readShare(...input);
   }
+  /** {@inheritDoc MediaOperationOwner.retainPublicCopy} */
+  retainPublicCopy(
+    ...input: Parameters<MediaOperationOwner["retainPublicCopy"]>
+  ): ReturnType<MediaOperationOwner["retainPublicCopy"]> {
+    return this.owner.retainPublicCopy(...input);
+  }
   /** {@inheritDoc MediaOperationOwner.preflightErasure} */
   preflightErasure(
     ...input: Parameters<MediaOperationOwner["preflightErasure"]>

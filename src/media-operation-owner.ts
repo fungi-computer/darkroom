@@ -41,6 +41,7 @@ import {
   type MediaFailureStage,
 } from "./execution-error.js";
 import { backgroundProviderTimeoutMs } from "./media-run-lifetime.js";
+import { mediaSize } from "./media-size.js";
 import {
   mediaProviderDiagnosticWireSchema,
   type MediaProviderDiagnostic,
@@ -95,13 +96,15 @@ const holdOpenStates: readonly MediaOperationState[] = [
 const writeReceiptSchema = z.lazy(() =>
   z.string().regex(/^sha256:([0-9a-f]{64})$/),
 );
-function erasureMarker(record: OperationRecord | null): MediaErasureMarker {
+/** The hash of the bytes an operation wrote, or was about to write. */
+function writtenSha256(record: OperationRecord | null): string | null {
   const receipt = writeReceiptSchema.safeParse(record?.writeReceipt);
+  return receipt.success ? receipt.data.slice("sha256:".length) : null;
+}
+function erasureMarker(record: OperationRecord | null): MediaErasureMarker {
   return {
     destinationPath: record?.input.path ?? null,
-    writtenSha256: receipt.success
-      ? receipt.data.slice("sha256:".length)
-      : null,
+    writtenSha256: writtenSha256(record),
     abandonedGeneration:
       record !== null && holdOpenStates.includes(record.state),
   };
@@ -306,6 +309,16 @@ export type MediaOperationProjection = Readonly<{
   updatedAt: number;
 }>;
 
+const publicCopyKey = (outputKey: string) => `${outputKey}/public`;
+
+/** Where a picture's public copy is kept. */
+export type MediaPublicCopy = Readonly<{
+  /** Its key in the host's artifacts bucket. */
+  key: string;
+  /** Length of the copy. */
+  bytes: number;
+}>;
+
 /** What a host needs to serve one shared output: never references or receipts. */
 export type MediaShareSource = Readonly<{
   /** Retry identity of the generation; a Print's id. */
@@ -324,12 +337,16 @@ export type MediaShareSource = Readonly<{
   prompt: string;
   /** Catalog model identifier. */
   model: string;
-  /** Requested width in pixels. */
+  /** The file's own width in pixels, which may differ from the one asked for. */
   width: number;
-  /** Requested height in pixels. */
+  /** The file's own height in pixels. */
   height: number;
   /** Video length in whole seconds; null for an image. */
   durationSeconds: number | null;
+  /** The Computer the output was saved to. */
+  computerId: string;
+  /** SHA-256 of the exact bytes saved there. */
+  savedSha256: string;
 }>;
 
 /** An admission or claim decision with a safe operation projection. */
@@ -857,7 +874,7 @@ export class MediaOperationOwner {
    * so a share can never reach another Team's output. References are never
    * included.
    */
-  public readShare(namespace: string): MediaShareSource | null {
+  public async readShare(namespace: string): Promise<MediaShareSource | null> {
     const record = this.readRecord();
     if (
       record?.namespace !== namespace ||
@@ -865,6 +882,8 @@ export class MediaOperationOwner {
       record.output === null
     )
       return null;
+    const savedSha256 = writtenSha256(record);
+    if (savedSha256 === null) return null;
     const metadata = record.image?.assembly;
     const generation =
       "assembly" in record.input
@@ -872,24 +891,48 @@ export class MediaOperationOwner {
           ? metadata.video
           : undefined
         : record.input;
-    if (generation?.width === undefined || generation.height === undefined)
-      return null;
+    if (generation === undefined || record.output.format === "mp3") return null;
+    const kind = record.output.format === "mp4" ? "video" : "image";
+    const file = await this.readRetained(namespace, record.requestId);
+    const size = file === null ? null : await mediaSize(file.bytes, kind);
+    if (size === null) return null;
     return Object.freeze({
       requestId: record.requestId,
       actorUserId: record.actorUserId,
       outputKey: record.output.key,
       contentType: outputMime(record.output.format),
       bytes: record.output.bytes,
-      kind: record.output.format === "mp4" ? "video" : "image",
+      kind,
       prompt: generation.prompt,
       model: generation.model,
-      width: generation.width,
-      height: generation.height,
+      ...size,
       durationSeconds:
         "assembly" in record.input
           ? (record.image?.assembly?.durationSeconds ?? null)
           : (record.input.durationSeconds ?? null),
+      computerId: record.input.computerId,
+      savedSha256,
     });
+  }
+
+  /**
+   * Keep the public copy of a picture whose page hides the prompt, beside its
+   * output and erased with it. Repeating replaces it.
+   */
+  public async retainPublicCopy(
+    namespace: string,
+    bytes: Uint8Array,
+  ): Promise<MediaPublicCopy> {
+    const record = this.requireRecord();
+    if (record.namespace !== namespace || record.state !== "succeeded")
+      throw new MediaOperationError("not_found");
+    const key = publicCopyKey(this.erasureOutputKey());
+    await this.retaining([key], () =>
+      this.env.APP_ARTIFACTS.put(key, bytes, {
+        httpMetadata: { contentType: "image/webp" },
+      }),
+    );
+    return { key, bytes: bytes.byteLength };
   }
 
   /** Check host namespace, request identity and inactivity before erasure. */
@@ -981,6 +1024,7 @@ export class MediaOperationOwner {
     // reference copies hold the person's private inputs.
     const keys = [
       this.erasureOutputKey(),
+      publicCopyKey(this.erasureOutputKey()),
       ...(record === null ? [] : referenceKeys(record)),
       ...this.lateDeletes,
     ];
@@ -1011,7 +1055,10 @@ export class MediaOperationOwner {
         this.retainsInFlight === 0 &&
         this.lateDeletes.size === 0 &&
         (await this.ctx.storage.getAlarm()) === null &&
-        (await this.env.APP_ARTIFACTS.head(this.erasureOutputKey())) === null,
+        (await this.env.APP_ARTIFACTS.head(this.erasureOutputKey())) === null &&
+        (await this.env.APP_ARTIFACTS.head(
+          publicCopyKey(this.erasureOutputKey()),
+        )) === null,
     };
   }
 

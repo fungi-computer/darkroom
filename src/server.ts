@@ -24,6 +24,7 @@ export {
 } from "./voice-operations.js";
 import { mediaPendingSchema } from "./media-binding.js";
 export { estimateMediaModel } from "./cloudflare/provider.js";
+export { publicPictureCopy } from "./provenance.js";
 export {
   mediaPendingSchema,
   mediaBindingCallSchema,

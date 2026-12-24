@@ -138,6 +138,31 @@ export function executeMediaOperation(input: MediaExecution) {
                 billing.unit !== "video_second" || supplierCharge !== "unknown",
             }),
           );
+    /**
+     * The provider ran but its output can't be used. The owner recorded that
+     * durably first, so a replay settles the same nothing and never redispatches.
+     */
+    const refuseUnusable = () =>
+      Effect.gen(function* () {
+        if (billing !== null)
+          yield* call(
+            () =>
+              billing.meter.settle(
+                billing.unit === "video_second"
+                  ? { operationId, units: 0, failedVideo: "unknown" }
+                  : { operationId, units: 0, unusable: true },
+              ),
+            "billing",
+          );
+        const error = new MediaExecutionError("artifact", {
+          cause: new MediaOutputFormatMismatch(),
+        });
+        return yield* Effect.fail(
+          billing !== null && billing.unit !== "video_second"
+            ? unchargedFailure(error)
+            : error,
+        );
+      });
     const claim = yield* call(() => input.operation.claim(), "operation");
     if (
       claim.kind === "succeeded" &&
@@ -151,23 +176,8 @@ export function executeMediaOperation(input: MediaExecution) {
         costMilliunits: claim.operation.estimatedCostMilliunits,
         assembly: claim.operation.image.assembly,
       };
-    if (claim.kind === "interrupted" && claim.operation.spentFailure !== null) {
-      if (billing !== null)
-        yield* call(
-          () =>
-            billing.meter.settle(
-              billing.unit === "video_second"
-                ? { operationId, units: 0, failedVideo: "unknown" }
-                : { operationId, units: billing.units },
-            ),
-          "billing",
-        );
-      return yield* Effect.fail(
-        new MediaExecutionError("artifact", {
-          cause: new MediaOutputFormatMismatch(),
-        }),
-      );
-    }
+    if (claim.kind === "interrupted" && claim.operation.spentFailure !== null)
+      return yield* refuseUnusable();
     if (claim.kind === "interrupted") {
       const uncharged = yield* settleNothing(
         claim.operation.localRefusal !== null
@@ -415,25 +425,7 @@ export function executeMediaOperation(input: MediaExecution) {
             }),
           ),
         );
-        if ("kind" in recorded) {
-          // The provider ran. The owner recorded a durable spent failure before
-          // this idempotent charge, so replay cannot refund or redispatch it.
-          if (billing !== null)
-            yield* call(
-              () =>
-                billing.meter.settle(
-                  billing.unit === "video_second"
-                    ? { operationId, units: 0, failedVideo: "unknown" }
-                    : { operationId, units: billing.units },
-                ),
-              "billing",
-            );
-          return yield* Effect.fail(
-            new MediaExecutionError("artifact", {
-              cause: new MediaOutputFormatMismatch(),
-            }),
-          );
-        }
+        if ("kind" in recorded) return yield* refuseUnusable();
       }
 
       // Embedded fresh from the recorded (unembedded) bytes on every attempt,

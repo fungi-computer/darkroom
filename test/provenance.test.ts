@@ -1,9 +1,16 @@
+import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import sharp from "sharp";
+import webp from "node-webpmux";
 import { create } from "xmlbuilder2";
 import extract from "png-chunks-extract";
 import encode from "png-chunks-encode";
-import { embedProvenance, type ProvenanceFacts } from "../src/provenance.js";
+import {
+  embedProvenance,
+  publicPictureCopy,
+  type ProvenanceFacts,
+} from "../src/provenance.js";
+import { mediaSize } from "../src/media-size.js";
 
 const facts: ProvenanceFacts = {
   printId: "media_op_abc123",
@@ -176,4 +183,157 @@ describe("provenance preserves real provider images", () => {
       });
     }
   });
+});
+
+describe("the public copy of a picture that hides its prompt", () => {
+  const secret = "a secret prompt about a purple badger";
+  const text = new TextEncoder().encode(secret);
+  /** The image service's work: decode the pixels, encode them again. */
+  const resize = async (bytes: Uint8Array) => {
+    const { data, info } = await sharp(bytes, { failOn: "none" })
+      .webp({ quality: 90 })
+      .toBuffer({ resolveWithObject: true });
+    return {
+      bytes: new Uint8Array(data),
+      format: "webp" as const,
+      width: info.width,
+      height: info.height,
+    };
+  };
+  const pngWith = async (...chunks: { name: string; data: Uint8Array }[]) => {
+    const parts = extract(await image("png"));
+    parts.splice(1, 0, ...chunks);
+    return encode(parts);
+  };
+  const jpegWith = async (marker: number) => {
+    const bytes = await image("jpeg");
+    const segment = Buffer.concat([
+      Buffer.from([0xff, marker, 0, text.length + 2]),
+      text,
+    ]);
+    return Buffer.concat([bytes.subarray(0, 2), segment, bytes.subarray(2)]);
+  };
+  const files = {
+    "a JPEG comment and a byte after its end": async () =>
+      Buffer.concat([await jpegWith(0xfe), Buffer.from("\n")]),
+    "a JPEG APP2 that is no colour profile": () => jpegWith(0xe2),
+    "text after the end of a JPEG": async () =>
+      Buffer.concat([await image("jpeg"), text]),
+    "text after the end of a PNG": async () =>
+      Buffer.concat([await image("png"), text]),
+    "a private PNG chunk": () => pngWith({ name: "prVt", data: text }),
+    "an unsigned PNG that says c2pa": () =>
+      pngWith({
+        name: "tEXt",
+        data: Buffer.concat([Buffer.from("c2pa\0"), text]),
+      }),
+    "a PNG whose Exif has a wrong checksum": async () => {
+      const bytes = Buffer.from(await pngWith({ name: "eXIf", data: text }));
+      const end = bytes.indexOf(Buffer.from(text)) + text.length;
+      bytes.writeUInt32BE(1, end);
+      return bytes;
+    },
+    "a WebP with an unannounced Exif chunk": async () => {
+      const webp = await image("webp");
+      const size = Buffer.alloc(4);
+      size.writeUInt32LE(text.length);
+      const bytes = Buffer.concat([
+        webp,
+        Buffer.from("EXIF"),
+        size,
+        text,
+        Buffer.alloc(text.length % 2),
+      ]);
+      bytes.writeUInt32LE(bytes.length - 8, 4);
+      return bytes;
+    },
+  } satisfies Record<string, () => Promise<Uint8Array>>;
+  for (const [name, make] of Object.entries(files))
+    it(`leaves out ${name}`, async () => {
+      const dirty = await make();
+      expect(Buffer.from(dirty).includes(secret)).toBe(true);
+      const copy = Buffer.from(await publicPictureCopy(dirty, resize, facts));
+      expect(copy.includes(secret)).toBe(false);
+      const { xmp, exif, width, height } = await sharp(copy).metadata();
+      expect([width, height]).toEqual([64, 48]);
+      expect(exif).toBeUndefined();
+      const mark = new TextDecoder().decode(xmp);
+      expect(mark).toContain("trainedAlgorithmicMedia");
+      expect(mark).toContain(facts.model);
+      expect(mark).not.toMatch(/fungi:prompt|fungi:printId/u);
+    });
+
+  it("carries over nothing the image service leaves in its answer", async () => {
+    const answer = new webp.Image();
+    await answer.load(
+      await sharp(await image("png"))
+        .withExif({ IFD0: { ImageDescription: secret } })
+        .webp()
+        .toBuffer(),
+    );
+    answer.iccp = Buffer.from(secret);
+    const kept = await answer.save(null);
+    expect(kept.toString("latin1").split(secret)).toHaveLength(3);
+    const copy = await publicPictureCopy(
+      await image("png"),
+      () =>
+        Promise.resolve({ bytes: kept, format: "webp", width: 64, height: 48 }),
+      facts,
+    );
+    expect(Buffer.from(copy).includes(secret)).toBe(false);
+  });
+
+  it("answers with an error, never the original, when there is no copy", async () => {
+    const original = await image("png");
+    const answers = [
+      () => Promise.reject(new Error("image service down")),
+      () =>
+        Promise.resolve({
+          bytes: new Uint8Array(original),
+          format: "png" as const,
+          width: 64,
+          height: 48,
+        }),
+    ];
+    for (const answer of answers)
+      await expect(
+        publicPictureCopy(original, answer, facts),
+      ).rejects.toThrow();
+  });
+});
+
+it("reads a picture's size as a viewer shows it", async () => {
+  expect(await mediaSize(await image("png"), "image")).toEqual({
+    width: 64,
+    height: 48,
+  });
+  const turned = await sharp(await image("jpeg"))
+    .withMetadata({ orientation: 6 })
+    .toBuffer();
+  expect(await mediaSize(turned, "image")).toEqual({ width: 48, height: 64 });
+  const clip = await readFile(
+    new URL(
+      "../../../apps/prints/workbench/fixtures/viewer-generation.mp4",
+      import.meta.url,
+    ),
+  );
+  expect(await mediaSize(clip, "video")).toEqual({
+    width: 1280,
+    height: 720,
+  });
+  expect(await mediaSize(new Uint8Array([1, 2, 3]), "image")).toBeNull();
+  expect(await mediaSize(new Uint8Array([1, 2, 3]), "video")).toBeNull();
+});
+
+it("gives up quickly on a file that only starts like a JPEG", async () => {
+  // image-size before 2.1.0 needed quadratic time for such a file.
+  const hostile = new Uint8Array(20 * 1024 * 1024);
+  hostile.set([0xff, 0xd8, 0xff, 0xe0]);
+  expect(await mediaSize(hostile, "image")).toBeNull();
+});
+
+it("reads the size of a picture above the resizer's byte limit from its start", async () => {
+  const large = new Uint8Array(20 * 1024 * 1024);
+  large.set(await image("png"));
+  expect(await mediaSize(large, "image")).toEqual({ width: 64, height: 48 });
 });

@@ -547,15 +547,15 @@ inactivity. `preflightErasure` remains an optional read-only check.
 
 ## Limits
 
-References are bounded to four files and 8 MiB per image. Image-model references
-keep a maximum 512-pixel long edge. Video-model frames and references preserve
-their aspect ratio and are fitted by the short edge to 320 pixels, growing
-smaller inputs when necessary; resolved video references must have a short edge
-of at least 320 pixels. Still-image output and public downloads are bounded to
-32 MiB. Catalog models may impose tighter limits. Video output has its own 64
-MiB provider bound.
+References are bounded to four files and 20 MiB per image. Image-model
+references keep a maximum 512-pixel long edge. Video-model frames and references
+preserve their aspect ratio and are fitted by the short edge to 320 pixels,
+growing smaller inputs when necessary; resolved video references must have a
+short edge of at least 320 pixels. Still-image output and public downloads are
+bounded to 32 MiB. Catalog models may impose tighter limits. Video output has
+its own 64 MiB provider bound.
 
-The 8 MiB reference budget also applies after transformation: extreme panoramas
+The 20 MiB reference budget also applies after transformation: extreme panoramas
 can still exceed the encoded-byte budget, even though video references have no
 512-pixel long-edge cap. Celld Hub reference fitting requires a
 [paired Hub and edge release](../../services/hub-edge/README.md#paired-hub-and-edge-release);

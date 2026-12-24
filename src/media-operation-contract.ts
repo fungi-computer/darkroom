@@ -53,6 +53,8 @@ export type MediaMetering = Readonly<{
       units: number;
       /** No video arrived: unknown supplier charge, or an attributable uncharged refusal/unsent call. */
       failedVideo?: "unknown" | "uncharged";
+      /** The provider answered with something unusable: nothing is charged, but a host's own spending limit still counts the work. */
+      unusable?: true;
       /** A person stopped unfinished work; the host retains verified usage billing. */
       cancelled?: true;
     }>,

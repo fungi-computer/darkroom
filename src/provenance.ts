@@ -4,6 +4,7 @@ import { replacePngXmp } from "./provenance-png.js";
 import { replaceJpegXmp } from "./provenance-jpeg.js";
 import { hasC2paSignature } from "./provenance-signed.js";
 import type { ImageFormat } from "./index.js";
+import type { ImageResizer } from "./preview-response.js";
 import { reportCatchFailure } from "./failure.js";
 
 /** Public file facts only; actor, namespace, billing and reference paths stay private. */
@@ -31,7 +32,10 @@ export type ProvenanceEmbedResult =
 
 // The XMP builder and WebP muxer load on the first embed: a Worker that hosts
 // this module never pays to evaluate them at startup.
-async function packet(facts: ProvenanceFacts): Promise<string> {
+async function packet(
+  facts: Omit<ProvenanceFacts, "printId"> &
+    Readonly<{ printId: string | null }>,
+): Promise<string> {
   const { create } = await import("xmlbuilder2");
   const document = create({ invalidCharReplacement: "�" });
   const description = document
@@ -50,7 +54,8 @@ async function packet(facts: ProvenanceFacts): Promise<string> {
     .txt(
       "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
     );
-  description.ele("fungi:printId").txt(facts.printId);
+  if (facts.printId !== null)
+    description.ele("fungi:printId").txt(facts.printId);
   description.ele("fungi:model").txt(facts.model);
   if (facts.prompt !== null) description.ele("fungi:prompt").txt(facts.prompt);
   return document.end({ headless: true });
@@ -61,6 +66,41 @@ async function embedWebp(bytes: Uint8Array, xmp: string): Promise<Uint8Array> {
   const image = new webp.Image();
   await image.load(NodeBuffer.from(bytes));
   image.xmp = NodeBuffer.from(xmp, "utf8");
+  return image.save(null);
+}
+
+/** Largest side of a picture's public copy, the resizer's own limit. */
+const PUBLIC_COPY_SIDE = 4096;
+
+/**
+ * A picture for a page that hides its prompt. Suppliers may write the prompt
+ * anywhere in a file, so nothing of the original file is kept: the image
+ * service decodes its pixels and encodes them again as WebP, and the muxer
+ * writes only that image and our own AI mark (IPTC's digital source type). A
+ * supplier's signature cannot cover new bytes, so the mark takes its place.
+ * Throws when there is no such copy; the original is never the answer.
+ */
+export async function publicPictureCopy(
+  bytes: Uint8Array,
+  resize: ImageResizer,
+  facts: Readonly<{ model: string; createdAt: number }>,
+): Promise<Uint8Array> {
+  const copy = await resize(bytes, {
+    width: PUBLIC_COPY_SIDE,
+    quality: 90,
+    format: "webp",
+  });
+  const { default: webp } = await import("node-webpmux");
+  const image = new webp.Image();
+  // Reads WebP only, so an answer in another format is refused here.
+  await image.load(NodeBuffer.from(copy.bytes));
+  image.exif = undefined;
+  // A colour profile holds free text as well; without one, a viewer takes sRGB.
+  image.iccp = undefined;
+  image.xmp = NodeBuffer.from(
+    await packet({ ...facts, printId: null, prompt: null }),
+    "utf8",
+  );
   return image.save(null);
 }
 
