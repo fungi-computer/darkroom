@@ -218,8 +218,14 @@ describe("daily media limit", () => {
 });
 
 it.each([
-  ["admit", "Couldn't check today's spending limit. Try again."],
-  ["settle", "Couldn't record this generation's spending. Retry this request."],
+  [
+    "admit",
+    "Today's spending limit couldn't be checked, so nothing was made. Try again.",
+  ],
+  [
+    "settle",
+    "This couldn't be added to today's spending. Retry this request; that won't charge twice.",
+  ],
 ] as const)(
   "names a daily meter %s RPC failure without exposing its private cause",
   async (operation, message) => {

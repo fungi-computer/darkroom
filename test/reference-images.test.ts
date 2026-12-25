@@ -28,7 +28,10 @@ const pixelImages: MediaImagePort = {
     const bytes = await new Response(input).arrayBuffer();
     const info = await sharp(bytes).metadata();
     return {
-      format: info.format === "webp" ? "image/webp" : "image/png",
+      format:
+        info.format === "webp" || info.format === "jpeg"
+          ? `image/${info.format}`
+          : "image/png",
       width: info.width,
       height: info.height,
       fileSize: bytes.byteLength,
@@ -471,5 +474,75 @@ describe("private App image previews", () => {
     await expect(
       fit(new TextEncoder().encode("not an image"), { width: 512 }),
     ).rejects.toThrow("not a supported image");
+  });
+});
+
+/** The largest image a Files read returns to the model. */
+const maximumImageBytes = 512 * 1_024;
+
+/** A Retina screenshot as macOS writes it: 16:10 at 2x, Display P3, detailed. */
+async function retinaScreenshot(): Promise<Uint8Array> {
+  const width = 3456;
+  const height = 2234;
+  const pixels = Buffer.alloc(width * height * 3, 0xf2);
+  // Blocks of "text" everywhere, so the file is screenshot-sized, not trivial.
+  let seed = 1;
+  for (let at = 0; at < pixels.length; at += 3) {
+    seed = (seed * 48_271) % 2_147_483_647;
+    if (seed % 9 === 0) pixels.fill(seed % 200, at, at + 3);
+  }
+  return new Uint8Array(
+    await sharp(pixels, { raw: { width, height, channels: 3 } })
+      .withIccProfile("p3")
+      .png()
+      .toBuffer(),
+  );
+}
+
+describe("viewing a large Mac screenshot", () => {
+  it("re-encodes a Retina PNG under the read limit to a picture that decodes", async () => {
+    const screenshot = await retinaScreenshot();
+    expect(screenshot.byteLength).toBeGreaterThan(maximumImageBytes);
+    const fitted = await createImagesViewFitter(pixelImages)(screenshot, 1024);
+    expect(fitted).toMatchObject({ format: "jpeg", width: 1024, height: 662 });
+    expect(fitted.bytes.byteLength).toBeLessThan(maximumImageBytes);
+    const { info } = await sharp(fitted.bytes)
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    expect(info).toMatchObject({ width: 1024, height: 662 });
+  });
+
+  /** The binding's failure on some macOS PNGs: it reads them, not as JPEG. */
+  const refusingJpeg = (also?: "everything"): MediaImagePort => ({
+    info: (stream) => pixelImages.info(stream),
+    input: (input) => ({
+      transform: (options) => ({
+        output: (encoding) =>
+          also !== undefined || encoding.format === "image/jpeg"
+            ? Promise.reject(
+                new Error("unsupported JPEG feature: subsampling ratio (2013)"),
+              )
+            : pixelImages.input(input).transform(options).output(encoding),
+      }),
+    }),
+  });
+
+  it("keeps the PNG's own format when Images cannot write it as JPEG", async () => {
+    const screenshot = await retinaScreenshot();
+    const fitted = await createImagesViewFitter(refusingJpeg())(
+      screenshot,
+      512,
+    );
+    expect(fitted).toMatchObject({ format: "png", width: 512 });
+  });
+
+  it("names a re-encode that fails both ways", async () => {
+    const screenshot = await retinaScreenshot();
+    await expect(
+      createImagesViewFitter(refusingJpeg("everything"))(screenshot, 512),
+    ).rejects.toMatchObject({
+      name: "MediaSettingsError",
+      message: "Cloudflare Images could not re-encode this png picture",
+    });
   });
 });

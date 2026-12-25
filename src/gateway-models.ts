@@ -148,6 +148,19 @@ function gptImageReferenceTokens(
 const sizeOf = (settings: MediaGenerationSettings) =>
   `${String(settings.width)}x${String(settings.height)}`;
 
+/**
+ * Whether a quote must look at the reference pictures: their size is part of
+ * the price, or a transform refuses a source it cannot take. Every other
+ * gateway model costs the same whatever the pictures are.
+ */
+export function quoteNeedsReferences(id: string): boolean {
+  return (
+    !isGatewayModel(id) ||
+    id === "openai/gpt-image-2" ||
+    getGatewayModel(id)?.transform != null
+  );
+}
+
 /** Milliunits (1 cent = 1,000) of provider cost, rounded up. */
 export function estimateGatewayMilliunits(
   settings: MediaGenerationSettings,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   MediaSettingsError,
   validateMediaGenerationSettings,
@@ -67,6 +67,76 @@ describe("quoteMediaGeneration", () => {
     );
     expect(quote.providerCostMilliunits).toBeGreaterThan(
       bare.providerCostMilliunits,
+    );
+  });
+
+  it("leaves the pictures alone when the price is the same with any of them", async () => {
+    const read = vi.fn(() => Promise.resolve(png(1280, 720)));
+    const raw = {
+      model: "bytedance/seedance-2.0",
+      prompt: "fern fronds unfurling",
+      width: 1280,
+      height: 720,
+      durationSeconds: 5,
+      references: ["a", "b", "c", "d"].map((name) => ({
+        path: `/refs/${name}.png`,
+        computerId: "c",
+        role: "reference" as const,
+      })),
+    };
+    const quote = await quoteMediaGeneration(raw, { read });
+    const settings = validateMediaGenerationSettings(raw);
+    expect(quote.providerCostMilliunits).toBe(
+      estimate(
+        settings,
+        raw.references.map(() => png(1280, 720)),
+      ),
+    );
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("still looks at the source of an upscale, which it may refuse", async () => {
+    await expect(
+      quoteMediaGeneration(
+        {
+          model: "pruna/p-image-upscale",
+          prompt: "Upscale",
+          targetMegapixels: 4,
+          references: [{ path: "/refs/large.png", computerId: "c" }],
+        },
+        { read: () => Promise.resolve(png(2001, 2000)) },
+      ),
+    ).rejects.toThrow("already 4.0 megapixels");
+  });
+
+  it("reads two pictures at a time and prices them in their own order", async () => {
+    let now = 0;
+    let most = 0;
+    const raw = {
+      model: "openai/gpt-image-2",
+      prompt: "a seed catalogue cover",
+      width: 1024,
+      height: 1024,
+      references: ["a", "b", "c", "d"].map((name) => ({
+        path: `/refs/${name}.png`,
+        computerId: "c",
+      })),
+    };
+    const quote = await quoteMediaGeneration(raw, {
+      read: async () => {
+        now += 1;
+        most = Math.max(most, now);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        now -= 1;
+        return png(1024, 1024);
+      },
+    });
+    expect(most).toBe(2);
+    expect(quote.providerCostMilliunits).toBe(
+      estimate(
+        validateMediaGenerationSettings(raw),
+        raw.references.map(() => png(1024, 1024)),
+      ),
     );
   });
 

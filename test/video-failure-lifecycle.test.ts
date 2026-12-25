@@ -153,6 +153,11 @@ describe("background video diagnostic contract", () => {
           stage: failureKind === "download" ? "normalization" : "provider",
         });
         expect(browserFailure?.provider).toEqual(diagnostic);
+        // A video's supplier charge is unknown, so nothing calls it free.
+        if (failureKind === "safety")
+          expect(browserFailure?.reason).toBe("media_refused_maybe_charged");
+        if (failureKind === "download")
+          expect(browserFailure?.reason).toBe("media_output_unusable");
         if (gatewayMissing) {
           expect(browserFailure?.error).toBe(
             failureKind === "gateway-oyster"

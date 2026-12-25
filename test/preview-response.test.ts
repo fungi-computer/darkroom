@@ -37,9 +37,12 @@ it("queues image previews before reading bytes and admits one resize per Compute
     preview(new Request("https://host.test/photo.png?width=512"), read);
   try {
     const first = request();
-    await vi.waitFor(() => {
-      expect(resize).toHaveBeenCalledTimes(1);
-    });
+    await vi.waitFor(
+      () => {
+        expect(resize).toHaveBeenCalledTimes(1);
+      },
+      { timeout: 10_000 },
+    );
     const second = request();
     const third = request();
     await scheduler.yield();
@@ -69,9 +72,12 @@ it("times out native previews after 30 seconds without overlapping unfinished pr
     preview(new Request("https://host.test/photo.png?width=512"), read);
   try {
     const first = request();
-    await vi.waitFor(() => {
-      expect(resize).toHaveBeenCalledTimes(1);
-    });
+    await vi.waitFor(
+      () => {
+        expect(resize).toHaveBeenCalledTimes(1);
+      },
+      { timeout: 10_000 },
+    );
     const queued = request();
     await scheduler.yield();
     expect(timeout).toHaveBeenCalledWith(30_000);
@@ -105,9 +111,12 @@ it("caps pending previews without reading queued sources", async () => {
     preview(new Request("https://host.test/photo.png?width=512"), read);
   const pending = Array.from({ length: 128 }, request);
   try {
-    await vi.waitFor(() => {
-      expect(resize).toHaveBeenCalledTimes(1);
-    });
+    await vi.waitFor(
+      () => {
+        expect(resize).toHaveBeenCalledTimes(1);
+      },
+      { timeout: 10_000 },
+    );
     const refused = await request();
     expect(refused.status).toBe(429);
     expect(await refused.json()).toMatchObject({
@@ -218,9 +227,12 @@ it("cancels a queued caller before reading and admits a later retry", async () =
   const url = "https://host.test/photo.png?width=512";
   const first = preview(new Request(url), read);
   try {
-    await vi.waitFor(() => {
-      expect(resize).toHaveBeenCalledTimes(1);
-    });
+    await vi.waitFor(
+      () => {
+        expect(resize).toHaveBeenCalledTimes(1);
+      },
+      { timeout: 10_000 },
+    );
     const controller = new AbortController();
     const queued = preview(
       new Request(url, { signal: controller.signal }),

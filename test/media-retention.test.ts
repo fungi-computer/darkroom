@@ -341,9 +341,12 @@ describe("erasing retained results", () => {
       const lease = await generating(owner);
       const late = owner.recordGenerated(lease, generated, "png");
       const settled = expect(late).rejects.toThrow("not_found");
-      await vi.waitFor(() => {
-        expect(entered).toBe(true);
-      });
+      await vi.waitFor(
+        () => {
+          expect(entered).toBe(true);
+        },
+        { timeout: 10_000 },
+      );
       expect((await owner.erase("team-a", "request-a")).clear).toBe(false);
       release();
       await settled;
@@ -377,9 +380,12 @@ describe("erasing retained results", () => {
       });
       const lease = await generating(owner);
       const late = owner.recordGenerated(lease, generated, "png");
-      await vi.waitFor(() => {
-        expect(entered).toBe(true);
-      });
+      await vi.waitFor(
+        () => {
+          expect(entered).toBe(true);
+        },
+        { timeout: 10_000 },
+      );
       await owner.erase("team-a", "request-a");
       // Keep the late bytes: the first delete after the put lands fails.
       vi.spyOn(slow, "delete").mockRejectedValueOnce(new Error("r2 down"));

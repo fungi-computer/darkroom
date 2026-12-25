@@ -572,7 +572,8 @@ admit(...input):
 ```
 
 Capture immutable host identity and input, replaying exact requests and refusing
-changed input.
+changed input. `pending` says the same request is still being worked on, so its
+caller has nothing to do yet.
 
 ###### Parameters
 
@@ -1231,9 +1232,11 @@ output so its metadata describes the bytes actually sent.
 function createImagesViewFitter(images): ImageViewFitter;
 ```
 
-Fit one image for a model to look at on the Images binding: always re-encode it
-as JPEG (quality 80), scaled down within `maxDimension`, and decode the output
-so its metadata describes the bytes actually returned.
+Fit one image for a model to look at on the Images binding: re-encode it as JPEG
+(quality 80), scaled down within `maxDimension`, and decode the output so its
+metadata describes the bytes actually returned. The binding has failed to write
+some macOS PNGs (Display P3) as JPEG while reading them fine, so a picture it
+cannot write as JPEG keeps its own format.
 
 #### Parameters
 

@@ -98,6 +98,9 @@ export function executeMediaOperation(input: MediaExecution) {
     );
     if (admission.kind === "conflict") return { kind: "conflict" as const };
     if (admission.kind === "erased") return { kind: "interrupted" as const };
+    // Someone else is on it: nothing is written now, so the folder is not asked.
+    // The call that saves the result asks for it again.
+    if (admission.kind === "pending") return { kind: "pending" as const };
     yield* call(input.destination.authorize, "destination-authorization");
     const operationId = admission.operation.operationId;
     const settings =

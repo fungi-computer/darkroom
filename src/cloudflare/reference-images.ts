@@ -155,9 +155,11 @@ export function createImagesReferenceFitter(
 }
 
 /**
- * Fit one image for a model to look at on the Images binding: always
- * re-encode it as JPEG (quality 80), scaled down within `maxDimension`, and
- * decode the output so its metadata describes the bytes actually returned.
+ * Fit one image for a model to look at on the Images binding: re-encode it as
+ * JPEG (quality 80), scaled down within `maxDimension`, and decode the output
+ * so its metadata describes the bytes actually returned. The binding has
+ * failed to write some macOS PNGs (Display P3) as JPEG while reading them
+ * fine, so a picture it cannot write as JPEG keeps its own format.
  */
 export function createImagesViewFitter(
   images: MediaImagePort,
@@ -166,8 +168,9 @@ export function createImagesViewFitter(
     const bound = viewDimensionSchema.safeParse(maxDimension);
     if (!bound.success)
       throw new MediaSettingsError("view dimension is out of bounds");
+    let source: z.output<typeof metadata>;
     try {
-      metadata.parse(await images.info(stream(input)));
+      source = metadata.parse(await images.info(stream(input)));
     } catch (cause) {
       // Other Images failure detail is never surfaced.
       throw (
@@ -175,18 +178,39 @@ export function createImagesViewFitter(
         new MediaSettingsError("image is not a supported image")
       );
     }
-    const output = await images
-      .input(stream(input))
-      .transform({
-        width: bound.data,
-        height: bound.data,
-        fit: "scale-down",
-      })
-      .output({
-        format: "image/jpeg",
-        quality: VIEW_JPEG_QUALITY,
+    const encode = async (
+      format: "image/png" | "image/jpeg" | "image/webp",
+    ) => {
+      const output = await images
+        .input(stream(input))
+        .transform({
+          width: bound.data,
+          height: bound.data,
+          fit: "scale-down",
+        })
+        .output(
+          format === "image/png"
+            ? { format }
+            : { format, quality: VIEW_JPEG_QUALITY },
+        );
+      return new Uint8Array(await output.response().arrayBuffer());
+    };
+    const failed = (cause: unknown) =>
+      legacyBillingRefusal(cause) ??
+      new MediaSettingsError(
+        `Cloudflare Images could not re-encode this ${formats[source.format]} picture`,
+        { cause },
+      );
+    const bytes = await encode("image/jpeg").catch((cause: unknown) => {
+      if (source.format === "image/jpeg" || legacyBillingRefusal(cause))
+        throw failed(cause);
+      console.warn("Images could not write this picture as JPEG", cause);
+      return encode(
+        source.format === "image/webp" ? "image/webp" : "image/png",
+      ).catch((again: unknown) => {
+        throw failed(again);
       });
-    const bytes = new Uint8Array(await output.response().arrayBuffer());
+    });
     if (bytes.byteLength === 0 || bytes.byteLength > MAX_REFERENCE_BYTES)
       throw new MediaSettingsError("image exceeds the byte limit");
     const info = metadata.parse(await images.info(stream(bytes)));

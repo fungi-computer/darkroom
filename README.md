@@ -403,24 +403,18 @@ Provider facts use Agar's canonical Media grammar: an allowlisted error category
 and bounded numeric code, or `result_download` and a native HTTP status. The
 provider boundary classifies code `2021` as the optional, closed
 `provider.reason: "credits_exhausted"`. On 2026-10-27, a real GPT Image 2 call
-from the Prints UI returned
-`AiGatewayError: 2021: Insufficient AI Gateway credits`. The original evidence
-is `~/Botanical-cto/receipts/prints-e2e/REPORT.md:51` ("Follow-up 2"; no charge
-recorded at line 53) and
-`~/Botanical-cto/receipts/prints-e2e/gwfix/results.json` (02:01 local; GPT Image
-2 call at `2026-10-27T01:01:04.296Z`). The error object contained only
-`name: "AiGatewayError"` and `message: "2021: Insufficient AI Gateway credits"`;
-no HTTP status was recorded. This is observed provider wording from a real UI
-call, not a published guarantee that every Cloudflare `2021` means a zero
-balance. Apps consume the typed reason without interpreting provider numbers or
-public error prose, and should direct the owner to check AI Gateway credits and
-billing rather than infer the account balance. It is separate from the host's
-`INSUFFICIENT_CREDIT` Team billing refusal. The durable owner retains those
-facts through interruption and replay, including safety refusals, without
-retaining the original error message or cause in the failure record. A terminal
-provider failure never redispatches the paid attempt. The fresh pre-release
-schema replaces the safety-only refusal table; old preview stores require an
-explicit host reset, not an automatic migration or dual reader.
+returned `AiGatewayError: 2021: Insufficient AI Gateway credits`, with no HTTP
+status. This is observed provider wording, not a published guarantee that every
+Cloudflare `2021` means a zero balance. Apps consume the typed reason without
+interpreting provider numbers or public error prose, and should direct the owner
+to check AI Gateway credits and billing rather than infer the account balance.
+It is separate from the host's `INSUFFICIENT_CREDIT` Team billing refusal. The
+durable owner retains those facts through interruption and replay, including
+safety refusals, without retaining the original error message or cause in the
+failure record. A terminal provider failure never redispatches the paid attempt.
+The fresh pre-release schema replaces the safety-only refusal table; old preview
+stores require an explicit host reset, not an automatic migration or dual
+reader.
 
 See the [generated API](docs/api/README.md) for signatures and host ports. The
 Cloudflare entry needs the native Workers type declarations in a TypeScript
@@ -557,10 +551,7 @@ its own 64 MiB provider bound.
 
 The 20 MiB reference budget also applies after transformation: extreme panoramas
 can still exceed the encoded-byte budget, even though video references have no
-512-pixel long-edge cap. Celld Hub reference fitting requires a
-[paired Hub and edge release](../../services/hub-edge/README.md#paired-hub-and-edge-release);
-the linked section includes the draft Fungi 0.7.1 release note and mixed-version
-failure window.
+512-pixel long-edge cap.
 
 Private-provenance export supports PNG, JPEG and WebP. GIF without XMP remains
 index-only. Signed, malformed and unsupported images return a typed refusal. The
@@ -661,14 +652,14 @@ supported 4k input. Video/audio references and undocumented options are refused,
 never silently dropped. Seedance frames and references become data URIs; Veo's
 `image_input` is plain base64; MiniMax H3 Max's are data URIs inside a
 multimodal `content[]` array (`{type: "image_url", image_url: {url}, role}`),
-alongside the leading `{type: "text", text: prompt}` entry — a different
-provider body than Seedance or Veo's flat `prompt`/`image` fields, documented
-only by the raw request/response JSON schemas the Cloudflare page links, not its
-prose parameter list. MiniMax H3 Max also sends its resolution selector
-uppercase (`480P`/`768P`) where every other model sends it lowercase. Every
-admitted image is translated, preserving its role. All successful responses use
-the existing bounded HTTPS MP4 fetch and retention path (64 MiB maximum).
-Seedance and Veo answer with the Unified gateway's normalized
+alongside the leading `{type: "text", text: prompt}` entry, a different provider
+body than Seedance or Veo's flat `prompt`/`image` fields, documented only by the
+raw request/response JSON schemas the Cloudflare page links, not its prose
+parameter list. MiniMax H3 Max also sends its resolution selector uppercase
+(`480P`/`768P`) where every other model sends it lowercase. Every admitted image
+is translated, preserving its role. All successful responses use the existing
+bounded HTTPS MP4 fetch and retention path (64 MiB maximum). Seedance and Veo
+answer with the Unified gateway's normalized
 `{state: "Completed", result: {video}}`; MiniMax H3 Max instead answers with its
 own documented `{task: {status, content: {url}}}` wrapper, decoded separately
 and treated as failed unless `status` is exactly `"succeeded"`. The provider
@@ -702,9 +693,9 @@ The catalog carries `elevenlabs/eleven-multilingual-v2` (the default voice
 model), `elevenlabs/eleven-v3` and `elevenlabs/music-v2`, each with
 `kind: "audio"` and an `audio` block; every bound and rate comes from the
 model's page under `https://developers.cloudflare.com/ai/models/elevenlabs/`.
-Cloudflare offers no sound-effects model and no voice listing, so the only voice
-is the one its pages list (`JBFqnCBsd6RMkjVDRZzb`), and sound effects, custom
-voices and cloned voices are not offered.
+Both speech models offer the twelve [preset voices](#saved-preset-voices);
+`JBFqnCBsd6RMkjVDRZzb` is the default. Cloudflare offers no sound-effects model,
+and sound effects, custom voices and cloned voices are not offered.
 
 Speech takes `prompt` (the spoken text, up to 10,000 characters) and an optional
 catalog `voice`; music takes `prompt` and `durationSeconds` from 3 through 600
@@ -736,10 +727,11 @@ Clips reach the provider as `data:audio/...;base64,...` entries in
 alarm like reference images, and are deleted after dispatch. A host that gives
 no `readAudioReference` lists `audioReferences: null`. Standalone Oyster reads
 clips from the Computer workspace; the Hub Agent host does not read audio
-references yet. Parsing pulls in music-metadata, which reads Node built-ins, so
-a Worker that runs the Media service needs the `nodejs_compat` flag (the Hub and
-Oyster deploy configs set it). The hub-edge provider path only forwards clips
-and MP3 output, and does not load the parser.
+references yet. The parser loads with the first clip, not when a Worker starts.
+Parsing pulls in music-metadata, which reads Node built-ins, so a Worker that
+runs the Media service needs the `nodejs_compat` flag (the Hub and Oyster deploy
+configs set it). The hub-edge provider path only forwards clips and MP3 output,
+and does not load the parser.
 
 ### App MEDIA binding
 

@@ -551,7 +551,8 @@ admit(
 ```
 
 Capture immutable host identity and input, replaying exact requests and refusing
-changed input.
+changed input. `pending` says the same request is still being worked on, so its
+caller has nothing to do yet.
 
 ###### Parameters
 
@@ -2363,6 +2364,7 @@ type MediaServiceHost = Readonly<{
   }>;
   embedPrompt?: boolean;
   gatewayUnavailableHelp?: string;
+  ownerPaysModel?: boolean;
   onFailure?: (error) => Response | undefined;
 }> &
   | Readonly<{
@@ -3596,10 +3598,11 @@ function quoteMediaGeneration(
 >;
 ```
 
-Quote one exact request: the same settings validation, reference reads,
-estimator and billing units a generation uses at admission, run without
-dispatching anything. A host applies its billing policy to this per unit, the
-way its metering does, so the number matches the charge.
+Quote one exact request: the same settings validation, estimator and billing
+units a generation uses at admission, run without dispatching anything. The
+reference pictures are read only when the quote depends on them; making the
+media reads and checks them all. A host applies its billing policy to this per
+unit, the way its metering does, so the number matches the charge.
 
 #### Parameters
 

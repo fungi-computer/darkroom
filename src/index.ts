@@ -3,6 +3,7 @@ export { GATEWAY_VIDEO_MAX_BYTES } from "./gateway-wire.js";
 import { readResponseBytes } from "./preview-response.js";
 import { voiceRefSchema } from "./voice-operations.js";
 export { voiceSchema, voiceRefSchema, type Voice } from "./voice-operations.js";
+import * as Effect from "effect/Effect";
 import * as z from "zod";
 import { MediaSettingsError } from "./settings-error.js";
 import { reportCatchFailure } from "./failure.js";
@@ -1015,6 +1016,9 @@ function checkTransformSource(
     );
 }
 
+/** Each picture may be 20 MiB before it is fitted, so only two are held unfitted. */
+const referenceReadsAtOnce = 2;
+
 /** Resolve only provider-accepted references through the caller's reader. */
 export const resolveMediaReferences = async (
   settings: MediaGenerationSettings,
@@ -1028,9 +1032,8 @@ export const resolveMediaReferences = async (
     throw new MediaSettingsError(
       `${model.id} accepts at most ${String(model.input.maxReferences)} reference images`,
     );
-  const resolved: MediaReferenceBytes[] = [];
   let totalBytes = 0;
-  for (const reference of references) {
+  const resolve = async (reference: (typeof references)[number]) => {
     const image = await reader.read(reference, settings.model);
     if (
       !imageFormats.has(image.format) ||
@@ -1058,9 +1061,21 @@ export const resolveMediaReferences = async (
       throw new MediaSettingsError(
         "reference images exceed the total request size limit",
       );
-    resolved.push(Object.freeze({ ...image }));
-  }
-  return Object.freeze(resolved);
+    return Object.freeze({ ...image });
+  };
+  return Object.freeze(
+    await Effect.runPromise(
+      Effect.forEach(
+        references,
+        (reference) =>
+          Effect.tryPromise({
+            try: () => resolve(reference),
+            catch: (cause) => cause,
+          }),
+        { concurrency: referenceReadsAtOnce },
+      ),
+    ),
+  );
 };
 
 /** Provider JSON image input for models without multipart references. */

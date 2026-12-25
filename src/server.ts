@@ -287,6 +287,11 @@ export type MediaServiceHost = Readonly<{
   embedPrompt?: boolean | undefined;
   /** Owner-facing configuration instructions; omitted uses public hosted-service copy. */
   gatewayUnavailableHelp?: string;
+  /**
+   * The owner's own account is billed for every model run, so nothing here may
+   * say they weren't charged once a model has run.
+   */
+  ownerPaysModel?: boolean;
   /** Translate host authority failures; undefined uses the shared Media failure. */
   onFailure?: (error: MediaExecutionError) => Response | undefined;
 }> &
@@ -343,6 +348,7 @@ type StatedMediaReason = Extract<
   | "media_spending_unrecorded"
   | "media_billing_unavailable"
   | "media_output_unusable"
+  | "media_output_uncharged"
   | "media_output_unretained"
   | "media_operation_unresolved"
   | "media_in_progress"
@@ -400,7 +406,13 @@ function failure(
   refusalMessages?: MediaRefusalMessages,
   gatewayUnavailableHelp = "This is on our side.",
   model?: MediaCatalogueModel,
+  ownerPaysModel = false,
 ): Response {
+  /** A model ran and the customer is proven to owe nothing for it. */
+  const uncharged =
+    !ownerPaysModel &&
+    error instanceof MediaExecutionError &&
+    error.customerCharge === "none";
   if (
     error instanceof MediaExecutionError &&
     error.cause instanceof MediaAssemblyUnavailableError
@@ -427,27 +439,38 @@ function failure(
       { status: policy.status, headers },
     );
   }
-  if (error instanceof MediaSafetyFilterRefusal)
+  if (error instanceof MediaSafetyFilterRefusal) {
+    const reason = uncharged
+      ? "media_refused_uncharged"
+      : "media_refused_maybe_charged";
     return Response.json(
       {
         error: describeAppError(
-          new AppError(error.message, {
+          new AppError(reason, {
             code: "SAFETY_FILTER_REFUSED",
             retryable: false,
+            reason,
           }),
         ).message,
         stage: "provider",
         code: "SAFETY_FILTER_REFUSED",
         retryable: false,
         provider: error.provider,
+        reason,
       },
       { status: 400, headers },
     );
+  }
   if (
     error instanceof MediaExecutionError &&
     error.cause instanceof MediaOutputFormatMismatch
   )
-    return statedFailure("media_format_mismatch", error.stage, false, 503);
+    return statedFailure(
+      uncharged ? "media_format_mismatch" : "media_output_unusable",
+      error.stage,
+      false,
+      503,
+    );
   if (
     error instanceof MediaExecutionError &&
     error.stage === "billing" &&
@@ -491,10 +514,9 @@ function failure(
       },
     );
   if (error.stage === "provider") {
-    const code =
-      error.customerCharge === "none"
-        ? "MEDIA_PROVIDER_FAILURE_UNCHARGED"
-        : "MEDIA_PROVIDER_FAILURE";
+    const code = uncharged
+      ? "MEDIA_PROVIDER_FAILURE_UNCHARGED"
+      : "MEDIA_PROVIDER_FAILURE";
     return Response.json(
       {
         error:
@@ -529,7 +551,9 @@ function failure(
     operation: "media_operation_unresolved",
   } as const satisfies Record<typeof error.stage, StatedMediaReason>;
   return statedFailure(
-    reasons[error.stage],
+    error.stage === "normalization" && uncharged
+      ? "media_output_uncharged"
+      : reasons[error.stage],
     error.stage,
     error.stage !== "normalization",
     503,
@@ -862,6 +886,7 @@ export function createMediaService(host: MediaServiceHost) {
       modelId === undefined
         ? undefined
         : getMediaModel(modelId, host.catalogue),
+      host.ownerPaysModel,
     );
   app.use(
     "/assemble",

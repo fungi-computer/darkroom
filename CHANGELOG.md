@@ -1,5 +1,30 @@
 # @fungi.computer/darkroom
 
+## 0.15.6
+
+### Patch Changes
+
+- Changes since 0.15.5:
+
+  - fix(errors): a blocked copy or a dropped stream is not a page bug
+  - fix(darkroom): keep a picture's own format when it cannot be written as jpeg
+  - perf(darkroom): load the sound parser only when a clip is used
+  - fix(darkroom): write the API pages again
+  - fix(darkroom): correct the voice list and drop internal notes
+  - fix(darkroom): give six waits in the published tests a written limit
+  - perf(darkroom): price and wait for media without needless trips
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.52.0
+  - @fungi.computer/cairn@0.1.3
+  - @fungi.computer/puffball@0.29.0
+  - @fungi.computer/veil@0.16.0
+  - @fungi.computer/watchdog@0.5.1
+
 ## 0.15.5
 
 ### Patch Changes

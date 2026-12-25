@@ -1,4 +1,4 @@
-import { parseBuffer } from "music-metadata";
+import type { IAudioMetadata } from "music-metadata";
 import {
   getMediaModel,
   mediaModels,
@@ -39,7 +39,9 @@ async function readAudioReference(
     throw new MediaSettingsError(
       "audio reference is unavailable or exceeds the byte limit",
     );
-  let metadata: Awaited<ReturnType<typeof parseBuffer>>;
+  // Hosts evaluate their static imports at startup, and few start with a clip.
+  const { parseBuffer } = await import("music-metadata");
+  let metadata: IAudioMetadata;
   try {
     metadata = await parseBuffer(bytes, undefined, { duration: true });
   } catch (cause) {

@@ -98,6 +98,7 @@ const mediaFailureSchema: ZodObject<{
      | "starting"
      | "permissions_updating"
      | "git_unavailable"
+     | "database_unavailable"
      | "request_too_large"
      | "not_offered"
      | "internal"
@@ -107,6 +108,7 @@ const mediaFailureSchema: ZodObject<{
      | "app_rail_unconfigured"
      | "app_call_target_unavailable"
      | "app_call_target_ambiguous"
+     | "app_hand_off_refused"
      | "host_unsupported"
      | "app_configuration_failed"
      | "capability_denied"
@@ -124,6 +126,7 @@ const mediaFailureSchema: ZodObject<{
      | "invalid_argument"
      | "media_provider_failure"
      | "media_provider_failure_uncharged"
+     | "method_refused"
      | "protocol"
      | "safety_filter_refused"
      | "selection_changed"
@@ -151,6 +154,7 @@ const mediaFailureSchema: ZodObject<{
      | "bazaar_listing_changed"
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
+     | "bazaar_checkout_unconfirmed"
      | "bazaar_payment_checking"
      | "bazaar_seller_not_ready"
      | "bazaar_payment_unavailable"
@@ -165,6 +169,9 @@ const mediaFailureSchema: ZodObject<{
      | "media_spending_unrecorded"
      | "media_billing_unavailable"
      | "media_output_unusable"
+     | "media_output_uncharged"
+     | "media_refused_uncharged"
+     | "media_refused_maybe_charged"
      | "media_output_unretained"
      | "media_operation_unresolved"
      | "media_in_progress"
@@ -192,6 +199,7 @@ const mediaFailureSchema: ZodObject<{
      | "starting"
      | "permissions_updating"
      | "git_unavailable"
+     | "database_unavailable"
      | "request_too_large"
      | "not_offered"
      | "internal"
@@ -201,6 +209,7 @@ const mediaFailureSchema: ZodObject<{
      | "app_rail_unconfigured"
      | "app_call_target_unavailable"
      | "app_call_target_ambiguous"
+     | "app_hand_off_refused"
      | "host_unsupported"
      | "app_configuration_failed"
      | "capability_denied"
@@ -218,6 +227,7 @@ const mediaFailureSchema: ZodObject<{
      | "invalid_argument"
      | "media_provider_failure"
      | "media_provider_failure_uncharged"
+     | "method_refused"
      | "protocol"
      | "safety_filter_refused"
      | "selection_changed"
@@ -245,6 +255,7 @@ const mediaFailureSchema: ZodObject<{
      | "bazaar_listing_changed"
      | "bazaar_subscription_exists"
      | "bazaar_checkout_open"
+     | "bazaar_checkout_unconfirmed"
      | "bazaar_payment_checking"
      | "bazaar_seller_not_ready"
      | "bazaar_payment_unavailable"
@@ -259,6 +270,9 @@ const mediaFailureSchema: ZodObject<{
      | "media_spending_unrecorded"
      | "media_billing_unavailable"
      | "media_output_unusable"
+     | "media_output_uncharged"
+     | "media_refused_uncharged"
+     | "media_refused_maybe_charged"
      | "media_output_unretained"
      | "media_operation_unresolved"
      | "media_in_progress"
@@ -327,6 +341,7 @@ function readMediaFailure(
     | "starting"
     | "permissions_updating"
     | "git_unavailable"
+    | "database_unavailable"
     | "request_too_large"
     | "not_offered"
     | "internal"
@@ -336,6 +351,7 @@ function readMediaFailure(
     | "app_rail_unconfigured"
     | "app_call_target_unavailable"
     | "app_call_target_ambiguous"
+    | "app_hand_off_refused"
     | "host_unsupported"
     | "app_configuration_failed"
     | "capability_denied"
@@ -353,6 +369,7 @@ function readMediaFailure(
     | "invalid_argument"
     | "media_provider_failure"
     | "media_provider_failure_uncharged"
+    | "method_refused"
     | "protocol"
     | "safety_filter_refused"
     | "selection_changed"
@@ -380,6 +397,7 @@ function readMediaFailure(
     | "bazaar_listing_changed"
     | "bazaar_subscription_exists"
     | "bazaar_checkout_open"
+    | "bazaar_checkout_unconfirmed"
     | "bazaar_payment_checking"
     | "bazaar_seller_not_ready"
     | "bazaar_payment_unavailable"
@@ -394,6 +412,9 @@ function readMediaFailure(
     | "media_spending_unrecorded"
     | "media_billing_unavailable"
     | "media_output_unusable"
+    | "media_output_uncharged"
+    | "media_refused_uncharged"
+    | "media_refused_maybe_charged"
     | "media_output_unretained"
     | "media_operation_unresolved"
     | "media_in_progress"
@@ -427,16 +448,17 @@ Read and decode one Media host failure at the browser HTTP boundary.
 \| `"artifact_unavailable"` \| `"disabled"` \| `"timed_out"` \|
 `"permission_changed"` \| `"read_only"` \| `"binding_reply_invalid"` \|
 `"backend_error"` \| `"free_storage_full"` \| `"restoring"` \| `"starting"` \|
-`"permissions_updating"` \| `"git_unavailable"` \| `"request_too_large"` \|
-`"not_offered"` \| `"internal"` \| `"invalid_principal"` \| `"wrong_team"` \|
-`"actor_not_allowed"` \| `"app_rail_unconfigured"` \|
-`"app_call_target_unavailable"` \| `"app_call_target_ambiguous"` \|
+`"permissions_updating"` \| `"git_unavailable"` \| `"database_unavailable"` \|
+`"request_too_large"` \| `"not_offered"` \| `"internal"` \|
+`"invalid_principal"` \| `"wrong_team"` \| `"actor_not_allowed"` \|
+`"app_rail_unconfigured"` \| `"app_call_target_unavailable"` \|
+`"app_call_target_ambiguous"` \| `"app_hand_off_refused"` \|
 `"host_unsupported"` \| `"app_configuration_failed"` \| `"capability_denied"` \|
 `"command_not_declared"` \| `"delivery_pending"` \| `"delivery_refused"` \|
 `"desktop_observation_limit_reached"` \| `"disconnected"` \| `"file_exists"` \|
 `"file_not_found"` \| `"file_read_only"` \| `"file_too_large"` \| `"identity"`
 \| `"insufficient_credit"` \| `"invalid_argument"` \| `"media_provider_failure"`
-\| `"media_provider_failure_uncharged"` \| `"protocol"` \|
+\| `"media_provider_failure_uncharged"` \| `"method_refused"` \| `"protocol"` \|
 `"safety_filter_refused"` \| `"selection_changed"` \| `"setup_required"` \|
 `"billing_access_denied"` \| `"computer_busy"` \| `"computer_unresponsive"` \|
 `"computer_save_failed"` \| `"computer_stop_failed"` \|
@@ -447,13 +469,15 @@ Read and decode one Media host failure at the browser HTTP boundary.
 `"computer_starting"` \| `"unfunded_capacity_full"` \| `"media_paused"` \|
 `"games_paused"` \| `"bazaar_listing_unavailable"` \| `"bazaar_listing_changed"`
 \| `"bazaar_subscription_exists"` \| `"bazaar_checkout_open"` \|
-`"bazaar_payment_checking"` \| `"bazaar_seller_not_ready"` \|
-`"bazaar_payment_unavailable"` \| `"bazaar_payouts_unavailable"` \|
-`"bazaar_owner_required"` \| `"media_composition_unavailable"` \|
-`"media_format_mismatch"` \| `"media_permission_unchecked"` \|
-`"media_save_failed"` \| `"media_estimate_failed"` \|
-`"media_spending_unchecked"` \| `"media_spending_unrecorded"` \|
-`"media_billing_unavailable"` \| `"media_output_unusable"` \|
+`"bazaar_checkout_unconfirmed"` \| `"bazaar_payment_checking"` \|
+`"bazaar_seller_not_ready"` \| `"bazaar_payment_unavailable"` \|
+`"bazaar_payouts_unavailable"` \| `"bazaar_owner_required"` \|
+`"media_composition_unavailable"` \| `"media_format_mismatch"` \|
+`"media_permission_unchecked"` \| `"media_save_failed"` \|
+`"media_estimate_failed"` \| `"media_spending_unchecked"` \|
+`"media_spending_unrecorded"` \| `"media_billing_unavailable"` \|
+`"media_output_unusable"` \| `"media_output_uncharged"` \|
+`"media_refused_uncharged"` \| `"media_refused_maybe_charged"` \|
 `"media_output_unretained"` \| `"media_operation_unresolved"` \|
 `"media_in_progress"` \| `"media_interrupted"`; `ref?`: `string`; \} \| `null`\>
 

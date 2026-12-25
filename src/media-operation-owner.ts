@@ -520,6 +520,19 @@ const outputMime = (format: string) =>
     : format === "mp3"
       ? "audio/mpeg"
       : `image/${format}`;
+/** Finished work keeps its last lease, which then holds nothing. */
+const finished = (state: MediaOperationState): boolean =>
+  state === "written" || state === "succeeded" || state === "interrupted";
+
+/** Whether some call still holds the work of this operation. */
+const leaseHeld = (
+  record: Pick<OperationRecord, "state" | "leaseId" | "leaseExpiresAt">,
+  now: number,
+): boolean =>
+  !finished(record.state) &&
+  record.leaseId !== null &&
+  (record.leaseExpiresAt === null || record.leaseExpiresAt > now);
+
 const operationRowSchema = z.lazy(() =>
   z.object({
     operation_id: z.string(),
@@ -1333,7 +1346,11 @@ export class MediaOperationOwner {
     });
   }
 
-  /** Capture immutable host identity and input, replaying exact requests and refusing changed input. */
+  /**
+   * Capture immutable host identity and input, replaying exact requests and
+   * refusing changed input. `pending` says the same request is still being
+   * worked on, so its caller has nothing to do yet.
+   */
   public admit(
     actorUserId: string,
     coordinatesInput: MediaOperationCoordinates,
@@ -1367,7 +1384,7 @@ export class MediaOperationOwner {
             operation: this.project(prior),
           };
         return {
-          kind: "replayed",
+          kind: leaseHeld(prior, Date.now()) ? "pending" : "replayed",
           operation: this.project(prior),
         };
       }
@@ -1439,10 +1456,7 @@ export class MediaOperationOwner {
           operation: this.project(record),
         };
       const timestamp = Date.now();
-      if (
-        record.leaseId !== null &&
-        (record.leaseExpiresAt === null || record.leaseExpiresAt > timestamp)
-      )
+      if (leaseHeld(record, timestamp))
         return {
           kind: "pending",
           operation: this.project(record),

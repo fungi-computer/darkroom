@@ -200,6 +200,7 @@
     "package/test/audio-assembly.test.ts",
     "package/test/audio-models.test.ts",
     "package/test/audio-references.test.ts",
+    "package/test/charge-sentences.test.ts",
     "package/test/custom-catalogue.test.ts",
     "package/test/daily-media-meter.test.ts",
     "package/test/failure.test.ts",

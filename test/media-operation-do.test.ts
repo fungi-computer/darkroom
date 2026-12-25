@@ -82,6 +82,7 @@ function execute(
   write: (bytes: Uint8Array) => Promise<void>,
   signal?: AbortSignal,
   metering: MediaMetering | "unmetered" = "unmetered",
+  authorize: () => Promise<void> = () => Promise.resolve(),
 ) {
   const execution = {
     operation: owner,
@@ -91,7 +92,7 @@ function execute(
     request,
     metering,
     destination: {
-      authorize: () => Promise.resolve(),
+      authorize,
       write,
       remove: () => Promise.resolve("absent" as const),
     },
@@ -899,6 +900,40 @@ describe("MediaOperationOwner internal durable owner", () => {
       warn.mockRestore();
     });
 
+    it("asks for the folder again before it saves, not while the work goes on", async () => {
+      const test = fixture();
+      const requestId = "media_request_aaaaaaaaaaaaaaaaaaaaa";
+      admit(test.owner, requestId);
+      const working = await claim(test.owner);
+      test.owner.recordEstimate(working.leaseId, 125);
+      await test.owner.recordGenerated(working.leaseId, generatedBytes, "png");
+      const billing = ledger();
+      const run = vi.fn(png);
+      const write = vi.fn(() => Promise.resolve());
+      const folderGone = vi.fn(() => Promise.reject(new Error("no access")));
+      const poll = () =>
+        execute(
+          test.owner,
+          requestId,
+          run,
+          write,
+          undefined,
+          billing.metering,
+          folderGone,
+        );
+      await expect(poll()).resolves.toEqual({ kind: "pending" });
+      expect(folderGone).not.toHaveBeenCalled();
+      test.advance(5 * 60 * 1_000 + 1);
+      await expect(poll()).rejects.toMatchObject({
+        stage: "destination-authorization",
+      });
+      expect(folderGone).toHaveBeenCalledOnce();
+      expect(run).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+      expect(billing.metering.settle).not.toHaveBeenCalled();
+      test.close();
+    });
+
     it("refuses before any provider dispatch and lets the same request retry after funding", async () => {
       const test = fixture();
       const run = vi.fn(png);
@@ -1023,7 +1058,8 @@ describe("MediaOperationOwner internal durable owner", () => {
         status: 400,
         code: "SAFETY_FILTER_REFUSED",
         message:
-          "The model refused this generation. Change the prompt or reference image and send again.",
+          "The model refused this generation, and you weren't charged. Change the prompt or reference image and send again.",
+        reason: "media_refused_uncharged",
       },
       {
         label: "captured output refusal",
@@ -1034,7 +1070,8 @@ describe("MediaOperationOwner internal durable owner", () => {
         status: 400,
         code: "SAFETY_FILTER_REFUSED",
         message:
-          "The model refused this generation. Change the prompt or reference image and send again.",
+          "The model refused this generation, and you weren't charged. Change the prompt or reference image and send again.",
+        reason: "media_refused_uncharged",
       },
       {
         label: "unclassified provider failure",
@@ -1055,6 +1092,7 @@ describe("MediaOperationOwner internal durable owner", () => {
         status,
         code,
         message,
+        reason,
       }) => {
         const test = fixture();
         const billing = ledger();
@@ -1108,6 +1146,7 @@ describe("MediaOperationOwner internal durable owner", () => {
           );
           expect(response.status).toBe(status);
           await expect(readMediaFailure(response)).resolves.toEqual({
+            ...(reason !== undefined && { reason }),
             error: message,
             stage: "provider",
             code,
@@ -1429,7 +1468,8 @@ describe("MediaOperationOwner internal durable owner", () => {
         expect(response.status).toBe(400);
         await expect(readMediaFailure(response)).resolves.toEqual({
           error:
-            "The model refused this generation. Change the prompt or reference image and send again.",
+            "The model refused this generation, and it may still have been charged. Change the prompt or reference image and send again.",
+          reason: "media_refused_maybe_charged",
           stage: "provider",
           code: "SAFETY_FILTER_REFUSED",
           retryable: false,
