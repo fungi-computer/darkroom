@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { generate, type MediaAiPort } from "../src/cloudflare/provider.js";
 import { validateMediaGenerationSettings } from "../src/index.js";
+import { readMediaFailure } from "../src/browser-failure.js";
 import { reportCatchFailure } from "../src/failure.js";
 
 afterEach(() => vi.restoreAllMocks());
@@ -243,3 +244,14 @@ it.each([3030, 3043, 3007, 3008])(
     expect(run).toHaveBeenCalledOnce();
   },
 );
+
+it("keeps a Git outage as the reason a result was not saved", async () => {
+  const outage = {
+    error: "The result could not be saved.",
+    stage: "destination-write",
+    code: "HOST_FAILURE",
+    retryable: true,
+    reason: "git_unavailable",
+  };
+  expect(await readMediaFailure(Response.json(outage))).toEqual(outage);
+});

@@ -38,7 +38,9 @@ Host diagnostic sink; generation errors and retry truth remain transport-owned.
 type MediaFailure = z.output<typeof mediaFailureSchema>;
 ```
 
-Sanitized Media failure carried from the authenticated host to Agar.
+Sanitized Media failure carried from the authenticated host to Agar. When
+present, `reason` uses Agar's shared refusal vocabulary, including missing or
+ambiguous App-call targets. Branch on that reason, not presentation copy.
 
 ## Variables
 
@@ -95,6 +97,7 @@ const mediaFailureSchema: ZodObject<{
      | "restoring"
      | "starting"
      | "permissions_updating"
+     | "git_unavailable"
      | "request_too_large"
      | "not_offered"
      | "internal"
@@ -102,6 +105,8 @@ const mediaFailureSchema: ZodObject<{
      | "wrong_team"
      | "actor_not_allowed"
      | "app_rail_unconfigured"
+     | "app_call_target_unavailable"
+     | "app_call_target_ambiguous"
      | "host_unsupported"
      | "app_configuration_failed"
      | "capability_denied"
@@ -186,6 +191,7 @@ const mediaFailureSchema: ZodObject<{
      | "restoring"
      | "starting"
      | "permissions_updating"
+     | "git_unavailable"
      | "request_too_large"
      | "not_offered"
      | "internal"
@@ -193,6 +199,8 @@ const mediaFailureSchema: ZodObject<{
      | "wrong_team"
      | "actor_not_allowed"
      | "app_rail_unconfigured"
+     | "app_call_target_unavailable"
+     | "app_call_target_ambiguous"
      | "host_unsupported"
      | "app_configuration_failed"
      | "capability_denied"
@@ -318,6 +326,7 @@ function readMediaFailure(
     | "restoring"
     | "starting"
     | "permissions_updating"
+    | "git_unavailable"
     | "request_too_large"
     | "not_offered"
     | "internal"
@@ -325,6 +334,8 @@ function readMediaFailure(
     | "wrong_team"
     | "actor_not_allowed"
     | "app_rail_unconfigured"
+    | "app_call_target_unavailable"
+    | "app_call_target_ambiguous"
     | "host_unsupported"
     | "app_configuration_failed"
     | "capability_denied"
@@ -416,10 +427,11 @@ Read and decode one Media host failure at the browser HTTP boundary.
 \| `"artifact_unavailable"` \| `"disabled"` \| `"timed_out"` \|
 `"permission_changed"` \| `"read_only"` \| `"binding_reply_invalid"` \|
 `"backend_error"` \| `"free_storage_full"` \| `"restoring"` \| `"starting"` \|
-`"permissions_updating"` \| `"request_too_large"` \| `"not_offered"` \|
-`"internal"` \| `"invalid_principal"` \| `"wrong_team"` \| `"actor_not_allowed"`
-\| `"app_rail_unconfigured"` \| `"host_unsupported"` \|
-`"app_configuration_failed"` \| `"capability_denied"` \|
+`"permissions_updating"` \| `"git_unavailable"` \| `"request_too_large"` \|
+`"not_offered"` \| `"internal"` \| `"invalid_principal"` \| `"wrong_team"` \|
+`"actor_not_allowed"` \| `"app_rail_unconfigured"` \|
+`"app_call_target_unavailable"` \| `"app_call_target_ambiguous"` \|
+`"host_unsupported"` \| `"app_configuration_failed"` \| `"capability_denied"` \|
 `"command_not_declared"` \| `"delivery_pending"` \| `"delivery_refused"` \|
 `"desktop_observation_limit_reached"` \| `"disconnected"` \| `"file_exists"` \|
 `"file_not_found"` \| `"file_read_only"` \| `"file_too_large"` \| `"identity"`

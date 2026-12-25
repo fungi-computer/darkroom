@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   listMediaModels,
   validateMediaGenerationSettings,
+  MAX_REFERENCE_BYTES,
 } from "../dist/index.js";
 import { generate as generateProvider } from "../dist/cloudflare/provider.js";
 import { imageBytes } from "./standalone.worker.mjs";
@@ -277,7 +278,7 @@ describe("R2 references and destination", () => {
     ).toBe(200);
     await env.OUTPUTS.put(
       "references/too-big.gif",
-      new Uint8Array(8 * 1024 * 1024 + 1),
+      new Uint8Array(MAX_REFERENCE_BYTES + 1),
     );
     const before = await providerCalls();
     for (const [id, path] of [
@@ -288,7 +289,7 @@ describe("R2 references and destination", () => {
         withReference(`${id}.gif`, { computerId: "outputs", path }),
         id,
       );
-      expect(response.status).toBe(400);
+      expect(response.status, path).toBe(400);
       expect(await response.json()).toMatchObject({ stage: "settings" });
       expect(await providerCalls()).toBe(before);
       expect(await env.OUTPUTS.get(`${id}.gif`)).toBeNull();

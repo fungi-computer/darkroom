@@ -1,5 +1,25 @@
 # @fungi.computer/darkroom
 
+## 0.15.5
+
+### Patch Changes
+
+- Changes since 0.15.4:
+
+  - fix(darkroom): prove the 20 MiB picture limit in the published test
+  - fix(deps): update undici, the MCP server, Wrangler, semver and smol-toml
+  - fix(darkroom): name a Git outage when a result cannot be saved
+  - fix(darkroom): document shared app refusal reasons
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.51.0
+  - @fungi.computer/puffball@0.28.0
+  - @fungi.computer/veil@0.15.3
+  - @fungi.computer/watchdog@0.5.0
+
 ## 0.15.4
 
 ### Patch Changes

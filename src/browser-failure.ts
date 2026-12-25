@@ -54,7 +54,11 @@ export const mediaFailureSchema = z.strictObject({
   ref: failureReferenceSchema.optional(),
 });
 
-/** Sanitized Media failure carried from the authenticated host to Agar. */
+/**
+ * Sanitized Media failure carried from the authenticated host to Agar.
+ * When present, `reason` uses Agar's shared refusal vocabulary, including missing
+ * or ambiguous App-call targets. Branch on that reason, not presentation copy.
+ */
 export type MediaFailure = z.output<typeof mediaFailureSchema>;
 
 function parseMediaFailureJson(json: string): MediaFailure | null {
