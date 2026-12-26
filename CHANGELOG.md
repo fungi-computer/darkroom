@@ -1,5 +1,12 @@
 # @fungi.computer/darkroom
 
+## 0.15.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/veil@0.16.1
+
 ## 0.15.7
 
 ### Patch Changes
