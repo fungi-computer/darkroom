@@ -93,8 +93,8 @@ const imageResizeSettingsSchema: ZodLazy<
       quality: ZodDefault<ZodPipe<ZodNumber, ZodTransform<number, number>>>;
       format: ZodDefault<
         ZodEnum<{
-          jpeg: "jpeg";
           png: "png";
+          jpeg: "jpeg";
           webp: "webp";
         }>
       >;

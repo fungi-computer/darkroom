@@ -1,5 +1,16 @@
 # @fungi.computer/darkroom
 
+## 0.15.7
+
+### Patch Changes
+
+- Changes since 0.15.6:
+
+  - fix(billing): charge a background video only when it is saved
+
+- Updated dependencies
+  - @fungi.computer/agar@0.53.0
+
 ## 0.15.6
 
 ### Patch Changes

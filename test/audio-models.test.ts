@@ -410,6 +410,9 @@ describe("audio through the durable service", () => {
       };
       expect((await service.request("/generate", request)).status).toBe(202);
       await owner.alarm();
+      // Generated but not saved yet: held, and nothing charged.
+      expect(admit).toHaveBeenCalledOnce();
+      expect(settle).not.toHaveBeenCalled();
       const done = await service.request("/generate", request);
       expect(done.status).toBe(200);
       expect(await done.json()).toMatchObject({
