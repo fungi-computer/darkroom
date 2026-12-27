@@ -1,5 +1,19 @@
 # @fungi.computer/darkroom
 
+## 0.15.13
+
+### Patch Changes
+
+- Changes since 0.15.12:
+
+  - fix(darkroom): name the unfilled-job failures in Media failures
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.56.0
+  - @fungi.computer/puffball@0.30.0
+  - @fungi.computer/veil@0.17.1
+
 ## 0.15.12
 
 ### Patch Changes

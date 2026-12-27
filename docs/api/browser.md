@@ -108,6 +108,8 @@ const mediaFailureSchema: ZodObject<{
      | "app_rail_unconfigured"
      | "app_call_target_unavailable"
      | "app_call_target_ambiguous"
+     | "app_repositories_unfilled"
+     | "app_store_unfilled"
      | "app_hand_off_refused"
      | "host_unsupported"
      | "app_configuration_failed"
@@ -209,6 +211,8 @@ const mediaFailureSchema: ZodObject<{
      | "app_rail_unconfigured"
      | "app_call_target_unavailable"
      | "app_call_target_ambiguous"
+     | "app_repositories_unfilled"
+     | "app_store_unfilled"
      | "app_hand_off_refused"
      | "host_unsupported"
      | "app_configuration_failed"
@@ -351,6 +355,8 @@ function readMediaFailure(
     | "app_rail_unconfigured"
     | "app_call_target_unavailable"
     | "app_call_target_ambiguous"
+    | "app_repositories_unfilled"
+    | "app_store_unfilled"
     | "app_hand_off_refused"
     | "host_unsupported"
     | "app_configuration_failed"
@@ -452,8 +458,9 @@ Read and decode one Media host failure at the browser HTTP boundary.
 `"request_too_large"` \| `"not_offered"` \| `"internal"` \|
 `"invalid_principal"` \| `"wrong_team"` \| `"actor_not_allowed"` \|
 `"app_rail_unconfigured"` \| `"app_call_target_unavailable"` \|
-`"app_call_target_ambiguous"` \| `"app_hand_off_refused"` \|
-`"host_unsupported"` \| `"app_configuration_failed"` \| `"capability_denied"` \|
+`"app_call_target_ambiguous"` \| `"app_repositories_unfilled"` \|
+`"app_store_unfilled"` \| `"app_hand_off_refused"` \| `"host_unsupported"` \|
+`"app_configuration_failed"` \| `"capability_denied"` \|
 `"command_not_declared"` \| `"delivery_pending"` \| `"delivery_refused"` \|
 `"desktop_observation_limit_reached"` \| `"disconnected"` \| `"file_exists"` \|
 `"file_not_found"` \| `"file_read_only"` \| `"file_too_large"` \| `"identity"`
