@@ -20,6 +20,8 @@ const reasonByCode: ReadonlyMap<number, MediaProviderReason> = new Map([
   [3006, "invalid_input"],
   [5004, "invalid_input"],
   // Request rate or Workers AI capacity.
+  // The gateway's own rate limit; its troubleshooting page does not list it.
+  [2003, "rate_limited"],
   [2018, "rate_limited"],
   [3040, "rate_limited"],
   // Prepaid gateway balance.
@@ -33,6 +35,14 @@ const reasonByCode: ReadonlyMap<number, MediaProviderReason> = new Map([
   [7005, "provider_unavailable"],
   [2002, "provider_unavailable"],
   [2005, "provider_unavailable"],
+]);
+
+/** What an HTTP status alone says, for a refusal with no code we know. */
+const reasonByStatus: ReadonlyMap<number, MediaProviderReason> = new Map([
+  [429, "rate_limited"],
+  [502, "provider_unavailable"],
+  [503, "provider_unavailable"],
+  [504, "timeout"],
 ]);
 
 // "<code>: <rest>", optionally led by the gateway's own "AiGatewayError: ".
@@ -99,23 +109,26 @@ const safeSentence = z
 export function providerReason(
   name: string | undefined,
   message: string | undefined,
-  context: { seedanceWithImage: boolean },
+  context: { seedanceWithImage: boolean; status?: number | undefined },
 ): MediaProviderReason | undefined {
   // Native Miniflare AI binding error, reproduced with Wrangler 4.159.0 and
   // dev.remote: false. This is local configuration, not a provider outage.
   if (disabledRemoteBinding.safeParse(message).success)
     return "remote_binding_disabled";
   if (name === "TimeoutError") return "timeout";
+  const byStatus =
+    context.status === undefined
+      ? undefined
+      : reasonByStatus.get(context.status);
   const parsed = providerMessage.safeParse(message);
-  if (!parsed.success) return undefined;
+  if (!parsed.success) return byStatus;
   if (
     context.seedanceWithImage &&
     parsed.data.code === 7003 &&
     realPersonRefusal.safeParse(parsed.data.rest).success
   )
     return "reference_has_real_person";
-  const byCode = reasonByCode.get(parsed.data.code);
-  return byCode;
+  return reasonByCode.get(parsed.data.code) ?? byStatus;
 }
 
 /**

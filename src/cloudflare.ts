@@ -6,7 +6,9 @@ export {
 } from "./media-operation-do.js";
 export {
   createWorkersAiMediaProvider,
+  withGatewayForms,
   type MediaAiPort,
+  type MediaGatewayKeys,
 } from "./cloudflare/provider.js";
 export type { MediaAiResult } from "./index.js";
 export {

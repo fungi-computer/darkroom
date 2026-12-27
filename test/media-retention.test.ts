@@ -678,7 +678,7 @@ it("fences a stop before admission so a late request starts no provider or billi
   const requestId = mediaRequestIds.request.generate();
   const test = fixture(":memory:", new Map(), undefined, `media:${requestId}`);
   const aiRun = vi.fn(() => Promise.resolve(generated));
-  const provider = createWorkersAiMediaProvider({ run: aiRun });
+  const provider = createWorkersAiMediaProvider({ run: aiRun }, undefined, {});
   const admit = vi.fn(() => Promise.resolve({ priceMilliunits: 125 }));
   try {
     const service = createMediaService({
@@ -765,9 +765,11 @@ it.each(["owner", "computer"])(
         mayManageTeam,
         metering,
         refusalMessages: {},
-        provider: createWorkersAiMediaProvider({
-          run: () => Promise.resolve(generated),
-        }),
+        provider: createWorkersAiMediaProvider(
+          { run: () => Promise.resolve(generated) },
+          undefined,
+          {},
+        ),
       });
       const response = await service.request("/stop", {
         method: "POST",

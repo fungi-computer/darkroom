@@ -10,6 +10,7 @@ import {
 import {
   createWorkersAiMediaProvider,
   type MediaAiPort,
+  type MediaGatewayKeys,
 } from "./cloudflare/provider.js";
 import {
   mediaModels,
@@ -38,11 +39,10 @@ const erasureMarkerSchema = z.strictObject({
 
 /** Retention storage and native background provider bindings for the operation DO. */
 export type MediaOperationCloudflareEnvironment = MediaOperationEnvironment &
+  MediaGatewayKeys &
   Readonly<{
     /** Workers AI binding for alarm-driven generation. */
     AI?: MediaAiPort;
-    /** Optional AI Gateway route for background calls. */
-    AI_GATEWAY_ID?: string;
   }>;
 
 /** Cloudflare lifecycle and RPC surface around the durable media owner. */
@@ -173,6 +173,7 @@ export class MediaOperationDO
       this.env.AI_GATEWAY_ID === undefined
         ? undefined
         : { gateway: { id: this.env.AI_GATEWAY_ID } },
+      this.env,
     );
   }
   /** Admit one generation against today's hard stop; false means the daily limit is reached. */

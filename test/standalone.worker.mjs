@@ -9,31 +9,41 @@ export const imageBytes = Uint8Array.from(
   (character) => character.charCodeAt(0),
 );
 
+/** Count one provider dispatch and return its picture. */
+async function supply(env) {
+  const previous = await env.PROOF.get("provider-count");
+  const count = previous === null ? 0 : Number(await previous.text());
+  await env.PROOF.put("provider-count", String(count + 1));
+  const output = await env.PROOF.get("provider-image");
+  return output
+    ? new Uint8Array(await output.arrayBuffer())
+    : imageBytes.slice();
+}
+
 /** Inject only provider bytes and one failed destination write; SQL and R2 are native. */
 export class StandaloneMedia extends NativeStandaloneMedia {
   constructor(state, env) {
+    // Flux 2 leaves as a form over REST; answer it from the same supplier.
+    const nativeFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const request = new globalThis.Request(input, init);
+      if (!request.url.startsWith("https://api.cloudflare.com/"))
+        return nativeFetch(input, init);
+      await env.PROOF.put("provider-input", await request.text());
+      const image = await supply(env);
+      return globalThis.Response.json({
+        result: { image: globalThis.btoa(String.fromCharCode(...image)) },
+      });
+    };
     super(state, {
       ...env,
+      AI_GATEWAY_ACCOUNT_ID: "fixture-account",
+      AI_GATEWAY_AUTH_TOKEN: "fixture-token",
       // The Images binding is not a provider; report fixed metadata for the 1x1 GIFs the proofs store.
       IMAGES: {
         info: async () => ({ format: "image/gif", width: 1, height: 1 }),
       },
-      AI: {
-        run: async (_model, input) => {
-          if (input.multipart !== undefined)
-            await env.PROOF.put(
-              "provider-input",
-              await new globalThis.Response(input.multipart.body).text(),
-            );
-          const previous = await env.PROOF.get("provider-count");
-          const count = previous === null ? 0 : Number(await previous.text());
-          await env.PROOF.put("provider-count", String(count + 1));
-          const output = await env.PROOF.get("provider-image");
-          return output
-            ? new Uint8Array(await output.arrayBuffer())
-            : imageBytes.slice();
-        },
-      },
+      AI: { run: () => supply(env) },
       OUTPUTS: {
         head: env.OUTPUTS.head.bind(env.OUTPUTS),
         get: env.OUTPUTS.get.bind(env.OUTPUTS),

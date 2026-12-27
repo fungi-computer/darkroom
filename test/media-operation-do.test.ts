@@ -1102,6 +1102,28 @@ describe("MediaOperationOwner internal durable owner", () => {
           .spyOn(console, "error")
           .mockImplementation(() => undefined);
         const run = vi.fn(() => Promise.reject(new Error(providerMessage)));
+        // Flux 2 goes over REST, which answers the same refusal in its body.
+        const send = vi.fn(() =>
+          Promise.resolve(
+            Response.json(
+              {
+                errors: [
+                  {
+                    code: providerCode,
+                    message: providerMessage.replace(/^\d+: /u, ""),
+                  },
+                ],
+              },
+              { status: 400 },
+            ),
+          ),
+        );
+        vi.stubGlobal("fetch", send);
+        const dispatched = model.includes("flux-2") ? send : run;
+        // REST refusals carry the error name the binding gives its own.
+        const category = model.includes("flux-2")
+          ? "InferenceUpstreamError"
+          : "Error";
         try {
           const service = createMediaService({
             scope: {
@@ -1114,6 +1136,11 @@ describe("MediaOperationOwner internal durable owner", () => {
             provider: createWorkersAiMediaProvider(
               { run },
               { gateway: { id: "test-gateway" } },
+              {
+                AI_GATEWAY_ACCOUNT_ID: "test-account",
+                AI_GATEWAY_ID: "test-gateway",
+                AI_GATEWAY_AUTH_TOKEN: "test-token",
+              },
             ),
             metering: billing.metering,
             refusalMessages,
@@ -1152,7 +1179,7 @@ describe("MediaOperationOwner internal durable owner", () => {
             code,
             retryable: false,
             provider: {
-              category: "Error",
+              category,
               code: providerCode,
               ...(code === "SAFETY_FILTER_REFUSED" && {
                 reason: "content_refused",
@@ -1169,16 +1196,17 @@ describe("MediaOperationOwner internal durable owner", () => {
             code,
             retryable: false,
             provider: {
-              category: "Error",
+              category,
               code: providerCode,
               ...(code === "SAFETY_FILTER_REFUSED" && {
                 reason: "content_refused",
               }),
             },
           });
-          expect(run).toHaveBeenCalledOnce();
+          expect(dispatched).toHaveBeenCalledOnce();
           expect(JSON.stringify(report.mock.calls)).not.toContain(marker);
         } finally {
+          vi.unstubAllGlobals();
           report.mockRestore();
           test.close();
         }
@@ -1420,6 +1448,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       const provider = createWorkersAiMediaProvider(
         { run: aiRun },
         { gateway: { id: "test-gateway" } },
+        {},
       );
       try {
         const service = createMediaService({

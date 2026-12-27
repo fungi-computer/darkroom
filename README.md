@@ -682,8 +682,18 @@ valid without rewriting Oyster data. Explicit false and true are retained.
 Cloudflare's structured ByteDance
 `InputImageSensitiveContentDetected.PrivacyInformation` code becomes the safe
 `reference_has_real_person` diagnostic. Provider messages and bodies remain
-private. All calls retain the host's gateway options; multipart inputs are
-encoded with the platform as buffered bytes and their matching content type.
+private.
+
+#### Flux 2 and the gateway
+
+Flux 2 takes a multipart form, even for a prompt alone. With a gateway the
+Workers AI binding sends its input as JSON, so a buffered form arrives empty,
+and it refuses a streamed one. Those models therefore go to the same gateway
+over Cloudflare's REST API, which needs `AI_GATEWAY_ACCOUNT_ID`, `AI_GATEWAY_ID`
+and `AI_GATEWAY_AUTH_TOKEN`; without them they refuse with
+`gateway_not_configured`. `createWorkersAiMediaProvider` takes those as its
+third argument, and `withGatewayForms` puts the same route in front of a
+provider that has no binding.
 
 ### Audio
 

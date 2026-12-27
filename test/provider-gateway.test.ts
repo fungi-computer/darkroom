@@ -3,15 +3,22 @@ import type { MediaProvider } from "../src/index.js";
 import { MediaOperationOwner } from "../src/media-operation-owner.js";
 import { mediaOperationFixture } from "./fixtures/media-operation.fixture.js";
 import { mediaRequestIds } from "@fungi.computer/agar/media-request-id";
-import { expect, it, vi } from "vitest";
-import { z } from "zod";
-import { generate, type MediaAiPort } from "../src/cloudflare/provider.js";
+import { afterEach, expect, it, vi } from "vitest";
 import {
-  getMediaModel,
+  createWorkersAiMediaProvider,
+  generate,
+  type MediaAiPort,
+} from "../src/cloudflare/provider.js";
+import {
   listMediaModels,
   validateMediaGenerationSettings,
 } from "../src/index.js";
 import { isGatewayModel } from "../src/gateway-models.js";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -21,7 +28,7 @@ const png = Buffer.from(
 it("refuses a missing gateway before a Workers AI generation is sent", async () => {
   const run = vi.fn<MediaAiPort["run"]>().mockResolvedValue({ image: png });
   const settings = validateMediaGenerationSettings({
-    model: "@cf/black-forest-labs/flux-2-klein-4b",
+    model: "@cf/black-forest-labs/flux-1-schnell",
     prompt: "fixture",
     width: 1024,
     height: 768,
@@ -38,12 +45,22 @@ it("refuses a missing gateway before a Workers AI generation is sent", async () 
   expect(run).not.toHaveBeenCalled();
 });
 
-const workersAiModels = listMediaModels()
+const bindingModels = listMediaModels()
+  .filter((model) => model.input.transport === "json")
   .map((model) => model.id)
   .filter((id) => !isGatewayModel(id));
+const formModels = listMediaModels()
+  .filter((model) => model.input.transport === "multipart")
+  .map((model) => model.id);
 
-it.each(workersAiModels)(
-  "routes %s through the AI Gateway for every input transport",
+const gatewayKeys = {
+  AI_GATEWAY_ACCOUNT_ID: "acct1",
+  AI_GATEWAY_ID: "gw1",
+  AI_GATEWAY_AUTH_TOKEN: "fixture-gateway-token",
+};
+
+it.each(bindingModels)(
+  "sends %s through the AI Gateway on the binding",
   async (model) => {
     const run = vi.fn<MediaAiPort["run"]>().mockResolvedValue({ image: png });
     const signal = new AbortController().signal;
@@ -57,10 +74,8 @@ it.each(workersAiModels)(
       gateway: { id: "default" },
     });
     expect(run).toHaveBeenCalledOnce();
-    const [, input, options] = run.mock.calls[0] ?? [];
+    const [, , options] = run.mock.calls[0] ?? [];
     expect(options?.signal).toBe(signal);
-    const multipart = getMediaModel(model)?.input.transport === "multipart";
-    expect(input !== undefined && "multipart" in input).toBe(multipart);
     expect(options?.gateway).toEqual({ id: "default" });
     expect(options?.extraHeaders).toMatchObject({
       "cf-aig-collect-log-payload": "false",
@@ -68,35 +83,140 @@ it.each(workersAiModels)(
   },
 );
 
-it("buffers flux-2 multipart with its content type and keeps the gateway", async () => {
-  const run = vi.fn<MediaAiPort["run"]>().mockResolvedValue({ image: png });
-  await generate(
-    { run },
-    validateMediaGenerationSettings({
-      model: "@cf/black-forest-labs/flux-2-klein-4b",
-      prompt: "fixture",
-      width: 1024,
-      height: 768,
-    }),
-    [],
-    undefined,
-    { gateway: { id: "default" } },
-  );
-  const [, input, options] = run.mock.calls[0] ?? [];
-  expect(() =>
-    z
-      .object({
-        multipart: z.object({
-          body: z.instanceof(ArrayBuffer),
-          contentType: z.string().startsWith("multipart/form-data; boundary="),
+it.each(formModels)(
+  "delivers the prompt of %s to the provider as a form through the gateway",
+  async (model) => {
+    // What leaves the process, whichever door takes it. With a gateway the
+    // binding sends `JSON.stringify({ inputs, options })` (workerd ai-api.ts).
+    const sent: string[] = [];
+    const requests: Request[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo, init?: RequestInit) => {
+      const request = new Request(input, init);
+      requests.push(request);
+      sent.push(await request.clone().text());
+      return Response.json({ success: true, result: { image: png } });
+    });
+    const run = vi.fn<MediaAiPort["run"]>((_, input, options) => {
+      sent.push(JSON.stringify({ inputs: input, options }));
+      return Promise.resolve({ image: png });
+    });
+    const provider = createWorkersAiMediaProvider(
+      { run },
+      { gateway: { id: "gw1" } },
+      gatewayKeys,
+    );
+
+    await expect(
+      provider(
+        validateMediaGenerationSettings({
+          model,
+          prompt: "a fern in fog",
+          width: 512,
+          height: 384,
         }),
-      })
-      .parse(input),
-  ).not.toThrow();
-  expect(options).toEqual({
-    gateway: { id: "default" },
-    extraHeaders: { "cf-aig-collect-log-payload": "false" },
+        [],
+      ),
+    ).resolves.toMatchObject({ format: "png" });
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain('name="prompt"\r\n\r\na fern in fog\r\n');
+    expect(sent[0]).toContain('name="width"\r\n\r\n512\r\n');
+    expect(run).not.toHaveBeenCalled();
+    const [request] = requests;
+    expect(request?.url).toBe(
+      `https://api.cloudflare.com/client/v4/accounts/acct1/ai/run/${model}`,
+    );
+    expect(request?.headers.get("content-type")).toMatch(
+      /^multipart\/form-data; boundary=/u,
+    );
+    expect(request?.headers.get("cf-aig-gateway-id")).toBe("gw1");
+    expect(request?.headers.get("cf-aig-collect-log-payload")).toBe("false");
+    expect(request?.headers.get("authorization")).toBe(
+      "Bearer fixture-gateway-token",
+    );
+  },
+);
+
+const flux = validateMediaGenerationSettings({
+  model: "@cf/black-forest-labs/flux-2-klein-4b",
+  prompt: "fixture",
+  width: 512,
+  height: 512,
+});
+
+it.each(Object.keys(gatewayKeys))(
+  "sends no form anywhere without %s",
+  async (missing) => {
+    const send = vi.fn();
+    vi.stubGlobal("fetch", send);
+    const run = vi.fn<MediaAiPort["run"]>();
+    await expect(
+      createWorkersAiMediaProvider(
+        { run },
+        { gateway: { id: "gw1" } },
+        Object.fromEntries(
+          Object.entries(gatewayKeys).filter(([name]) => name !== missing),
+        ),
+      )(flux, []),
+    ).rejects.toMatchObject({
+      stage: "provider",
+      provider: { reason: "gateway_not_configured" },
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  },
+);
+
+it("retries a form once for capacity and names the gateway's refusal", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const prompts: unknown[] = [];
+  const send = vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+    prompts.push((await new Request(input, init).formData()).get("prompt"));
+    return Response.json(
+      {
+        success: false,
+        errors: [{ code: 3040, message: "Capacity temporarily exceeded" }],
+      },
+      { status: 429 },
+    );
   });
+  vi.stubGlobal("fetch", send);
+  await expect(
+    createWorkersAiMediaProvider(
+      { run: vi.fn<MediaAiPort["run"]>() },
+      undefined,
+      gatewayKeys,
+    )(flux, []),
+  ).rejects.toMatchObject({
+    stage: "provider",
+    provider: { code: 3040, reason: "rate_limited" },
+  });
+  // Each attempt carries the whole form.
+  expect(prompts).toEqual(["fixture", "fixture"]);
+});
+
+it.each([
+  [429, "", "rate_limited"],
+  [502, "<html>bad gateway</html>", "provider_unavailable"],
+  [503, "", "provider_unavailable"],
+  [504, "<html>timeout</html>", "timeout"],
+  [429, '{"errors":[{"code":9999,"message":"Slow down"}]}', "rate_limited"],
+  [429, '{"errors":[{"code":2003,"message":"Rate limited"}]}', "rate_limited"],
+  [
+    429,
+    '{"errors":[{"code":3036,"message":"Daily allocation used"}]}',
+    "spending_limit",
+  ],
+])("names the cause of HTTP %i %s on a form", async (status, body, reason) => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  vi.stubGlobal("fetch", () => Promise.resolve(new Response(body, { status })));
+  await expect(
+    createWorkersAiMediaProvider(
+      { run: vi.fn<MediaAiPort["run"]>() },
+      undefined,
+      gatewayKeys,
+    )(flux, []),
+  ).rejects.toMatchObject({ stage: "provider", provider: { reason } });
 });
 
 const video = validateMediaGenerationSettings({

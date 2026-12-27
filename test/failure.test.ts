@@ -1,7 +1,6 @@
 import { inspect } from "node:util";
 import * as Redacted from "effect/Redacted";
 import { afterEach, expect, it, vi } from "vitest";
-import { z } from "zod";
 import { generate, type MediaAiPort } from "../src/cloudflare/provider.js";
 import { validateMediaGenerationSettings } from "../src/index.js";
 import { readMediaFailure } from "../src/browser-failure.js";
@@ -146,7 +145,7 @@ it("recognizes the captured Flux output rejection without treating 3030 as trans
   );
   const run = vi.fn<MediaAiPort["run"]>().mockRejectedValue(cause);
   const settings = validateMediaGenerationSettings({
-    model: "@cf/black-forest-labs/flux-2-klein-4b",
+    model: "@cf/black-forest-labs/flux-1-schnell",
     prompt: "This little guy dunking a baskettball",
     width: 1280,
     height: 720,
@@ -174,30 +173,19 @@ it("recognizes the captured Flux output rejection without treating 3030 as trans
   );
 });
 
-it("retries documented capacity exhaustion once with a fresh buffered multipart body, then stops", async () => {
+it("retries documented capacity exhaustion once then stops", async () => {
   // https://developers.cloudflare.com/workers-ai/platform/errors/
   // 3040: "Capacity temporarily exceeded, please try again."
   const diagnostic = vi
     .spyOn(console, "error")
     .mockImplementation(() => undefined);
-  const bodies: FormData[] = [];
-  const multipart = z.object({
-    multipart: z.object({
-      body: z.instanceof(ArrayBuffer),
-      contentType: z.string(),
-    }),
-  });
-  const run = vi.fn<MediaAiPort["run"]>(async (_model, input) => {
-    const checked = multipart.parse(input).multipart;
-    bodies.push(
-      await new Response(checked.body, {
-        headers: { "Content-Type": checked.contentType },
-      }).formData(),
+  const run = vi
+    .fn<MediaAiPort["run"]>()
+    .mockRejectedValue(
+      new Error("3040: Capacity temporarily exceeded, please try again."),
     );
-    throw new Error("3040: Capacity temporarily exceeded, please try again.");
-  });
   const settings = validateMediaGenerationSettings({
-    model: "@cf/black-forest-labs/flux-2-klein-4b",
+    model: "@cf/black-forest-labs/flux-1-schnell",
     prompt: "a mushroom on a basketball court",
     width: 1024,
     height: 768,
@@ -212,12 +200,6 @@ it("retries documented capacity exhaustion once with a fresh buffered multipart 
   });
   expect(run).toHaveBeenCalledTimes(2);
   expect(diagnostic).toHaveBeenCalledOnce();
-  expect(bodies).toHaveLength(2);
-  for (const body of bodies) {
-    expect(body.get("prompt")).toBe("a mushroom on a basketball court");
-    expect(body.get("width")).toBe("1024");
-    expect(body.get("height")).toBe("768");
-  }
 });
 
 it.each([3030, 3043, 3007, 3008])(
@@ -228,7 +210,7 @@ it.each([3030, 3043, 3007, 3008])(
       .fn<MediaAiPort["run"]>()
       .mockRejectedValue(new Error(`${String(code)}: upstream details`));
     const settings = validateMediaGenerationSettings({
-      model: "@cf/black-forest-labs/flux-2-klein-4b",
+      model: "@cf/black-forest-labs/flux-1-schnell",
       prompt: "a mushroom on a basketball court",
       width: 1024,
       height: 768,

@@ -1,5 +1,25 @@
 # @fungi.computer/darkroom
 
+## 0.15.12
+
+### Patch Changes
+
+- Changes since 0.15.11:
+
+  - fix(darkroom): list the Flux 2 proof script in the packed files
+  - fix(apps): keep our deployment settings and internal paths out of an App
+    copy
+  - fix(darkroom): name the cause of a rate-limited or timed-out picture
+  - fix(darkroom): keep the cause of an unreadable gateway refusal
+  - fix(darkroom): send flux 2 pictures through the gateway as a form
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.55.0
+  - @fungi.computer/puffball@0.29.1
+  - @fungi.computer/veil@0.17.0
+
 ## 0.15.11
 
 ### Patch Changes

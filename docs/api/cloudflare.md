@@ -931,6 +931,20 @@ Dispatch to the native Workers AI binding.
 
 ---
 
+### MediaGatewayKeys
+
+```ts
+type MediaGatewayKeys = Readonly<{
+  AI_GATEWAY_ACCOUNT_ID?: string;
+  AI_GATEWAY_ID?: string;
+  AI_GATEWAY_AUTH_TOKEN?: string;
+}>;
+```
+
+What a multipart image model needs to be called through the AI Gateway.
+
+---
+
 ### MediaR2Bucket
 
 ```ts
@@ -1114,9 +1128,9 @@ Start the native resize and encode chain.
 
 ```ts
 type MediaOperationCloudflareEnvironment = MediaOperationEnvironment &
+  MediaGatewayKeys &
   Readonly<{
     AI?: MediaAiPort;
-    AI_GATEWAY_ID?: string;
   }>;
 ```
 
@@ -1161,21 +1175,45 @@ What a host needs to serve one shared output: never references or receipts.
 
 ## Functions
 
-### createWorkersAiMediaProvider()
+### withGatewayForms()
 
 ```ts
-function createWorkersAiMediaProvider(ai, options?): MediaProvider;
+function withGatewayForms(others, keys, send?): MediaProvider;
 ```
 
-Media's provider port on the Workers AI binding, with fixed options such as the
-AI Gateway route.
+Send multipart image models through the gateway's REST API and every other model
+to `others`.
 
 #### Parameters
 
-| Parameter  | Type                          |
-| ---------- | ----------------------------- |
-| `ai`       | [`MediaAiPort`](#mediaaiport) |
-| `options?` | `AiOptions`                   |
+| Parameter | Type                                                                                                                                         |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `others`  | [`MediaProvider`](index.md#mediaprovider)                                                                                                    |
+| `keys`    | [`MediaGatewayKeys`](#mediagatewaykeys)                                                                                                      |
+| `send`    | \{ (`input`, `init?`): `Promise`\<`Response`\>; (`input`, `init?`): `Promise`\<`Response`\>; (`input`, `init?`): `Promise`\<`Response`\>; \} |
+
+#### Returns
+
+[`MediaProvider`](index.md#mediaprovider)
+
+---
+
+### createWorkersAiMediaProvider()
+
+```ts
+function createWorkersAiMediaProvider(ai, options, keys): MediaProvider;
+```
+
+Media's provider port on the Workers AI binding, with fixed options such as the
+AI Gateway route. Multipart models need `keys` instead of the binding.
+
+#### Parameters
+
+| Parameter | Type                                    |
+| --------- | --------------------------------------- |
+| `ai`      | [`MediaAiPort`](#mediaaiport)           |
+| `options` | `AiOptions` \| `undefined`              |
+| `keys`    | [`MediaGatewayKeys`](#mediagatewaykeys) |
 
 #### Returns
 

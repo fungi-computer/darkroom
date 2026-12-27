@@ -588,3 +588,34 @@ it.each([
     expect(requests[0].headers.has("cf-aig-collect-log")).toBe(false);
   },
 );
+
+// Why Flux 2 does not use the binding: workerd's own AI implementation turns a
+// buffered form into an empty object and refuses a streamed one.
+it("cannot carry a multipart form through AI Gateway on the native binding", async () => {
+  const bodies = [];
+  const ai = new env.AI.constructor({
+    fetch: async (input, init) => {
+      bodies.push(await new globalThis.Request(input, init).json());
+      return globalThis.Response.json({ image: "" });
+    },
+  });
+  const form = new globalThis.FormData();
+  form.append("prompt", "a fern in fog");
+  const encoded = () => new globalThis.Response(form);
+  const options = { gateway: { id: "fixture-gateway" } };
+  const contentType = encoded().headers.get("content-type");
+  await ai.run(
+    "@cf/black-forest-labs/flux-2-klein-4b",
+    { multipart: { body: await encoded().arrayBuffer(), contentType } },
+    options,
+  );
+  expect(bodies[0].inputs.multipart.body).toEqual({});
+  await expect(
+    ai.run(
+      "@cf/black-forest-labs/flux-2-klein-4b",
+      { multipart: { body: encoded().body, contentType } },
+      options,
+    ),
+  ).rejects.toThrow("AI Gateway does not support ReadableStreams yet");
+  expect(bodies).toHaveLength(1);
+});

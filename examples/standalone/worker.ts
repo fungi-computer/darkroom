@@ -37,9 +37,12 @@ export class StandaloneMedia extends DurableObject<StandaloneMediaEnv> {
         destinationId: "outputs",
       },
       operations: this.env.MEDIA_OPERATION,
-      provider: createWorkersAiMediaProvider(this.env.AI, {
-        gateway: { id: this.env.AI_GATEWAY_ID },
-      }),
+      // Flux 2 also needs the account id and token; see the README.
+      provider: createWorkersAiMediaProvider(
+        this.env.AI,
+        { gateway: { id: this.env.AI_GATEWAY_ID } },
+        this.env,
+      ),
       // This single-tenant host pays its own Workers AI account; nothing to bill.
       metering: "unmetered",
       // Reference images are read from, and outputs written to, the OUTPUTS bucket.

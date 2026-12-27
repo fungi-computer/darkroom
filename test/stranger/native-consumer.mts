@@ -87,6 +87,7 @@ export function nativeHost(
     env.AI_GATEWAY_ID === undefined
       ? undefined
       : { gateway: { id: env.AI_GATEWAY_ID } },
+    env,
   );
   const reference = createImagesReferenceFitter(images);
   const view = createImagesViewFitter(images);

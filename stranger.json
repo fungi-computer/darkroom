@@ -239,6 +239,7 @@
     "package/test/fixtures/voices/speech-pqHfZKP75CvOlQylNhV4.json",
     "package/test/fixtures/voices/speech-pqHfZKP75CvOlQylNhV4.mp3",
     "package/test/fixtures/voices/voices-list.json",
+    "package/test/flux2-gateway.real.mjs",
     "package/test/gateway-models.test.ts",
     "package/test/guidance.test.ts",
     "package/test/media-assembly.test.ts",

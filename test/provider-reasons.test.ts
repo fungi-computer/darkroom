@@ -71,6 +71,11 @@ it.each([
     "2018: Unified billing rate limit exceeded for this gateway. Please reduce request rate or use BYOK.",
     { code: 2018, reason: "rate_limited" },
   ],
+  [
+    "InferenceUpstreamError",
+    "2003: Rate limited",
+    { code: 2003, reason: "rate_limited" },
+  ],
   ["Error", "3007: Request timeout", { code: 3007, reason: "timeout" }],
   [
     "TimeoutError",

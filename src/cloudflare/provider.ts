@@ -1,9 +1,11 @@
 import { aiGatewayHeaders } from "@fungi.computer/veil/ai-gateway-privacy";
+import { createProviderEgress } from "@fungi.computer/veil/provider-egress";
 import { z } from "zod";
 import * as Redacted from "effect/Redacted";
 import {
   buildProviderInput,
   getGatewayModel,
+  getMediaModel,
   estimateImageMilliunits,
   normalizeMediaProviderOutput,
   mediaProviderWireSchema,
@@ -146,17 +148,8 @@ const safetyFilterMessage = z.lazy(() =>
   ]),
 );
 
-/** Encode multipart once with the platform's boundary, as required by AI.run. */
-async function workersAiInput(payload: ReturnType<typeof buildProviderInput>) {
-  if (payload.transport === "json") return { ...payload.body };
-  const encoded = new Response(payload.body);
-  return {
-    multipart: {
-      body: await encoded.arrayBuffer(),
-      contentType: encoded.headers.get("Content-Type"),
-    },
-  };
-}
+// Only a REST refusal carries its HTTP status; the binding's errors do not.
+const restStatus = z.object({ status: z.number() });
 
 /** Retain the original provider failure alongside its bounded code and category. */
 async function providerFailure(
@@ -175,11 +168,9 @@ async function providerFailure(
   );
   // Observed 2026-10-27 in a real GPT Image 2 call from the Prints UI:
   // "AiGatewayError: 2021: Insufficient AI Gateway credits" (no charge).
-  // Sources: ~/Botanical-cto/receipts/prints-e2e/REPORT.md:51 ("Follow-up 2")
-  // and ~/Botanical-cto/receipts/prints-e2e/gwfix/results.json (02:01 local;
-  // call at 2026-10-27T01:01:04.296Z). The error had only name and message;
-  // no HTTP status was recorded. This is observed wording, not a general
-  // Cloudflare code guarantee. Keep numeric classification at this owner.
+  // The error had only name and message; no HTTP status was recorded. This is
+  // observed wording, not a general Cloudflare code guarantee. Keep numeric
+  // classification at this owner.
   const message = cause instanceof Error ? cause.message : undefined;
   const safetyRefused =
     cause instanceof Error && safetyFilterMessage.safeParse(message).success;
@@ -190,6 +181,7 @@ async function providerFailure(
       seedanceWithImage:
         getGatewayModel(model)?.video?.provider === "seedance" &&
         hasImageReferences,
+      status: restStatus.safeParse(cause).data?.status,
     },
   );
   const reason =
@@ -253,6 +245,17 @@ function mediaAiOptions(
       ...bindingOptions.extraHeaders,
     }),
   };
+}
+
+function gatewayNotConfigured(settings: string): MediaExecutionError {
+  return new MediaExecutionError("provider", {
+    cause: new Error(`${settings} not configured; no generation was sent`),
+    provider: {
+      category: "Error",
+      code: null,
+      reason: "gateway_not_configured",
+    },
+  });
 }
 
 /** Run a gateway model and fetch its result URL within the byte bound. */
@@ -341,18 +344,8 @@ export async function generate(
   audioReferences: readonly MediaAudioReferenceBytes[] = [],
 ): Promise<{ bytes: Uint8Array; format: string }> {
   const gatewayId = options?.gateway?.id.trim();
-  if (gatewayId === undefined || gatewayId === "") {
-    throw new MediaExecutionError("provider", {
-      cause: new Error(
-        "AI_GATEWAY_ID is not configured; no generation was sent",
-      ),
-      provider: {
-        category: "Error",
-        code: null,
-        reason: "gateway_not_configured",
-      },
-    });
-  }
+  if (gatewayId === undefined || gatewayId === "")
+    throw gatewayNotConfigured("AI_GATEWAY_ID");
   if (isGatewayModel(settings.model))
     return generateThroughGateway(
       ai,
@@ -364,39 +357,54 @@ export async function generate(
       outputFormat,
       audioReferences,
     );
-  let providerInput: ReturnType<typeof buildProviderInput>;
+  let body: Extract<
+    ReturnType<typeof buildProviderInput>,
+    { transport: "json" }
+  >["body"];
   try {
-    providerInput = buildProviderInput(settings, references);
+    const input = buildProviderInput(settings, references);
+    if (input.transport !== "json")
+      throw new MediaSettingsError(
+        `${settings.model} takes a multipart form, which the binding cannot send through AI Gateway`,
+      );
+    body = input.body;
   } catch (cause) {
     throw new MediaExecutionError("normalization", { cause });
   }
-  const invoke = async (): Promise<MediaAiResult> => {
-    return ai.run(
-      settings.model,
-      await workersAiInput(providerInput),
-      mediaAiOptions(options, signal),
-    );
-  };
+  return runImageModel(
+    () => ai.run(settings.model, { ...body }, mediaAiOptions(options, signal)),
+    settings.model,
+    references.length > 0,
+    signal,
+  );
+}
+
+/** One image call: its capacity retry, its failure and the decoding of its result. */
+async function runImageModel(
+  invoke: () => Promise<MediaAiResult>,
+  model: string,
+  hasImageReferences: boolean,
+  signal: AbortSignal | undefined,
+): Promise<{ bytes: Uint8Array; format: string }> {
   let providerValue: MediaAiResult;
   try {
     providerValue = await invoke();
   } catch (cause) {
     // Only 3040 is documented as capacity temporarily exceeded:
     // https://developers.cloudflare.com/workers-ai/platform/errors/
-    // One product-call retry, never a test retry. Rebuild the multipart body
-    // inside invoke: a failed binding call may already have consumed it.
+    // One product-call retry, never a test retry.
     if (
       providerFailureCode.parse(
         cause instanceof Error ? cause.message : undefined,
       ) !== 3040 ||
       signal?.aborted
     )
-      throw await providerFailure(settings.model, cause, references.length > 0);
+      throw await providerFailure(model, cause, hasImageReferences);
     try {
       providerValue = await invoke();
     } catch (cause) {
       // One terminal diagnostic for the product call, not one per attempt.
-      throw await providerFailure(settings.model, cause, references.length > 0);
+      throw await providerFailure(model, cause, hasImageReferences);
     }
   }
   try {
@@ -408,20 +416,125 @@ export async function generate(
   }
 }
 
-/** Media's provider port on the Workers AI binding, with fixed options such as the AI Gateway route. */
-export function createWorkersAiMediaProvider(
-  ai: MediaAiPort,
-  options?: AiOptions,
+/** What a multipart image model needs to be called through the AI Gateway. */
+export type MediaGatewayKeys = Readonly<{
+  /** Cloudflare account that owns the gateway. */
+  AI_GATEWAY_ACCOUNT_ID?: string;
+  /** The gateway every call is made through. */
+  AI_GATEWAY_ID?: string;
+  /** Cloudflare API token that may run models through that gateway. */
+  AI_GATEWAY_AUTH_TOKEN?: string;
+}>;
+
+/** Flux 2's documented answer inside Cloudflare's REST envelope. */
+const restSuccess = z.object({ result: z.object({ image: z.string() }) });
+
+const restFailure = z.object({
+  errors: z.tuple(
+    [z.object({ code: z.number(), message: z.string() })],
+    z.unknown(),
+  ),
+});
+
+/** The REST refusal in the words and error name the binding gives the same one. */
+async function restError(response: Response): Promise<Error> {
+  const body = await response.text();
+  const error = Object.assign(
+    new Error(`AI Gateway answered HTTP ${String(response.status)}`),
+    { status: response.status },
+  );
+  error.name = "InferenceUpstreamError";
+  try {
+    const [refusal] = restFailure.parse(JSON.parse(body)).errors;
+    error.message = `${String(refusal.code)}: ${refusal.message}`;
+    return error;
+  } catch (cause) {
+    // Not Cloudflare's envelope: the status is all that is safe to say.
+    error.cause = cause;
+    return error;
+  }
+}
+
+/**
+ * Multipart image models (Flux 2) go to the AI Gateway over Cloudflare's REST
+ * API. With a gateway the Workers AI binding sends its input as JSON, so a
+ * buffered form arrives empty, and it refuses a streamed one.
+ * https://developers.cloudflare.com/ai-gateway/usage/rest-api/
+ */
+async function generateForm(
+  keys: MediaGatewayKeys,
+  settings: MediaGenerationSettings,
+  references: readonly MediaReferenceBytes[],
+  signal: AbortSignal | undefined,
+  send: typeof fetch,
+): Promise<{ bytes: Uint8Array; format: string }> {
+  const egress = createProviderEgress(keys, { fetch: send });
+  const root = egress.baseUrl("ai-gateway-run");
+  if (root === null)
+    throw gatewayNotConfigured(
+      "AI_GATEWAY_ACCOUNT_ID, AI_GATEWAY_ID and AI_GATEWAY_AUTH_TOKEN",
+    );
+  let form: FormData;
+  try {
+    const input = buildProviderInput(settings, references);
+    if (input.transport !== "multipart")
+      throw new MediaSettingsError(`${settings.model} takes no multipart form`);
+    form = input.body;
+  } catch (cause) {
+    throw new MediaExecutionError("normalization", { cause });
+  }
+  return runImageModel(
+    async () => {
+      const response = await egress.fetch(
+        "ai-gateway-run",
+        `${root}/${settings.model}`,
+        { method: "POST", body: form, signal: signal ?? null },
+      );
+      if (!response.ok) throw await restError(response);
+      return restSuccess.parse(await response.json()).result;
+    },
+    settings.model,
+    references.length > 0,
+    signal,
+  );
+}
+
+/**
+ * Send multipart image models through the gateway's REST API and every other
+ * model to `others`.
+ */
+export function withGatewayForms(
+  others: MediaProvider,
+  keys: MediaGatewayKeys,
+  send: typeof fetch = (input, init) => fetch(input, init),
 ): MediaProvider {
   return (settings, references, signal, outputFormat, audioReferences) =>
-    generate(
-      ai,
-      settings,
-      references,
-      signal,
-      options,
-      undefined,
-      outputFormat,
-      audioReferences,
-    );
+    getMediaModel(settings.model)?.input.transport === "multipart"
+      ? generateForm(keys, settings, references, signal, send)
+      : others(settings, references, signal, outputFormat, audioReferences);
+}
+
+/**
+ * Media's provider port on the Workers AI binding, with fixed options such as
+ * the AI Gateway route. Multipart models need `keys` instead of the binding.
+ */
+export function createWorkersAiMediaProvider(
+  ai: MediaAiPort,
+  options: AiOptions | undefined,
+  keys: MediaGatewayKeys,
+): MediaProvider {
+  return withGatewayForms(
+    (settings, references, signal, outputFormat, audioReferences) =>
+      generate(
+        ai,
+        settings,
+        references,
+        signal,
+        options,
+        undefined,
+        outputFormat,
+        audioReferences,
+      ),
+    keys,
+  );
 }

@@ -120,7 +120,11 @@ export function mediaOperationFixture(
     ai === undefined
       ? undefined
       : () =>
-          createWorkersAiMediaProvider(ai, { gateway: { id: "fungi-hub" } }),
+          createWorkersAiMediaProvider(
+            ai,
+            { gateway: { id: "fungi-hub" } },
+            {},
+          ),
     hooks,
   );
   return {
