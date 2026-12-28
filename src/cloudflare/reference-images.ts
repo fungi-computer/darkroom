@@ -51,7 +51,7 @@ const legacyBillingFailure = z.object({ code: z.literal(9432) });
 
 function legacyBillingRefusal(cause: unknown): MediaSettingsError | undefined {
   return legacyBillingFailure.safeParse(cause).success
-    ? new MediaSettingsError(imagesLegacyBillingMessage)
+    ? new MediaSettingsError("provider_billing", imagesLegacyBillingMessage)
     : undefined;
 }
 
@@ -119,7 +119,10 @@ export function createImagesReferenceFitter(
       // Other Images failure detail is never surfaced; the caller's bytes are.
       throw (
         legacyBillingRefusal(cause) ??
-        new MediaSettingsError("reference image is not a supported image")
+        new MediaSettingsError(
+          "unsupported_type",
+          "reference image is not a supported image",
+        )
       );
     }
     const transform = referenceImageTransform(model, info.width, info.height);
@@ -142,7 +145,10 @@ export function createImagesReferenceFitter(
         });
       bytes = new Uint8Array(await output.response().arrayBuffer());
       if (bytes.byteLength === 0 || bytes.byteLength > MAX_REFERENCE_BYTES)
-        throw new MediaSettingsError("reference image exceeds the byte limit");
+        throw new MediaSettingsError(
+          "too_large",
+          "reference image exceeds the byte limit",
+        );
       info = metadata.parse(await images.info(stream(bytes)));
     }
     return {
@@ -167,7 +173,10 @@ export function createImagesViewFitter(
   return async (input, maxDimension) => {
     const bound = viewDimensionSchema.safeParse(maxDimension);
     if (!bound.success)
-      throw new MediaSettingsError("view dimension is out of bounds");
+      throw new MediaSettingsError(
+        "invalid_settings",
+        "view dimension is out of bounds",
+      );
     let source: z.output<typeof metadata>;
     try {
       source = metadata.parse(await images.info(stream(input)));
@@ -175,7 +184,10 @@ export function createImagesViewFitter(
       // Other Images failure detail is never surfaced.
       throw (
         legacyBillingRefusal(cause) ??
-        new MediaSettingsError("image is not a supported image")
+        new MediaSettingsError(
+          "unsupported_type",
+          "image is not a supported image",
+        )
       );
     }
     const encode = async (
@@ -198,6 +210,7 @@ export function createImagesViewFitter(
     const failed = (cause: unknown) =>
       legacyBillingRefusal(cause) ??
       new MediaSettingsError(
+        "encode_failed",
         `Cloudflare Images could not re-encode this ${formats[source.format]} picture`,
         { cause },
       );
@@ -212,7 +225,7 @@ export function createImagesViewFitter(
       });
     });
     if (bytes.byteLength === 0 || bytes.byteLength > MAX_REFERENCE_BYTES)
-      throw new MediaSettingsError("image exceeds the byte limit");
+      throw new MediaSettingsError("too_large", "image exceeds the byte limit");
     const info = metadata.parse(await images.info(stream(bytes)));
     return {
       bytes,
@@ -228,7 +241,7 @@ export function createImagesResizer(images: MediaImagePort): ImageResizer {
   return async (input, settings) => {
     const options = imageResizeSettingsSchema.parse(settings);
     if (input.byteLength === 0 || input.byteLength > MAX_IMAGE_PREVIEW_BYTES)
-      throw new MediaSettingsError("image exceeds the byte limit");
+      throw new MediaSettingsError("too_large", "image exceeds the byte limit");
     let dimensions: { width: number; height: number };
     try {
       dimensions = metadata
@@ -238,11 +251,17 @@ export function createImagesResizer(images: MediaImagePort): ImageResizer {
     } catch (cause) {
       throw (
         legacyBillingRefusal(cause) ??
-        new MediaSettingsError("image is not a supported image")
+        new MediaSettingsError(
+          "unsupported_type",
+          "image is not a supported image",
+        )
       );
     }
     if (dimensions.width * dimensions.height > MAX_IMAGE_PREVIEW_PIXELS)
-      throw new MediaSettingsError("image exceeds the preview pixel limit");
+      throw new MediaSettingsError(
+        "too_large",
+        "image exceeds the preview pixel limit",
+      );
     const format = `image/${options.format}` as const;
     const output = await images
       .input(stream(input))
@@ -261,7 +280,7 @@ export function createImagesResizer(images: MediaImagePort): ImageResizer {
       MAX_IMAGE_PREVIEW_BYTES,
     );
     if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_PREVIEW_BYTES)
-      throw new MediaSettingsError("image exceeds the byte limit");
+      throw new MediaSettingsError("too_large", "image exceeds the byte limit");
     const info = metadata.parse(await images.info(stream(bytes)));
     return {
       bytes,

@@ -10,7 +10,8 @@ const MIN_VIDEO_REFERENCE_DIMENSION = 320;
 /** One owner for both native fitting and the resolved-reference boundary. */
 function sizing(modelId: string, catalogue: MediaCatalogue) {
   const model = getMediaModel(modelId, catalogue);
-  if (model === undefined) throw new MediaSettingsError("unknown Media model");
+  if (model === undefined)
+    throw new MediaSettingsError("unknown_model", "unknown Media model");
   return model.video === null && model.input.referenceDimension !== null
     ? { edge: "long" as const, dimension: model.input.referenceDimension }
     : { edge: "short" as const, dimension: MIN_VIDEO_REFERENCE_DIMENSION };
@@ -60,7 +61,8 @@ export function referenceImageFormat(
   catalogue: MediaCatalogue = mediaModels,
 ) {
   const model = getMediaModel(modelId, catalogue);
-  if (model === undefined) throw new MediaSettingsError("unknown Media model");
+  if (model === undefined)
+    throw new MediaSettingsError("unknown_model", "unknown Media model");
   return model.input.referenceFormat === "webp"
     ? ("image/webp" as const)
     : ("image/png" as const);

@@ -49,7 +49,10 @@ const imageParamsSchema = z.lazy(() =>
 );
 
 const invalid = (message: string): never => {
-  throw new MediaSettingsError(`image cost parameters are invalid: ${message}`);
+  throw new MediaSettingsError(
+    "invalid_settings",
+    `image cost parameters are invalid: ${message}`,
+  );
 };
 
 const tiles = (width: number, height: number): number =>
@@ -63,7 +66,10 @@ const checked = (modelId: string, params: ImageParams): ImageParams => {
   const references = candidate.references ?? [];
   const model = getGatewayModel(modelId);
   if (model === undefined)
-    throw new MediaSettingsError(`Image cost unknown for model "${modelId}"`);
+    throw new MediaSettingsError(
+      "price_unknown",
+      `Image cost unknown for model "${modelId}"`,
+    );
   if (references.length > model.input.maxReferences)
     return invalid(
       `${modelId} accepts at most ${String(model.input.maxReferences)} references`,
@@ -129,7 +135,10 @@ export const estimateImageNeurons = (
       return outputTiles * (530 + (p.steps ?? 25) * 10);
     default:
       // checked() owns this rejection; keep the switch exhaustive at runtime.
-      throw new MediaSettingsError(`Image cost unknown for model "${modelId}"`);
+      throw new MediaSettingsError(
+        "price_unknown",
+        `Image cost unknown for model "${modelId}"`,
+      );
   }
 };
 

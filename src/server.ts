@@ -895,6 +895,7 @@ export function createMediaService(host: MediaServiceHost) {
       onError: () =>
         failure(
           new MediaSettingsError(
+            "too_large",
             "The saved-media recipe exceeds the request limit.",
           ),
         ),
@@ -914,6 +915,7 @@ export function createMediaService(host: MediaServiceHost) {
     if (!input?.success || !requestId.success)
       return failure(
         new MediaSettingsError(
+          "invalid_settings",
           "The saved-media recipe or request identity is invalid.",
         ),
       );
@@ -932,7 +934,9 @@ export function createMediaService(host: MediaServiceHost) {
       context.req.header("X-Request-Id"),
     );
     if (!requestId.success)
-      return failure(new MediaSettingsError("invalid request"));
+      return failure(
+        new MediaSettingsError("invalid_settings", "invalid request"),
+      );
     try {
       const operation = host.operations.getByName(`media:${requestId.data}`);
       const kept = await operation.retained(
@@ -1008,7 +1012,9 @@ export function createMediaService(host: MediaServiceHost) {
       context.req.header("X-Request-Id"),
     );
     if (input?.success !== true || !requestId.success)
-      return failure(new MediaSettingsError("invalid request"));
+      return failure(
+        new MediaSettingsError("invalid_settings", "invalid request"),
+      );
     return Effect.runPromise(
       runMediaGeneration(
         host,
@@ -1037,12 +1043,17 @@ export function createMediaService(host: MediaServiceHost) {
         ? mediaQuoteRequestSchema.safeParse(body.value)
         : undefined;
     if (input?.success !== true)
-      return failure(new MediaSettingsError("invalid request"));
+      return failure(
+        new MediaSettingsError("invalid_settings", "invalid request"),
+      );
     try {
       const quote = await quoteMediaGeneration(input.data.settings, {
         read: (reference, model) => {
           if (host.destination.readReference === undefined)
-            throw new MediaSettingsError("reference images are unavailable");
+            throw new MediaSettingsError(
+              "unavailable",
+              "reference images are unavailable",
+            );
           return host.destination.readReference(reference, model);
         },
       });

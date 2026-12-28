@@ -122,7 +122,10 @@ export function executeMediaOperation(input: MediaExecution) {
     const background =
       settings !== null &&
       getMediaModel(settings.model, input.catalogue)?.kind !== "image";
-    /** Best-effort release; true proves customer settlement, not supplier billing. */
+    /**
+     * Best-effort release; true proves the customer owes nothing, also while a
+     * video's supplier charge is unknown. It says nothing about supplier billing.
+     */
     const settleNothing = (supplierCharge?: "unknown" | "uncharged") =>
       billing === null
         ? Effect.succeed(false)
@@ -137,8 +140,7 @@ export function executeMediaOperation(input: MediaExecution) {
           ).pipe(
             Effect.match({
               onFailure: () => false,
-              onSuccess: () =>
-                billing.unit !== "video_second" || supplierCharge !== "unknown",
+              onSuccess: () => true,
             }),
           );
     /**
@@ -161,9 +163,7 @@ export function executeMediaOperation(input: MediaExecution) {
           cause: new MediaOutputFormatMismatch(),
         });
         return yield* Effect.fail(
-          billing !== null && billing.unit !== "video_second"
-            ? unchargedFailure(error)
-            : error,
+          billing !== null ? unchargedFailure(error) : error,
         );
       });
     const claim = yield* call(() => input.operation.claim(), "operation");
@@ -192,7 +192,10 @@ export function executeMediaOperation(input: MediaExecution) {
       if (claim.operation.localRefusal !== null)
         return yield* Effect.fail(
           new MediaExecutionError("estimate", {
-            cause: new MediaSettingsError(claim.operation.localRefusal),
+            cause: new MediaSettingsError(
+              "invalid_settings",
+              claim.operation.localRefusal,
+            ),
           }),
         );
       const failure = claim.operation.providerFailure;
@@ -419,6 +422,7 @@ export function executeMediaOperation(input: MediaExecution) {
                 return yield* Effect.fail(
                   new MediaExecutionError("estimate", {
                     cause: new MediaSettingsError(
+                      "too_large",
                       "Composition must fit the saved-media limits: 1200 seconds, 40 line timings and 40 voices, with valid recorded video facts.",
                     ),
                   }),

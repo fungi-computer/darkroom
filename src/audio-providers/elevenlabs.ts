@@ -54,7 +54,10 @@ export const ELEVENLABS_MAX_BYTES = 32 * 1024 * 1024;
 
 function audioOf(model: MediaModel): MediaAudioModel {
   if (model.audio === null)
-    throw new MediaSettingsError(`${model.id} is not an audio model`);
+    throw new MediaSettingsError(
+      "unknown_model",
+      `${model.id} is not an audio model`,
+    );
   return model.audio;
 }
 
@@ -66,9 +69,13 @@ export function buildElevenLabsInput(
   const audio = audioOf(model);
   if (audio.mode === "speech") {
     if (settings.voice === undefined)
-      throw new MediaSettingsError(`${model.id} needs a voice`);
+      throw new MediaSettingsError(
+        "invalid_settings",
+        `${model.id} needs a voice`,
+      );
     if (voiceRefSchema.safeParse(settings.voice).success)
       throw new MediaSettingsError(
+        "invalid_settings",
         "Resolve the Team character voice before provider dispatch.",
       );
     return {
@@ -78,7 +85,10 @@ export function buildElevenLabsInput(
     };
   }
   if (settings.durationSeconds === undefined)
-    throw new MediaSettingsError(`${model.id} needs a length`);
+    throw new MediaSettingsError(
+      "invalid_settings",
+      `${model.id} needs a length`,
+    );
   return {
     prompt: settings.prompt,
     music_length_ms: settings.durationSeconds * 1_000,
@@ -105,6 +115,9 @@ export function estimateElevenLabsMilliunits(
   const quantity =
     audio.mode === "speech" ? settings.prompt.length : settings.durationSeconds;
   if (quantity === undefined)
-    throw new MediaSettingsError(`${model.id} needs a length`);
+    throw new MediaSettingsError(
+      "invalid_settings",
+      `${model.id} needs a length`,
+    );
   return quantity * audio.milliunitsPerUnit;
 }

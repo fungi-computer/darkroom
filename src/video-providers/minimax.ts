@@ -58,6 +58,7 @@ export const minimaxVideoAdapter: VideoProviderAdapter = {
   buildInput(checked, references, model) {
     if (checked.generateAudio !== undefined)
       throw new MediaSettingsError(
+        "invalid_settings",
         `${model.id} does not support an audio choice`,
       );
     const content: MinimaxContentItem[] = [
@@ -70,7 +71,10 @@ export const minimaxVideoAdapter: VideoProviderAdapter = {
           ? undefined
           : minimaxRoleWire[role];
       if (wireRole === undefined)
-        throw new MediaSettingsError("video reference role was not admitted");
+        throw new MediaSettingsError(
+          "invalid_settings",
+          "video reference role was not admitted",
+        );
       content.push({
         type: "image_url",
         image_url: { url: imageDataUri(image) },

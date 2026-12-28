@@ -62,6 +62,7 @@ function checkedMetadata(
   const parsed = mediaAssemblyMetadataSchema.safeParse(metadata);
   if (!parsed.success)
     throw new MediaSettingsError(
+      "too_large",
       "Composition must fit the saved-media limits: 1200 seconds, 40 line timings and 40 voices, with valid recorded video facts.",
     );
   return parsed.data;
@@ -85,6 +86,7 @@ async function sourceRecord(
     retained.output === null
   )
     throw new MediaSettingsError(
+      "unavailable",
       "Choose a completed print from this App on the selected Computer.",
     );
   return retained;
@@ -97,6 +99,7 @@ async function readSource(
   if (!authorize) throw new MediaAssemblyUnavailableError();
   if (!(await authorize(retained.destinationPath)))
     throw new MediaSettingsError(
+      "unavailable",
       "The saved media source is missing. Choose another print.",
     );
   const operation = host.operations.getByName(`media:${retained.requestId}`);
@@ -106,6 +109,7 @@ async function readSource(
   );
   if (!output)
     throw new MediaSettingsError(
+      "unavailable",
       "This saved source was erased. Choose another print.",
     );
   return { bytes: output.bytes, format: output.format, retained };
@@ -115,7 +119,10 @@ function speechVoices(
   host: MediaServiceHost,
 ): readonly MediaAssemblyMetadata["voices"][number][] {
   if (source.format !== "mp3")
-    throw new MediaSettingsError("Choose an MP3 speech or dialogue print.");
+    throw new MediaSettingsError(
+      "unsupported_type",
+      "Choose an MP3 speech or dialogue print.",
+    );
   if (source.retained.assembly?.kind === "dialogue")
     return source.retained.assembly.voices;
   const generation = source.retained.generation;
@@ -124,6 +131,7 @@ function speechVoices(
     getMediaModel(generation.model, host.catalogue)?.audio?.mode !== "speech"
   )
     throw new MediaSettingsError(
+      "invalid_settings",
       "Choose speech or dialogue; music is not a character voice.",
     );
   return generation.voice === undefined
@@ -145,6 +153,7 @@ export function runMediaAssembly(
     if (!parsed.success)
       return yield* Effect.fail(
         new MediaSettingsError(
+          "invalid_settings",
           "The saved-media recipe or destination is invalid.",
         ),
       );
@@ -198,6 +207,7 @@ export function runMediaAssembly(
               size += retained.output?.bytes ?? 0;
               if (size > MAX_ASSEMBLED_MEDIA_BYTES)
                 throw new MediaSettingsError(
+                  "too_large",
                   "The selected sources exceed the 32 MB composition limit.",
                 );
               retainedSources.push(retained);
@@ -218,6 +228,7 @@ export function runMediaAssembly(
               const voice = sources[1];
               if (!voice)
                 throw new MediaSettingsError(
+                  "invalid_settings",
                   "Choose a speech print for this clip.",
                 );
               voices.push(...speechVoices(voice, host));
@@ -258,6 +269,7 @@ export function runMediaAssembly(
                   const audio = sources[1];
                   if (!video || !audio || video.format !== "mp4")
                     throw new MediaSettingsError(
+                      "invalid_settings",
                       "Choose a generated MP4 clip and its speech track.",
                     );
                   const original = video.retained.generation;
@@ -272,6 +284,7 @@ export function runMediaAssembly(
                     getMediaModel(facts.model, host.catalogue)?.kind !== "video"
                   )
                     throw new MediaSettingsError(
+                      "unavailable",
                       "This source has no recorded video generation.",
                     );
                   const joined = await layVoiceUnderVideo(
@@ -300,7 +313,10 @@ export function runMediaAssembly(
                     throw new MediaExecutionError("estimate", { cause });
                   if (cause instanceof MediaAssemblyError)
                     throw new MediaExecutionError("estimate", {
-                      cause: new MediaSettingsError(cause.message),
+                      cause: new MediaSettingsError(
+                        "invalid_settings",
+                        cause.message,
+                      ),
                     });
                   throw new MediaExecutionError("operation", { cause });
                 }

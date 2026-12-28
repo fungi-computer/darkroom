@@ -87,7 +87,10 @@ export function createR2MediaDestination(
   const authorize = async (key: string): Promise<void> => {
     const parsed = mediaPathSchema.safeParse(key);
     if (!parsed.success)
-      throw new MediaSettingsError("R2 object key is not a valid path");
+      throw new MediaSettingsError(
+        "invalid_path",
+        "R2 object key is not a valid path",
+      );
     await options.authorize?.(parsed.data);
   };
   const read = (kind: "image" | "audio", reference: MediaReference) =>

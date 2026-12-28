@@ -75,10 +75,10 @@ const mediaFailureSchema: ZodObject<{
   retryable: ZodBoolean;
   provider: ZodOptional<ZodType<MediaProviderDiagnostic, unknown, $ZodTypeInternals<MediaProviderDiagnostic, unknown>>>;
   reason: ZodOptional<ZodType<
+     | "unavailable"
      | "suspended"
      | "daily_limit_reached"
      | "capacity"
-     | "unavailable"
      | "conflict"
      | "not_found"
      | "cancelled"
@@ -178,10 +178,10 @@ const mediaFailureSchema: ZodObject<{
      | "media_operation_unresolved"
      | "media_in_progress"
      | "media_interrupted", unknown, $ZodTypeInternals<
+     | "unavailable"
      | "suspended"
      | "daily_limit_reached"
      | "capacity"
-     | "unavailable"
      | "conflict"
      | "not_found"
      | "cancelled"
@@ -322,10 +322,10 @@ function readMediaFailure(
   retryable: boolean;
   provider?: MediaProviderDiagnostic;
   reason?:
+    | "unavailable"
     | "suspended"
     | "daily_limit_reached"
     | "capacity"
-    | "unavailable"
     | "conflict"
     | "not_found"
     | "cancelled"
@@ -448,7 +448,7 @@ Read and decode one Media host failure at the browser HTTP boundary.
 `"DAILY_LIMIT_REACHED"` \| `"INSUFFICIENT_CREDIT"` \| `"MEDIA_PROVIDER_FAILURE"`
 \| `"MEDIA_PROVIDER_FAILURE_UNCHARGED"` \| `"SAFETY_FILTER_REFUSED"`;
 `retryable`: `boolean`; `provider?`: `MediaProviderDiagnostic`; `reason?`: \|
-`"suspended"` \| `"daily_limit_reached"` \| `"capacity"` \| `"unavailable"` \|
+`"unavailable"` \| `"suspended"` \| `"daily_limit_reached"` \| `"capacity"` \|
 `"conflict"` \| `"not_found"` \| `"cancelled"` \| `"command_access"` \|
 `"authority_error"` \| `"exec_isolation_required"` \| `"execution_not_admitted"`
 \| `"artifact_unavailable"` \| `"disabled"` \| `"timed_out"` \|

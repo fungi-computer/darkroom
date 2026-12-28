@@ -67,7 +67,10 @@ export const unifiedVideoAdapter: VideoProviderAdapter = {
       } else if (role === "reference") {
         referenceImages.push(imageDataUri(image));
       } else
-        throw new MediaSettingsError("video reference role was not admitted");
+        throw new MediaSettingsError(
+          "invalid_settings",
+          "video reference role was not admitted",
+        );
     });
     if (referenceImages.length > 0) input.reference_images = referenceImages;
     if (audioReferences.length > 0)

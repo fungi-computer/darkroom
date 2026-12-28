@@ -74,7 +74,12 @@ export {
   mediaTransformSchema,
   mediaTransformOperationSchema,
 } from "./model-catalog.js";
-export { MediaSettingsError } from "./settings-error.js";
+export {
+  MediaSettingsError,
+  imageRefusalReason,
+  mediaSettingsReasons,
+  type MediaSettingsReason,
+} from "./settings-error.js";
 export type {
   MediaTransform,
   MediaTransformOperation,
@@ -219,7 +224,10 @@ export const MAX_OUTPUT_BYTES = 32 * 1024 * 1024;
 const requiredString = (value: string, name: string): string => {
   const trimmed = value.trim();
   if (trimmed.length === 0)
-    throw new MediaSettingsError(`${name} must not be blank`);
+    throw new MediaSettingsError(
+      "invalid_settings",
+      `${name} must not be blank`,
+    );
   return trimmed;
 };
 const boundedInteger = (
@@ -230,6 +238,7 @@ const boundedInteger = (
 ): number => {
   if (!Number.isSafeInteger(value) || value < minimum || value > maximum)
     throw new MediaSettingsError(
+      "invalid_settings",
       `${name} must be an integer from ${String(minimum)} through ${String(maximum)}`,
     );
   return value;
@@ -397,7 +406,10 @@ export const validateMediaGenerationSettings = (
 ): MediaGenerationSettings => {
   const parsed = mediaGenerationSettingsSchema.safeParse(raw);
   if (!parsed.success)
-    throw new MediaSettingsError("generation settings are invalid");
+    throw new MediaSettingsError(
+      "invalid_settings",
+      "generation settings are invalid",
+    );
   return normalizeGenerationSettings(
     parsed.data,
     normalizeReference,
@@ -431,7 +443,10 @@ export const validateMediaGenerationSelection = (
 > => {
   const parsed = mediaGenerationSelectionSchema.safeParse(raw);
   if (!parsed.success)
-    throw new MediaSettingsError("generation settings are invalid");
+    throw new MediaSettingsError(
+      "invalid_settings",
+      "generation settings are invalid",
+    );
   return normalizeGenerationSettings(
     parsed.data,
     (reference: {
@@ -473,17 +488,22 @@ function normalizeGenerationSettings<
   const modelId = requiredString(input.model, "model");
   const model = getMediaModel(modelId, catalogue);
   if (model === undefined)
-    throw new MediaSettingsError(`unknown Media model "${modelId}"`);
+    throw new MediaSettingsError(
+      "unknown_model",
+      `unknown Media model "${modelId}"`,
+    );
   if (
     input.useVirtualAvatar !== undefined &&
     model.video?.provider !== "seedance"
   )
     throw new MediaSettingsError(
+      "invalid_settings",
       `${model.label} does not take an AI character setting`,
     );
   const prompt = requiredString(input.prompt, "prompt");
   if (prompt.length > model.maxPromptLength)
     throw new MediaSettingsError(
+      "too_large",
       `${model.id} prompt is ${String(prompt.length)} characters; its limit is ${String(model.maxPromptLength)}`,
     );
   if (model.audio !== null) {
@@ -499,12 +519,16 @@ function normalizeGenerationSettings<
       input.audioReferences !== undefined
     )
       throw new MediaSettingsError(
+        "invalid_settings",
         `${model.id} takes only a prompt${model.audio.mode === "speech" ? " and a voice" : " and a length"}`,
       );
     return normalizeAudioSettings(model, model.audio, prompt, input);
   }
   if (input.voice !== undefined)
-    throw new MediaSettingsError(`${model.id} does not take a voice`);
+    throw new MediaSettingsError(
+      "invalid_settings",
+      `${model.id} does not take a voice`,
+    );
   if (model.transform !== null)
     return normalizeTransformSettings(
       model,
@@ -514,9 +538,15 @@ function normalizeGenerationSettings<
       normalize,
     );
   if (input.targetMegapixels !== undefined)
-    throw new MediaSettingsError(`${model.id} does not take an output size`);
+    throw new MediaSettingsError(
+      "invalid_settings",
+      `${model.id} does not take an output size`,
+    );
   if (input.width === undefined || input.height === undefined)
-    throw new MediaSettingsError(`${model.id} needs a width and a height`);
+    throw new MediaSettingsError(
+      "invalid_settings",
+      `${model.id} needs a width and a height`,
+    );
   const maximumDimension = model.video === null ? 4_096 : 5_040;
   const width = boundedInteger(input.width, "width", 1, maximumDimension);
   const height = boundedInteger(input.height, "height", 1, maximumDimension);
@@ -528,6 +558,7 @@ function normalizeGenerationSettings<
       height > (model.input.maxDimension ?? 4_096))
   )
     throw new MediaSettingsError(
+      "invalid_settings",
       `${model.id} accepts dimensions from 256 through ${String(model.input.maxDimension)}`,
     );
 
@@ -536,6 +567,7 @@ function normalizeGenerationSettings<
     !model.sizes.includes(`${String(width)}x${String(height)}`)
   )
     throw new MediaSettingsError(
+      "invalid_settings",
       `${model.id} accepts only these sizes: ${model.sizes.join(", ")}`,
     );
   let durationSeconds: number | undefined;
@@ -547,10 +579,14 @@ function normalizeGenerationSettings<
       input.references?.some((reference) => reference.role !== undefined)
     )
       throw new MediaSettingsError(
+        "invalid_settings",
         `${model.id} does not take video settings or frame roles`,
       );
     if (input.durationSeconds !== undefined)
-      throw new MediaSettingsError(`${model.id} does not take a duration`);
+      throw new MediaSettingsError(
+        "invalid_settings",
+        `${model.id} does not take a duration`,
+      );
   } else {
     durationSeconds = boundedInteger(
       input.durationSeconds ?? model.video.defaultSeconds,
@@ -560,6 +596,7 @@ function normalizeGenerationSettings<
     );
     if (!model.video.durations.includes(durationSeconds))
       throw new MediaSettingsError(
+        "invalid_settings",
         `${model.id} accepts durationSeconds ${model.video.durations.join(", ")}`,
       );
   }
@@ -567,12 +604,14 @@ function normalizeGenerationSettings<
   let steps: number | undefined;
   if (input.steps !== undefined && model.input.steps === "fixed")
     throw new MediaSettingsError(
+      "invalid_settings",
       `${model.id} uses fixed steps and cannot be adjusted`,
     );
   if (input.steps !== undefined) {
     steps = boundedInteger(input.steps, "steps", 1, Number.MAX_SAFE_INTEGER);
     if (model.input.maxSteps !== null && steps > model.input.maxSteps)
       throw new MediaSettingsError(
+        "invalid_settings",
         `${model.id} accepts at most ${String(model.input.maxSteps)} steps`,
       );
   } else if (
@@ -585,11 +624,15 @@ function normalizeGenerationSettings<
   let guidance: number | undefined;
   const range = model.input.guidance;
   if (input.guidance !== undefined && range === null)
-    throw new MediaSettingsError(`${model.id} does not take guidance`);
+    throw new MediaSettingsError(
+      "invalid_settings",
+      `${model.id} does not take guidance`,
+    );
   if (range !== null) {
     guidance = input.guidance ?? range.default;
     if (guidance < range.min || guidance > range.max)
       throw new MediaSettingsError(
+        "invalid_settings",
         `${model.id} accepts guidance from ${String(range.min)} through ${String(range.max)}`,
       );
   }
@@ -598,6 +641,7 @@ function normalizeGenerationSettings<
   if (input.references !== undefined) {
     if (input.references.length > model.input.maxReferences)
       throw new MediaSettingsError(
+        "invalid_settings",
         `${model.id} accepts at most ${String(model.input.maxReferences)} reference images`,
       );
     references = input.references.map(normalize);
@@ -618,7 +662,10 @@ function normalizeGenerationSettings<
       (candidate) => candidate.width === width && candidate.height === height,
     );
     if (format === undefined)
-      throw new MediaSettingsError("unsupported video size");
+      throw new MediaSettingsError(
+        "invalid_settings",
+        "unsupported video size",
+      );
     if (
       (input.resolution !== undefined &&
         input.resolution !== format.resolution) ||
@@ -626,6 +673,7 @@ function normalizeGenerationSettings<
         input.aspectRatio !== format.aspectRatio)
     )
       throw new MediaSettingsError(
+        "invalid_settings",
         "video selectors must match nominal width and height",
       );
     normalized.resolution = format.resolution;
@@ -646,6 +694,7 @@ function normalizeGenerationSettings<
       );
       if (refused !== undefined || roles.includes(undefined))
         throw new MediaSettingsError(
+          "invalid_settings",
           refused === "last-frame"
             ? `${model.label} has no last frame`
             : `${model.label} does not take ${String(refused)} images`,
@@ -657,20 +706,24 @@ function normalizeGenerationSettings<
       ).length;
       if (first > 1 || last > 1)
         throw new MediaSettingsError(
+          "invalid_settings",
           video.referenceRoles.includes("last-frame")
             ? `${model.label} takes one first frame and one last frame`
             : `${model.label} takes one first frame`,
         );
       if (last > 0 && first !== 1)
         throw new MediaSettingsError(
+          "invalid_settings",
           "A last frame needs a first frame as well",
         );
       if (referenceCount > 0 && first + last > 0)
         throw new MediaSettingsError(
+          "invalid_settings",
           "Frames and references cannot be mixed; use a first/last frame or references",
         );
       if (referenceCount > video.maxReferenceImages)
         throw new MediaSettingsError(
+          "invalid_settings",
           `${model.label} takes up to ${String(video.maxReferenceImages)} reference images`,
         );
       if (
@@ -678,6 +731,7 @@ function normalizeGenerationSettings<
         !video.referenceResolutions.includes(format.resolution)
       )
         throw new MediaSettingsError(
+          "invalid_settings",
           `${model.label} takes reference images only at ${video.referenceResolutions.join(", ")}`,
         );
     }
@@ -688,10 +742,12 @@ function normalizeGenerationSettings<
     const limits = model.video?.audioReferences ?? null;
     if (limits === null)
       throw new MediaSettingsError(
+        "invalid_settings",
         `${model.label} does not take audio references`,
       );
     if (input.audioReferences.length > limits.max)
       throw new MediaSettingsError(
+        "invalid_settings",
         `${model.label} takes up to ${String(limits.max)} audio references`,
       );
     normalized.audioReferences = Object.freeze(
@@ -714,7 +770,10 @@ function normalizeAudioSettings<Reference>(
   };
   if (audio.mode === "speech") {
     if (input.durationSeconds !== undefined)
-      throw new MediaSettingsError(`${model.id} does not take a duration`);
+      throw new MediaSettingsError(
+        "invalid_settings",
+        `${model.id} does not take a duration`,
+      );
     const selectedVoice = input.voice ?? audio.defaultVoiceId;
     if (
       selectedVoice === null ||
@@ -722,15 +781,22 @@ function normalizeAudioSettings<Reference>(
         !voiceRefSchema.safeParse(selectedVoice).success)
     )
       throw new MediaSettingsError(
+        "invalid_settings",
         "Choose a preset voice from the list or a saved character voice.",
       );
     normalized.voice = selectedVoice;
     return Object.freeze(normalized);
   }
   if (input.voice !== undefined)
-    throw new MediaSettingsError(`${model.id} does not take a voice`);
+    throw new MediaSettingsError(
+      "invalid_settings",
+      `${model.id} does not take a voice`,
+    );
   if (audio.seconds === null)
-    throw new MediaSettingsError(`${model.id} is missing its length bounds`);
+    throw new MediaSettingsError(
+      "invalid_settings",
+      `${model.id} is missing its length bounds`,
+    );
   normalized.durationSeconds = boundedInteger(
     input.durationSeconds ?? audio.seconds.default,
     "durationSeconds",
@@ -842,10 +908,14 @@ export function validateMediaVideoSelection(
 ): MediaVideoSelection {
   const parsed = catalogueVideoSelectionSchema.safeParse(raw);
   if (!parsed.success)
-    throw new MediaSettingsError("video selection is invalid");
+    throw new MediaSettingsError(
+      "invalid_settings",
+      "video selection is invalid",
+    );
   const input = parsed.data;
   const model = getMediaModel(input.model, catalogue);
-  if (model?.video == null) throw new MediaSettingsError("unknown video model");
+  if (model?.video == null)
+    throw new MediaSettingsError("unknown_model", "unknown video model");
   const resolution = input.resolution ?? model.video.defaultResolution;
   const aspectRatio = input.aspectRatio ?? model.video.defaultAspectRatio;
   const format = model.video.formats.find(
@@ -855,6 +925,7 @@ export function validateMediaVideoSelection(
   );
   if (format === undefined)
     throw new MediaSettingsError(
+      "invalid_settings",
       `${model.id} does not accept this resolution/aspect`,
     );
   const normalized = validateMediaGenerationSelection(
@@ -926,11 +997,15 @@ function normalizeTransformSettings<
     input.audioReferences !== undefined
   )
     throw new MediaSettingsError(
+      "invalid_settings",
       `${model.id} takes one source image${transform.defaultMegapixels === null ? "" : " and an output size"}`,
     );
   const references = input.references;
   if (references?.length !== 1 || references[0]?.role !== undefined)
-    throw new MediaSettingsError(`${model.id} needs exactly one source image`);
+    throw new MediaSettingsError(
+      "invalid_settings",
+      `${model.id} needs exactly one source image`,
+    );
   const settings: MutableMediaGenerationSettings<Reference> = {
     model: model.id,
     prompt,
@@ -938,12 +1013,16 @@ function normalizeTransformSettings<
   };
   if (transform.defaultMegapixels === null) {
     if (input.targetMegapixels !== undefined)
-      throw new MediaSettingsError(`${model.id} does not take an output size`);
+      throw new MediaSettingsError(
+        "invalid_settings",
+        `${model.id} does not take an output size`,
+      );
     return Object.freeze(settings);
   }
   const target = input.targetMegapixels ?? transform.defaultMegapixels;
   if (transformMilliunits(transform, target) === undefined)
     throw new MediaSettingsError(
+      "invalid_settings",
       `${model.id} accepts output sizes of ${transform.sizes.map((price) => String(price.megapixels)).join(", ")} megapixels`,
     );
   settings.targetMegapixels = target;
@@ -998,20 +1077,24 @@ function checkTransformSource(
   const named = (format: string) => (format === "jpeg" ? "JPEG" : "PNG");
   if (!source.formats.some((format) => format === image.format))
     throw new MediaSettingsError(
+      "unsupported_type",
       `${model.label} takes ${source.formats.map(named).join(" or ")} images, not ${image.format.toUpperCase()}.`,
     );
   if (image.bytes.byteLength > source.maxBytes)
     throw new MediaSettingsError(
+      "too_large",
       `That image is over ${String(source.maxBytes / (1024 * 1024))} MB, the most ${model.label} takes.`,
     );
   const pixels = image.width * image.height;
   if (pixels > source.maxPixels)
     throw new MediaSettingsError(
+      "too_large",
       `That image is over ${String(source.maxPixels / 1_000_000)} megapixels, the most ${model.label} takes.`,
     );
   const target = settings.targetMegapixels;
   if (target !== undefined && pixels >= target * 1_000_000)
     throw new MediaSettingsError(
+      "invalid_settings",
       `That image is already ${(pixels / 1_000_000).toFixed(1)} megapixels. Choose a larger output than ${String(target)} megapixels.`,
     );
 }
@@ -1026,10 +1109,12 @@ export const resolveMediaReferences = async (
   catalogue: MediaCatalogue = mediaModels,
 ): Promise<readonly MediaReferenceBytes[]> => {
   const model = getMediaModel(settings.model, catalogue);
-  if (model === undefined) throw new MediaSettingsError("unknown Media model");
+  if (model === undefined)
+    throw new MediaSettingsError("unknown_model", "unknown Media model");
   const references = settings.references ?? [];
   if (references.length > model.input.maxReferences)
     throw new MediaSettingsError(
+      "invalid_settings",
       `${model.id} accepts at most ${String(model.input.maxReferences)} reference images`,
     );
   let totalBytes = 0;
@@ -1052,6 +1137,7 @@ export const resolveMediaReferences = async (
       image.bytes.byteLength > MAX_REFERENCE_BYTES
     )
       throw new MediaSettingsError(
+        "too_large",
         `reference ${reference.computerId}:${reference.path} exceeds the bounded image contract`,
       );
     if (model.transform !== null)
@@ -1059,6 +1145,7 @@ export const resolveMediaReferences = async (
     totalBytes += image.bytes.byteLength;
     if (totalBytes > MAX_REFERENCE_BODY_BYTES)
       throw new MediaSettingsError(
+        "too_large",
         "reference images exceed the total request size limit",
       );
     return Object.freeze({ ...image });
@@ -1123,22 +1210,33 @@ export const buildProviderInput = (
   references: readonly MediaReferenceBytes[] = [],
 ): MediaProviderPayload => {
   const model = getGatewayModel(settings.model);
-  if (model === undefined) throw new MediaSettingsError("unknown Media model");
+  if (model === undefined)
+    throw new MediaSettingsError("unknown_model", "unknown Media model");
   if (model.sizes !== null)
-    throw new MediaSettingsError(`${model.id} runs through the AI Gateway`);
+    throw new MediaSettingsError(
+      "invalid_settings",
+      `${model.id} runs through the AI Gateway`,
+    );
   if (references.length > model.input.maxReferences)
     throw new MediaSettingsError(
+      "invalid_settings",
       `${model.id} accepts at most ${String(model.input.maxReferences)} reference images`,
     );
   if (model.input.referenceField === null && references.length > 0)
-    throw new MediaSettingsError(`${model.id} does not accept references`);
+    throw new MediaSettingsError(
+      "invalid_settings",
+      `${model.id} does not accept references`,
+    );
   if (model.input.transport === "json") {
     const body: MutableMediaJsonBody = {
       prompt: settings.prompt,
     };
     if (model.input.dimensions === "own") {
       if (settings.width === undefined || settings.height === undefined)
-        throw new MediaSettingsError(`${model.id} needs a width and a height`);
+        throw new MediaSettingsError(
+          "invalid_settings",
+          `${model.id} needs a width and a height`,
+        );
       body.width = settings.width;
       body.height = settings.height;
     }
@@ -1453,12 +1551,18 @@ export function estimateVideoMilliunits(
   );
   const model = getMediaModel(checked.model, catalogue);
   if (model?.video == null || checked.durationSeconds === undefined)
-    throw new MediaSettingsError("video cost requires a verified video model");
+    throw new MediaSettingsError(
+      "invalid_settings",
+      "video cost requires a verified video model",
+    );
   const price = model.video.prices.find(
     (candidate) => candidate.resolution === checked.resolution,
   );
   if (price === undefined)
-    throw new MediaSettingsError("video price unavailable for this resolution");
+    throw new MediaSettingsError(
+      "price_unknown",
+      "video price unavailable for this resolution",
+    );
   const rate =
     checked.generateAudio === true
       ? price.audioMilliunitsPerSecond

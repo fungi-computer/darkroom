@@ -158,15 +158,20 @@ Settings that cannot be used for a Media operation or private image preview.
 ##### Constructor
 
 ```ts
-new MediaSettingsError(message, options?): MediaSettingsError;
+new MediaSettingsError(
+   reason,
+   message,
+   options?
+): MediaSettingsError;
 ```
 
 ###### Parameters
 
-| Parameter  | Type           |
-| ---------- | -------------- |
-| `message`  | `string`       |
-| `options?` | `ErrorOptions` |
+| Parameter  | Type                                                                                                                                                                                                          | Description                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `reason`   | \| `"unknown"` \| `"invalid_settings"` \| `"unknown_model"` \| `"price_unknown"` \| `"invalid_path"` \| `"unavailable"` \| `"too_large"` \| `"unsupported_type"` \| `"encode_failed"` \| `"provider_billing"` | The closed cause, safe for a log line. |
+| `message`  | `string`                                                                                                                                                                                                      | -                                      |
+| `options?` | `ErrorOptions`                                                                                                                                                                                                | -                                      |
 
 ###### Returns
 
@@ -177,6 +182,26 @@ new MediaSettingsError(message, options?): MediaSettingsError;
 ```ts
 Error.constructor;
 ```
+
+#### Properties
+
+##### reason
+
+```ts
+readonly reason:
+  | "unknown"
+  | "invalid_settings"
+  | "unknown_model"
+  | "price_unknown"
+  | "invalid_path"
+  | "unavailable"
+  | "too_large"
+  | "unsupported_type"
+  | "encode_failed"
+  | "provider_billing";
+```
+
+The closed cause, safe for a log line.
 
 ## Type Aliases
 
@@ -861,6 +886,16 @@ type MediaCatalogue = readonly MediaCatalogueModel[];
 ```
 
 One provider's model list: the typed bounds every request is checked against.
+
+---
+
+### MediaSettingsReason
+
+```ts
+type MediaSettingsReason = (typeof mediaSettingsReasons)[number];
+```
+
+One of [mediaSettingsReasons](#mediasettingsreasons).
 
 ---
 
@@ -2268,6 +2303,28 @@ Published Workers AI image rate: $0.011 per 1,000 neurons.
 
 ---
 
+### mediaSettingsReasons
+
+```ts
+const mediaSettingsReasons: readonly [
+  "invalid_settings",
+  "unknown_model",
+  "price_unknown",
+  "invalid_path",
+  "unavailable",
+  "too_large",
+  "unsupported_type",
+  "encode_failed",
+  "provider_billing",
+  "unknown",
+];
+```
+
+Why Media settings or a private image could not be used, in closed names a log
+line may carry. The message beside a reason is for the person.
+
+---
+
 ### voiceRefSchema
 
 ```ts
@@ -3126,6 +3183,40 @@ Convert a neuron estimate to milliunits, rounding up to avoid underquoting.
 #### Returns
 
 `number`
+
+---
+
+### imageRefusalReason()
+
+```ts
+function imageRefusalReason(
+  sentence,
+):
+  | "unknown"
+  | "invalid_settings"
+  | "unknown_model"
+  | "price_unknown"
+  | "invalid_path"
+  | "unavailable"
+  | "too_large"
+  | "unsupported_type"
+  | "encode_failed"
+  | "provider_billing";
+```
+
+The cause behind an image refusal that arrives only as its sentence.
+
+#### Parameters
+
+| Parameter  | Type     |
+| ---------- | -------- |
+| `sentence` | `string` |
+
+#### Returns
+
+\| `"unknown"` \| `"invalid_settings"` \| `"unknown_model"` \| `"price_unknown"`
+\| `"invalid_path"` \| `"unavailable"` \| `"too_large"` \| `"unsupported_type"`
+\| `"encode_failed"` \| `"provider_billing"`
 
 ## References
 

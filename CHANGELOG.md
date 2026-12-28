@@ -1,5 +1,15 @@
 # @fungi.computer/darkroom
 
+## 0.16.1
+
+### Patch Changes
+
+- Changes since 0.16.0:
+
+  - fix(darkroom): say a failed video was not charged
+  - fix(hub): keep the reason checks and darkroom docs green
+  - fix(hub): name why a picture could not be viewed
+
 ## 0.16.0
 
 ### Minor Changes

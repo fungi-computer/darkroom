@@ -103,7 +103,10 @@ export function estimate(
     if (isGatewayModel(settings.model))
       return estimateGatewayMilliunits(settings, references);
     if (settings.width === undefined || settings.height === undefined)
-      throw new MediaSettingsError("image cost needs a width and a height");
+      throw new MediaSettingsError(
+        "invalid_settings",
+        "image cost needs a width and a height",
+      );
     const params: ImageEstimateParams = {
       width: settings.width,
       height: settings.height,
@@ -365,6 +368,7 @@ export async function generate(
     const input = buildProviderInput(settings, references);
     if (input.transport !== "json")
       throw new MediaSettingsError(
+        "invalid_settings",
         `${settings.model} takes a multipart form, which the binding cannot send through AI Gateway`,
       );
     body = input.body;
@@ -478,7 +482,10 @@ async function generateForm(
   try {
     const input = buildProviderInput(settings, references);
     if (input.transport !== "multipart")
-      throw new MediaSettingsError(`${settings.model} takes no multipart form`);
+      throw new MediaSettingsError(
+        "invalid_settings",
+        `${settings.model} takes no multipart form`,
+      );
     form = input.body;
   } catch (cause) {
     throw new MediaExecutionError("normalization", { cause });

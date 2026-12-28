@@ -38,11 +38,13 @@ export function checkAudioReferenceBudget(
 ): void {
   if (clips.length > limits.max)
     throw new MediaSettingsError(
+      "invalid_settings",
       `${label} takes up to ${String(limits.max)} audio references`,
     );
   const total = clips.reduce((sum, clip) => sum + clip.durationSeconds, 0);
   if (total > limits.totalSeconds)
     throw new MediaSettingsError(
+      "too_large",
       `${label} audio references total ${total.toFixed(1)} seconds; the limit is ${String(limits.totalSeconds)}`,
     );
 }

@@ -24,6 +24,73 @@ const answers = {
   failed: () => Promise.reject(new MediaExecutionError("provider")),
 } satisfies Record<string, MediaProvider>;
 
+const video = {
+  model: "bytedance/seedance-2.0",
+  prompt: "fern fronds unfurling",
+  width: 1280,
+  height: 720,
+  durationSeconds: 5,
+};
+
+/** What one video request is told after its alarm ran the provider. */
+async function toldVideo(
+  answer: "refused" | "failed",
+  ownerPaysModel: boolean,
+) {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const test = mediaOperationFixture();
+  const provider: MediaProvider = answers[answer];
+  const owner = new MediaOperationOwner(
+    test.context,
+    { APP_ARTIFACTS: test.bucket },
+    () => provider,
+  );
+  try {
+    const service = createMediaService(host(owner, provider, ownerPaysModel));
+    const request = {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Request-Id": mediaRequestIds.request.generate(),
+      },
+      body: JSON.stringify({ settings: video, path: "made/fern.mp4" }),
+    };
+    expect((await service.request("/generate", request)).status).toBe(202);
+    await owner.alarm();
+    return await (await service.request("/generate", request)).json();
+  } finally {
+    test.close();
+  }
+}
+
+function host(
+  owner: MediaOperationOwner,
+  provider: MediaProvider,
+  ownerPaysModel: boolean,
+) {
+  return {
+    scope: {
+      actorId: "actor-a",
+      namespace: "team-a",
+      owner: "installation-a",
+      destinationId: "computer-a",
+    },
+    operations: { getByName: () => owner },
+    provider,
+    ownerPaysModel,
+    metering: {
+      admit: () => Promise.resolve({ priceMilliunits: 125 }),
+      settle: () => Promise.resolve(),
+    },
+    refusalMessages: {},
+    destination: {
+      authorize: () => Promise.resolve(),
+      write: () => Promise.resolve(),
+      remove: () => Promise.resolve("absent" as const),
+    },
+  };
+}
+
 /** What one image request is told, on a Hub or on an owner's own Oyster. */
 async function told(answer: keyof typeof answers, ownerPaysModel: boolean) {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -35,27 +102,7 @@ async function told(answer: keyof typeof answers, ownerPaysModel: boolean) {
     () => provider,
   );
   try {
-    const service = createMediaService({
-      scope: {
-        actorId: "actor-a",
-        namespace: "team-a",
-        owner: "installation-a",
-        destinationId: "computer-a",
-      },
-      operations: { getByName: () => owner },
-      provider,
-      ownerPaysModel,
-      metering: {
-        admit: () => Promise.resolve({ priceMilliunits: 125 }),
-        settle: () => Promise.resolve(),
-      },
-      refusalMessages: {},
-      destination: {
-        authorize: () => Promise.resolve(),
-        write: () => Promise.resolve(),
-        remove: () => Promise.resolve("absent" as const),
-      },
-    });
+    const service = createMediaService(host(owner, provider, ownerPaysModel));
     const response = await service.request("/generate", {
       method: "POST",
       headers: {
@@ -90,4 +137,19 @@ describe("a media failure says only what the charging code proves", () => {
     if (ownerPaysModel)
       expect(JSON.stringify(body)).not.toContain("weren't charged");
   });
+
+  it.each([
+    ["refused", false, { reason: "media_refused_uncharged" }],
+    ["refused", true, { reason: "media_refused_maybe_charged" }],
+    ["failed", false, { code: "MEDIA_PROVIDER_FAILURE_UNCHARGED" }],
+    ["failed", true, { code: "MEDIA_PROVIDER_FAILURE" }],
+  ] as const)(
+    "video %s, owner pays %s",
+    async (answer, ownerPaysModel, expected) => {
+      const body = await toldVideo(answer, ownerPaysModel);
+      expect(body).toMatchObject(expected);
+      if (ownerPaysModel)
+        expect(JSON.stringify(body)).not.toContain("weren't charged");
+    },
+  );
 });

@@ -1497,8 +1497,8 @@ describe("MediaOperationOwner internal durable owner", () => {
         expect(response.status).toBe(400);
         await expect(readMediaFailure(response)).resolves.toEqual({
           error:
-            "The model refused this generation, and it may still have been charged. Change the prompt or reference image and send again.",
-          reason: "media_refused_maybe_charged",
+            "The model refused this generation, and you weren't charged. Change the prompt or reference image and send again.",
+          reason: "media_refused_uncharged",
           stage: "provider",
           code: "SAFETY_FILTER_REFUSED",
           retryable: false,
@@ -1758,7 +1758,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       expect(test.owner.read()).toMatchObject({ state: "interrupted" });
       await expect(
         executeVideo(test.owner, billing.metering, write),
-      ).rejects.toMatchObject({ stage: "provider", customerCharge: "unknown" });
+      ).rejects.toMatchObject({ stage: "provider", customerCharge: "none" });
       expect(billing.settlements).toEqual([
         { operationId: "media-operation-a", units: 0, failedVideo: "unknown" },
       ]);
@@ -1785,7 +1785,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       ).rejects.toMatchObject({
         stage: "provider",
         provider: { category: "media_service", failure: "interrupted" },
-        customerCharge: "unknown",
+        customerCharge: "none",
       });
       test.close();
     });
@@ -1822,7 +1822,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       ).rejects.toMatchObject({
         stage: "provider",
         provider: { category: "media_service", failure: "interrupted" },
-        customerCharge: "unknown",
+        customerCharge: "none",
       });
       results.mockRestore();
       test.close();
@@ -1863,7 +1863,7 @@ describe("MediaOperationOwner internal durable owner", () => {
         executeVideo(test.owner, billing.metering, write),
       ).rejects.toMatchObject({
         provider: { category: "media_service", failure: "not_saved" },
-        customerCharge: "unknown",
+        customerCharge: "none",
       });
       results.mockRestore();
       test.close();
@@ -1899,7 +1899,7 @@ describe("MediaOperationOwner internal durable owner", () => {
       ).rejects.toMatchObject({
         stage: "provider",
         provider: { category: "media_service", failure: "not_saved" },
-        customerCharge: "unknown",
+        customerCharge: "none",
       });
       expect(billing.settlements).toEqual([
         { operationId: "media-operation-a", units: 0, failedVideo: "unknown" },

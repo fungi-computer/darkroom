@@ -23,6 +23,7 @@ function mimeTypeOf(container: string | undefined): AudioReferenceMimeType {
   if (name === "m4a" || name === "mp4" || name.startsWith("iso"))
     return "audio/mp4";
   throw new MediaSettingsError(
+    "unsupported_type",
     "audio reference is not an mp3, m4a, wav, ogg or opus file",
   );
 }
@@ -37,6 +38,7 @@ async function readAudioReference(
 ): Promise<MediaAudioReferenceBytes> {
   if (bytes.byteLength === 0 || bytes.byteLength > MAX_AUDIO_REFERENCE_BYTES)
     throw new MediaSettingsError(
+      "unavailable",
       "audio reference is unavailable or exceeds the byte limit",
     );
   // Hosts evaluate their static imports at startup, and few start with a clip.
@@ -45,9 +47,13 @@ async function readAudioReference(
   try {
     metadata = await parseBuffer(bytes, undefined, { duration: true });
   } catch (cause) {
-    throw new MediaSettingsError("audio reference could not be read as audio", {
-      cause,
-    });
+    throw new MediaSettingsError(
+      "unsupported_type",
+      "audio reference could not be read as audio",
+      {
+        cause,
+      },
+    );
   }
   const durationSeconds = metadata.format.duration;
   if (
@@ -55,7 +61,10 @@ async function readAudioReference(
     !Number.isFinite(durationSeconds) ||
     durationSeconds <= 0
   )
-    throw new MediaSettingsError("audio reference has no readable duration");
+    throw new MediaSettingsError(
+      "unsupported_type",
+      "audio reference has no readable duration",
+    );
   const clip = {
     bytes,
     mimeType: mimeTypeOf(metadata.format.container),
@@ -86,6 +95,7 @@ export const resolveMediaAudioReferences = async (
   const limits = model?.video?.audioReferences ?? null;
   if (model === undefined || limits === null)
     throw new MediaSettingsError(
+      "invalid_settings",
       `${model?.label ?? settings.model} does not take audio references`,
     );
   const resolved: MediaAudioReferenceBytes[] = [];
@@ -95,6 +105,7 @@ export const resolveMediaAudioReferences = async (
     totalBytes += bytes.byteLength;
     if (totalBytes > MAX_AUDIO_REFERENCE_BODY_BYTES)
       throw new MediaSettingsError(
+        "too_large",
         "audio references exceed the total request size limit",
       );
     resolved.push(

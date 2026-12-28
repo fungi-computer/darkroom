@@ -46,7 +46,10 @@ export function runMediaGeneration(
       catch: (cause) =>
         cause instanceof MediaSettingsError
           ? cause
-          : new MediaSettingsError("Invalid generation settings."),
+          : new MediaSettingsError(
+              "invalid_settings",
+              "Invalid generation settings.",
+            ),
     });
     if (
       request.outputFormat !== undefined &&
@@ -56,6 +59,7 @@ export function runMediaGeneration(
     )
       return yield* Effect.fail(
         new MediaSettingsError(
+          "invalid_settings",
           "model cannot produce the requested image format",
         ),
       );
@@ -138,6 +142,7 @@ export function runMediaGeneration(
               read: (reference, model) => {
                 if (host.destination.readReference === undefined)
                   throw new MediaSettingsError(
+                    "unavailable",
                     "reference images are unavailable",
                   );
                 return host.destination.readReference(reference, model);
@@ -151,6 +156,7 @@ export function runMediaGeneration(
               read: (reference) => {
                 if (host.destination.readAudioReference === undefined)
                   throw new MediaSettingsError(
+                    "unavailable",
                     "audio references are unavailable",
                   );
                 return host.destination.readAudioReference(reference);

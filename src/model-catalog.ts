@@ -1592,6 +1592,7 @@ export const parseMediaCatalogue = (raw: unknown): MediaCatalogue => {
   const parsed = mediaCatalogueSchema.safeParse(raw);
   if (!parsed.success)
     throw new MediaSettingsError(
+      "invalid_settings",
       `media catalogue is invalid: ${parsed.error.issues[0]?.message ?? "unreadable"}`,
     );
   return parsed.data;

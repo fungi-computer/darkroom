@@ -73,7 +73,10 @@ export function mediaUnits(
 ): MediaUnits {
   const model = getMediaModel(settings.model, catalogue);
   if (model === undefined)
-    throw new MediaSettingsError("billing units require a known Media model");
+    throw new MediaSettingsError(
+      "price_unknown",
+      "billing units require a known Media model",
+    );
   const unit = mediaBillingUnit(model);
   if (unit === "image") return { unit, units: 1 };
   const checked = revalidate(settings, catalogue);
@@ -84,6 +87,7 @@ export function mediaUnits(
     };
   if (checked.durationSeconds === undefined)
     throw new MediaSettingsError(
+      "invalid_settings",
       unit === "video_second"
         ? "video settings need a duration"
         : "music settings need a length",
@@ -104,7 +108,10 @@ const gptImageMediumPatches = 48;
 function gptImageOutputTokenCount(settings: MediaGenerationSettings): number {
   const { width, height } = settings;
   if (width === undefined || height === undefined)
-    throw new MediaSettingsError("an image needs a width and a height");
+    throw new MediaSettingsError(
+      "invalid_settings",
+      "an image needs a width and a height",
+    );
   const long = Math.max(width, height);
   const share = gptImageMediumPatches / (long / Math.min(width, height));
   const whole = Math.floor(share);
@@ -170,6 +177,7 @@ export function estimateGatewayMilliunits(
     const output = gptImageOutputTokenCount(settings);
     if (references.length !== (settings.references?.length ?? 0))
       throw new MediaSettingsError(
+        "invalid_settings",
         "resolved references must match every admitted reference",
       );
     // A bound on prompt tokens: at most one token per character, plus one
@@ -200,6 +208,7 @@ export function estimateGatewayMilliunits(
     );
     if (price === undefined)
       throw new MediaSettingsError(
+        "price_unknown",
         `${model.id} has no price for this output size`,
       );
     return price;
@@ -207,7 +216,10 @@ export function estimateGatewayMilliunits(
   if (model?.kind === "video") return estimateVideoMilliunits(settings);
   if (model?.kind === "audio")
     return estimateElevenLabsMilliunits(revalidate(settings), model);
-  throw new MediaSettingsError(`${settings.model} is not a gateway model`);
+  throw new MediaSettingsError(
+    "unknown_model",
+    `${settings.model} is not a gateway model`,
+  );
 }
 
 /**
@@ -218,6 +230,7 @@ export function estimateGatewayMilliunits(
 function gptImageReference(reference: MediaReferenceBytes): string {
   if (reference.format === "gif")
     throw new MediaSettingsError(
+      "unsupported_type",
       "openai/gpt-image-2 accepts png, jpeg or webp reference images, not gif",
     );
   return imageDataUri(reference);
@@ -239,6 +252,7 @@ export function gatewayInput(
     };
     if (references.length !== (settings.references?.length ?? 0))
       throw new MediaSettingsError(
+        "invalid_settings",
         "resolved references must match every admitted reference",
       );
     if (references.length === 0) return body;
@@ -247,6 +261,7 @@ export function gatewayInput(
   if (settings.model === "bytedance/seedream-5-pro") {
     if (references.length > 0)
       throw new MediaSettingsError(
+        "invalid_settings",
         "bytedance/seedream-5-pro takes no reference images here",
       );
     // `watermark` is a required field; false adds none.
@@ -262,9 +277,13 @@ export function gatewayInput(
   ) {
     const [source, ...extra] = references;
     if (source === undefined || extra.length > 0)
-      throw new MediaSettingsError(`${settings.model} takes one source image`);
+      throw new MediaSettingsError(
+        "invalid_settings",
+        `${settings.model} takes one source image`,
+      );
     if (source.format !== "png" && source.format !== "jpeg")
       throw new MediaSettingsError(
+        "unsupported_type",
         `${settings.model} accepts png or jpeg source images`,
       );
     // Always the bytes as a data URI, never a URL to our storage.
@@ -294,13 +313,15 @@ export function gatewayInput(
     checked.aspectRatio === undefined ||
     checked.durationSeconds === undefined
   )
-    throw new MediaSettingsError("not a video gateway model");
+    throw new MediaSettingsError("unknown_model", "not a video gateway model");
   if (references.length !== (checked.references?.length ?? 0))
     throw new MediaSettingsError(
+      "invalid_settings",
       "resolved video references must match every admitted reference",
     );
   if (audioReferences.length !== (checked.audioReferences?.length ?? 0))
     throw new MediaSettingsError(
+      "invalid_settings",
       "resolved audio references must match every admitted audio reference",
     );
   const videoSettings: CheckedVideoSettings = {

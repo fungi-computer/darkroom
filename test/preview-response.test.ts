@@ -163,7 +163,12 @@ it("revalidates only previews successfully decoded, including a cold validator",
 });
 it("rejects invalid settings and decoder failures", async () => {
   const resize = vi.fn(() =>
-    Promise.reject(new MediaSettingsError("image is not a supported image")),
+    Promise.reject(
+      new MediaSettingsError(
+        "unsupported_type",
+        "image is not a supported image",
+      ),
+    ),
   );
   const preview = previewFor(resize);
   const read = vi.fn(() => Promise.resolve(new Response(new Uint8Array([1]))));
