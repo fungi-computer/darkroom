@@ -78,13 +78,25 @@ describe("gateway Media models", () => {
   });
 
   it("quotes published gateway rates in milliunits", () => {
-    // 1,584 output tokens at $30/M + 22 prompt characters bounded at $5/M.
+    // 1,372 output tokens at $30/M + 22 prompt characters bounded at $5/M.
     expect(estimateGatewayMilliunits(image(), [])).toBe(
-      Math.ceil((1584 * 30 + 22 * 5) / 10),
+      Math.ceil((1372 * 30 + 22 * 5) / 10),
     );
     // Seedance 2.0 at 720p is $0.15/s; 480p is $0.07/s.
     expect(estimateGatewayMilliunits(video(5), [])).toBe(75_000);
     expect(estimateGatewayMilliunits(video(4, "854x480"), [])).toBe(28_000);
+  });
+
+  it("prices the picture production was billed for at the supplier's cost", () => {
+    // Cloudflare's gateway log, 2026-12-28: one 1024x1024 picture, 166 input
+    // tokens, cost $0.05351 = 166 at $5/M + 1,756 output at $30/M.
+    const settings = validateMediaGenerationSettings({
+      model: "openai/gpt-image-2",
+      prompt: "x".repeat(166),
+      width: 1024,
+      height: 1024,
+    });
+    expect(estimateGatewayMilliunits(settings, [])).toBe(5_351);
   });
 
   it("passes each pinned image format to the gateway provider", () => {
@@ -501,33 +513,33 @@ describe("gateway Media models", () => {
         estimateGatewayMilliunits(withReferences(1), [
           { width: 512, height: 512 },
         ]),
-      ).toBe(Math.ceil((1056 * 30 + 30 * 5 + 1 * 5 + 4354 * 8) / 10));
+      ).toBe(Math.ceil((1756 * 30 + 30 * 5 + 1 * 5 + 4354 * 8) / 10));
       // 512 x 384: one tile, non-square adds 6,240.
       expect(
         estimateGatewayMilliunits(withReferences(1), [
           { width: 512, height: 384 },
         ]),
-      ).toBe(Math.ceil((1056 * 30 + 30 * 5 + 1 * 5 + 6434 * 8) / 10));
+      ).toBe(Math.ceil((1756 * 30 + 30 * 5 + 1 * 5 + 6434 * 8) / 10));
       // 2048 x 1024 scales to 1024 x 512: two tiles.
       expect(
         estimateGatewayMilliunits(withReferences(1), [
           { width: 2048, height: 1024 },
         ]),
-      ).toBe(Math.ceil((1056 * 30 + 30 * 5 + 1 * 5 + 6563 * 8) / 10));
+      ).toBe(Math.ceil((1756 * 30 + 30 * 5 + 1 * 5 + 6563 * 8) / 10));
       // 1024 x 1024 (a fitted GPT Image 2 reference) caps the short side at
       // 512: one tile, the same bill as 512 square.
       expect(
         estimateGatewayMilliunits(withReferences(1), [
           { width: 1024, height: 1024 },
         ]),
-      ).toBe(Math.ceil((1056 * 30 + 30 * 5 + 1 * 5 + 4354 * 8) / 10));
+      ).toBe(Math.ceil((1756 * 30 + 30 * 5 + 1 * 5 + 4354 * 8) / 10));
       // 1024 x 768 scales to 683 x 512: two tiles across, one down.
       expect(
         estimateGatewayMilliunits(withReferences(1), [
           { width: 1024, height: 768 },
         ]),
-      ).toBe(Math.ceil((1056 * 30 + 30 * 5 + 1 * 5 + 6563 * 8) / 10));
-      expect(base).toBe(Math.ceil((1056 * 30 + 30 * 5) / 10));
+      ).toBe(Math.ceil((1756 * 30 + 30 * 5 + 1 * 5 + 6563 * 8) / 10));
+      expect(base).toBe(Math.ceil((1756 * 30 + 30 * 5) / 10));
       expect(() => estimateGatewayMilliunits(withReferences(2), [])).toThrow(
         "must match every admitted reference",
       );
@@ -552,15 +564,16 @@ describe("GPT Image 2 sizes", () => {
     expect(() => sized("1000x1000")).toThrow("accepts only these sizes");
   });
 
-  it("quotes the table's sizes exactly and others by their pixels", () => {
+  it("quotes every size by the rule of OpenAI's calculator", () => {
     // 22 prompt characters at $5/M, bounded as one token each.
     const per = (size: string) => estimateGatewayMilliunits(sized(size), []);
     const expected = (tokens: number) => Math.ceil((tokens * 30 + 22 * 5) / 10);
-    expect(per("1024x1024")).toBe(expected(1056));
-    expect(per("1536x1024")).toBe(expected(1568));
-    // 16:9 at 3840x2160 is 8,294,400 pixels: 8,354 tokens at $30/M.
-    expect(per("3840x2160")).toBe(expected(8_354));
-    expect(per("1280x720")).toBe(expected(929));
+    expect(per("1024x1024")).toBe(expected(1_756));
+    expect(per("1536x1024")).toBe(expected(1_372));
+    expect(per("1024x1536")).toBe(expected(1_372));
+    // 16:9 at 3840x2160 is 8,294,400 pixels: 3,336 tokens at $30/M.
+    expect(per("3840x2160")).toBe(expected(3_336));
+    expect(per("1280x720")).toBe(expected(947));
     expect(per("3840x2160")).toBeGreaterThan(per("1280x720"));
   });
 });

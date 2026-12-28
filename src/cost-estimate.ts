@@ -24,6 +24,7 @@ export type ImageReference = {
 };
 
 const TILE = 512;
+const MEGAPIXEL_SIDE = 1_024;
 const MAX_DIMENSION = 4_096;
 
 const imageParamsSchema = z.lazy(() =>
@@ -90,13 +91,23 @@ export const estimateImageNeurons = (
   );
   switch (modelId) {
     case "@cf/black-forest-labs/flux-1-schnell":
-      return outputTiles * 4.8 + (p.steps ?? 4) * 9.6;
+      // Its request names no size, so it renders 1024x1024 whatever was asked,
+      // and Cloudflare counts every step once for each of those tiles: a
+      // default picture is billed 172.8 neurons, $0.0019 (seen 2026-12-28).
+      return (
+        tiles(MEGAPIXEL_SIDE, MEGAPIXEL_SIDE) * (4.8 + (p.steps ?? 4) * 9.6)
+      );
     case "@cf/black-forest-labs/flux-2-klein-4b":
-      return inputTiles * 5.37 + outputTiles * 26.05;
+      // Cloudflare bills a smaller output at the 1 MP minimum.
+      // https://developers.cloudflare.com/workers-ai/platform/pricing/
+      return (
+        inputTiles * 5.37 +
+        Math.max(outputTiles, tiles(MEGAPIXEL_SIDE, MEGAPIXEL_SIDE)) * 26.05
+      );
     case "@cf/black-forest-labs/flux-2-dev":
       return (
-        inputTiles * (p.steps ?? 20) * 19.09 +
-        outputTiles * (p.steps ?? 20) * 37.27
+        inputTiles * (p.steps ?? 20) * 18.75 +
+        outputTiles * (p.steps ?? 20) * 37.5
       );
     case "@cf/black-forest-labs/flux-2-klein-9b": {
       const outputMp = (p.width / 1024) * (p.height / 1024);
@@ -109,10 +120,13 @@ export const estimateImageNeurons = (
       );
       return (outputMp < 1 ? 1363.64 : outputCost) + inputMp * 181.82;
     }
+    // Cloudflare words these two as it words Flux 1 Schnell, which it bills
+    // once a step for every tile. No billed call of theirs confirms that yet;
+    // counting it so never charges below cost.
     case "@cf/leonardo/lucid-origin":
-      return outputTiles * 636 + (p.steps ?? 20) * 12;
+      return outputTiles * (636 + (p.steps ?? 20) * 12);
     case "@cf/leonardo/phoenix-1.0":
-      return outputTiles * 530 + (p.steps ?? 25) * 10;
+      return outputTiles * (530 + (p.steps ?? 25) * 10);
     default:
       // checked() owns this rejection; keep the switch exhaustive at runtime.
       throw new MediaSettingsError(`Image cost unknown for model "${modelId}"`);

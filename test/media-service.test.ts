@@ -15,6 +15,7 @@ import {
   estimateImageNeurons,
   type MediaReferenceBytes,
 } from "../src/index.js";
+import { estimate } from "../src/cloudflare/provider.js";
 
 const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]);
@@ -249,6 +250,9 @@ describe("retained Media model boundary", () => {
   });
 });
 
+const quoted = (raw: Parameters<typeof validateMediaGenerationSettings>[0]) =>
+  estimate(validateMediaGenerationSettings(raw), []);
+
 describe("deterministic retained image cost", () => {
   it("quotes each retained formula and converts to milliunits", () => {
     expect(
@@ -257,14 +261,14 @@ describe("deterministic retained image cost", () => {
         height: 1024,
         steps: 4,
       }),
-    ).toBeCloseTo(57.6, 8);
+    ).toBeCloseTo(172.8, 8);
     expect(
       estimateImageMilliunits("@cf/black-forest-labs/flux-1-schnell", {
         width: 1024,
         height: 1024,
         steps: 4,
       }),
-    ).toBe(64);
+    ).toBe(191);
     expect(
       estimateImageNeurons("@cf/black-forest-labs/flux-2-klein-4b", {
         width: 1024,
@@ -278,7 +282,7 @@ describe("deterministic retained image cost", () => {
         height: 1024,
         steps: 20,
       }),
-    ).toBeCloseTo(2981.6, 8);
+    ).toBeCloseTo(3000, 8);
     expect(
       estimateImageNeurons("@cf/black-forest-labs/flux-2-klein-9b", {
         width: 1024,
@@ -291,13 +295,77 @@ describe("deterministic retained image cost", () => {
         width: 1024,
         height: 1024,
       }),
-    ).toBeCloseTo(2784, 8);
+    ).toBeCloseTo(3504, 8);
     expect(
       estimateImageNeurons("@cf/leonardo/phoenix-1.0", {
         width: 1024,
         height: 1024,
       }),
-    ).toBeCloseTo(2370, 8);
+    ).toBeCloseTo(3120, 8);
+  });
+
+  it("prices the pictures production was billed for no lower than the supplier did", () => {
+    // Cloudflare's gateway log, 2026-12-28: six default Flux 1 Schnell
+    // pictures cost $0.0114, so $0.0019 (190 milliunits) each.
+    const asked = {
+      model: "@cf/black-forest-labs/flux-1-schnell",
+      prompt: "a fern",
+      width: 1024,
+      height: 768,
+    } as const;
+    expect(quoted(asked)).toBeGreaterThanOrEqual(190);
+    // It renders 1024x1024 whatever size was asked, so a small ask costs the same.
+    expect(quoted({ ...asked, width: 512, height: 512 })).toBe(quoted(asked));
+  });
+
+  it("bills a small Flux 2 Klein 4b picture at the 1 MP minimum", () => {
+    const at = (side: number) =>
+      estimateImageNeurons("@cf/black-forest-labs/flux-2-klein-4b", {
+        width: side,
+        height: side,
+      });
+    expect(at(512)).toBeCloseTo(104.2, 8);
+    expect(at(512)).toBe(at(1024));
+  });
+
+  it("counts Leonardo steps once for every tile, as Flux Schnell is billed", () => {
+    // Assumed from Cloudflare's identical wording; no billed call confirms it.
+    expect(
+      estimateImageNeurons("@cf/leonardo/lucid-origin", {
+        width: 1024,
+        height: 1024,
+        steps: 20,
+      }),
+    ).toBeCloseTo(4 * (636 + 20 * 12), 8);
+    expect(
+      estimateImageNeurons("@cf/leonardo/phoenix-1.0", {
+        width: 1024,
+        height: 1024,
+        steps: 25,
+      }),
+    ).toBeCloseTo(4 * (530 + 25 * 10), 8);
+  });
+
+  it("sends Lucid Origin the steps it is priced for", () => {
+    expect(
+      validateMediaGenerationSettings({
+        model: "@cf/leonardo/lucid-origin",
+        prompt: "a fern",
+        width: 1120,
+        height: 1120,
+      }).steps,
+    ).toBe(20);
+  });
+
+  it("prices Flux 2 Dev by Cloudflare's neuron rate per tile and step", () => {
+    expect(
+      estimateImageNeurons("@cf/black-forest-labs/flux-2-dev", {
+        width: 1024,
+        height: 1024,
+        steps: 20,
+        references: [{ width: 512, height: 512 }],
+      }),
+    ).toBeCloseTo(20 * (18.75 + 4 * 37.5), 8);
   });
 
   it("rejects unknown models and hostile parameter values", () => {

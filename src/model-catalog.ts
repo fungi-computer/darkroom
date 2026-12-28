@@ -1257,7 +1257,8 @@ const models: readonly MediaModel[] = /* @__PURE__ */ Object.freeze([
       defaultHeight: 1120,
       steps: "num_steps",
       maxSteps: 40,
-      defaultSteps: null,
+      // Cloudflare states no default, so the steps priced are sent.
+      defaultSteps: 20,
       // https://developers.cloudflare.com/workers-ai/models/lucid-origin/ (guidance range); the
       // default is the value Loftwah's studio tuned for this model.
       guidance: { min: 0, max: 10, default: 5 },

@@ -92,26 +92,26 @@ export function mediaUnits(
 }
 
 /**
- * GPT Image 2 output tokens per image at `medium` quality. OpenAI publishes
- * this table for its gpt-image models; PRICE DECISION PENDING (Levi): confirm
- * against the first live gateway logs, which carry the real token counts.
- * Any other size is billed in proportion to its pixels at the 1024x1024 rate
- * (1,056 tokens per 1,048,576 pixels, which reproduces the table's 1024x1536
- * row exactly and bounds its 1536x1024 row), rounded up; OpenAI publishes no
- * table for the larger sizes.
+ * GPT Image 2 output tokens for one image at `medium` quality, by the rule of
+ * OpenAI's own cost calculator, read 2026-12-28:
+ * https://developers.openai.com/api/docs/guides/image-generation
+ * The long edge counts 48 patches and the short edge its share of them, halves
+ * going to the even number; the whole grows with the picture's pixels. A
+ * 1024x1024 picture is 1,756 tokens and a 1536x1024 one 1,372, as that page
+ * lists them.
  */
-const gptImageOutputTokens = new Map([
-  ["1024x1024", 1_056],
-  ["1024x1536", 1_584],
-  ["1536x1024", 1_568],
-]);
-const gptImageTokensPerMegapixel = 1_056 / 1_048_576;
+const gptImageMediumPatches = 48;
 function gptImageOutputTokenCount(settings: MediaGenerationSettings): number {
   const { width, height } = settings;
   if (width === undefined || height === undefined)
     throw new MediaSettingsError("an image needs a width and a height");
-  const known = gptImageOutputTokens.get(sizeOf(settings));
-  return known ?? Math.ceil(width * height * gptImageTokensPerMegapixel);
+  const long = Math.max(width, height);
+  const share = gptImageMediumPatches / (long / Math.min(width, height));
+  const whole = Math.floor(share);
+  const short = share - whole === 0.5 ? whole + (whole % 2) : Math.round(share);
+  return Math.ceil(
+    (gptImageMediumPatches * short * (2_000_000 + width * height)) / 4_000_000,
+  );
 }
 /**
  * USD per million tokens: text input, image input and image output, as

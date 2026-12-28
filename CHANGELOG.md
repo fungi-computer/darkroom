@@ -1,5 +1,19 @@
 # @fungi.computer/darkroom
 
+## 0.16.0
+
+### Minor Changes
+
+- Changes since 0.15.16:
+
+  - fix(billing): keep the released plan field and price every step per tile
+  - feat(billing): raise the AI markup to 1.20 and publish actual prices
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/agar@0.58.0
+
 ## 0.15.16
 
 ### Patch Changes

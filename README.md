@@ -697,15 +697,15 @@ provider that has no binding.
 
 ### Audio
 
-Speech and music run through Cloudflare's Unified Billing, so Teams pay Team
-credit at provider cost plus the normal markup and no customer key is involved.
-The catalog carries `elevenlabs/eleven-multilingual-v2` (the default voice
-model), `elevenlabs/eleven-v3` and `elevenlabs/music-v2`, each with
-`kind: "audio"` and an `audio` block; every bound and rate comes from the
-model's page under `https://developers.cloudflare.com/ai/models/elevenlabs/`.
-Both speech models offer the twelve [preset voices](#saved-preset-voices);
-`JBFqnCBsd6RMkjVDRZzb` is the default. Cloudflare offers no sound-effects model,
-and sound effects, custom voices and cloned voices are not offered.
+Speech and music run through Cloudflare's Unified Billing, so Teams pay with
+Team credit at the listed price and no customer key is involved. The catalog
+carries `elevenlabs/eleven-multilingual-v2` (the default voice model),
+`elevenlabs/eleven-v3` and `elevenlabs/music-v2`, each with `kind: "audio"` and
+an `audio` block; every bound and rate comes from the model's page under
+`https://developers.cloudflare.com/ai/models/elevenlabs/`. Both speech models
+offer the twelve [preset voices](#saved-preset-voices); `JBFqnCBsd6RMkjVDRZzb`
+is the default. Cloudflare offers no sound-effects model, and sound effects,
+custom voices and cloned voices are not offered.
 
 Speech takes `prompt` (the spoken text, up to 10,000 characters) and an optional
 catalog `voice`; music takes `prompt` and `durationSeconds` from 3 through 600
