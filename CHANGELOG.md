@@ -1,5 +1,17 @@
 # @fungi.computer/darkroom
 
+## 0.16.2
+
+### Patch Changes
+
+- Changes since 0.16.1:
+
+  - fix(approvals): show the exact price on a paid card and hold approve to it
+  - fix(hub): name cancelled work and join the named failure reasons
+
+- Updated dependencies
+  - @fungi.computer/agar@0.59.0
+
 ## 0.16.1
 
 ### Patch Changes

@@ -116,15 +116,30 @@ export const mediaBindingGenerationSchema =
 export type MediaBindingGeneration = z.output<
   typeof mediaBindingGenerationSchema
 >;
+/** What one generation would cost the Team, in milliunits of a cent. */
+export const mediaBindingQuoteSchema = /* @__PURE__ */ z.strictObject({
+  /** The admission price under the host's billing policy. */
+  costMilliunits: /* @__PURE__ */ z
+    .number()
+    .int()
+    .nonnegative()
+    .max(Number.MAX_SAFE_INTEGER),
+});
 /** Maintained MEDIA grammar; reference selectors carry no Computer authority. */
 export const mediaBindingCallSchema = /* @__PURE__ */ z.discriminatedUnion(
   "operation",
   [
     /* @__PURE__ */ z.strictObject({
-      /** Read the model catalog without dispatching generation. */
+      /** Read the model catalog, or one price, without dispatching generation. */
       operation: /* @__PURE__ */ z.literal("models"),
-      /** Catalog reads carry no guest authority or generation settings. */
-      input: /* @__PURE__ */ z.strictObject({}),
+      /** Catalog reads carry no guest authority. */
+      input: /* @__PURE__ */ z.strictObject({
+        /**
+         * Ask what this generation would cost instead of reading the catalog.
+         * A host that cannot price it refuses; nothing is held or spent.
+         */
+        quote: mediaBindingGenerationSchema.optional(),
+      }),
     }),
     /* @__PURE__ */ z.strictObject({
       /** Execute or poll one admitted generation identity. */
@@ -321,7 +336,13 @@ export async function readMediaBindingReply(
   if (input.operation === "voices.list" || input.operation === "voices.keep")
     return { error: "unavailable" };
   if (input.operation === "models")
-    return z.json().parse(mediaModelsSchema.parse(value));
+    return z
+      .json()
+      .parse(
+        input.input.quote === undefined
+          ? mediaModelsSchema.parse(value)
+          : mediaBindingQuoteSchema.parse(value),
+      );
   if (response.status === 202) {
     if (input.operation === "generate" && input.input.kind === "image")
       return { error: "unavailable" };

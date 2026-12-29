@@ -2888,6 +2888,23 @@ One generation identity, including the App-owned folder captured for replay.
 const mediaBindingCallSchema: ZodDiscriminatedUnion<[ZodObject<{
   operation: ZodLiteral<"models">;
   input: ZodObject<{
+     quote: ZodOptional<ZodDiscriminatedUnion<[ZodObject<{
+        kind: ...;
+        requestId: ...;
+        libraryPath: ...;
+        settings: ...;
+        outputFormat: ...;
+      }, $strict>, ZodObject<{
+        kind: ...;
+        requestId: ...;
+        libraryPath: ...;
+        settings: ...;
+      }, $strict>, ZodObject<{
+        kind: ...;
+        requestId: ...;
+        libraryPath: ...;
+        settings: ...;
+     }, $strict>], "kind">>;
   }, $strict>;
 }, $strict>, ZodObject<{
   operation: ZodLiteral<"generate">;
@@ -3340,108 +3357,157 @@ Shared transport mapping for host-admitted voice calls.
 ```ts
 function parseMediaBindingCall(raw):
   | Readonly<{
-      kind: "parsed";
-      call:
+  kind: "parsed";
+  call:   | {
+     operation: "models";
+     input: {
+        quote?:   | {
+           kind: "image";
+           requestId: string;
+           libraryPath: string;
+           settings: {
+              model: string;
+              prompt: string;
+              guidance?: number;
+              targetMegapixels?: number;
+              resolution?: "480p" | "720p" | "768p" | "1080p" | "4k";
+              aspectRatio?: "16:9" | "4:3" | "1:1" | "3:4" | "9:16" | "21:9" | "9:21";
+              generateAudio?: boolean;
+              useVirtualAvatar?: boolean;
+              references?: ...[];
+              width: number;
+              height: number;
+              steps?: number;
+           };
+           outputFormat?: "png" | "jpeg" | "webp";
+         }
+           | {
+           kind: "video";
+           requestId: string;
+           libraryPath: string;
+           settings: {
+              model:   | "bytedance/seedance-2.5"
+                 | "bytedance/seedance-2.0"
+                 | "bytedance/seedance-2.0-fast"
+                 | "bytedance/seedance-2.0-mini"
+                 | "google/veo-3.1"
+                 | "google/veo-3.1-fast"
+                 | "minimax/h3-max";
+              prompt: string;
+              resolution?: "480p" | "720p" | "768p" | "1080p" | "4k";
+              aspectRatio?: "16:9" | "4:3" | "1:1" | "3:4" | "9:16" | "21:9" | "9:21";
+              durationSeconds?: number;
+              generateAudio?: boolean;
+              useVirtualAvatar?: boolean;
+              references?: ...[];
+              audioReferences?: ...[];
+           };
+         }
+           | {
+           kind: "audio";
+           requestId: string;
+           libraryPath: string;
+           settings: {
+              model:   | "elevenlabs/eleven-multilingual-v2"
+                 | "elevenlabs/eleven-v3"
+                 | "elevenlabs/music-v2";
+              prompt: string;
+              voice?: string;
+              durationSeconds?: number;
+           };
+         };
+     };
+   }
+     | {
+     operation: "generate";
+     input:   | {
+        kind: "image";
+        requestId: string;
+        libraryPath: string;
+        settings: {
+           model: string;
+           prompt: string;
+           guidance?: number;
+           targetMegapixels?: number;
+           resolution?: "480p" | "720p" | "768p" | "1080p" | "4k";
+           aspectRatio?: "16:9" | "4:3" | "1:1" | "3:4" | "9:16" | "21:9" | "9:21";
+           generateAudio?: boolean;
+           useVirtualAvatar?: boolean;
+           references?: object[];
+           width: number;
+           height: number;
+           steps?: number;
+        };
+        outputFormat?: "png" | "jpeg" | "webp";
+      }
         | {
-            operation: "models";
-            input: Record<string, never>;
-          }
+        kind: "video";
+        requestId: string;
+        libraryPath: string;
+        settings: {
+           model:   | "bytedance/seedance-2.5"
+              | "bytedance/seedance-2.0"
+              | "bytedance/seedance-2.0-fast"
+              | "bytedance/seedance-2.0-mini"
+              | "google/veo-3.1"
+              | "google/veo-3.1-fast"
+              | "minimax/h3-max";
+           prompt: string;
+           resolution?: "480p" | "720p" | "768p" | "1080p" | "4k";
+           aspectRatio?: "16:9" | "4:3" | "1:1" | "3:4" | "9:16" | "21:9" | "9:21";
+           durationSeconds?: number;
+           generateAudio?: boolean;
+           useVirtualAvatar?: boolean;
+           references?: object[];
+           audioReferences?: object[];
+        };
+      }
         | {
-            operation: "generate";
-            input:
-              | {
-                  kind: "image";
-                  requestId: string;
-                  libraryPath: string;
-                  settings: {
-                    model: string;
-                    prompt: string;
-                    guidance?: number;
-                    targetMegapixels?: number;
-                    resolution?: "480p" | "720p" | "768p" | "1080p" | "4k";
-                    aspectRatio?:
-                      "16:9" | "4:3" | "1:1" | "3:4" | "9:16" | "21:9" | "9:21";
-                    generateAudio?: boolean;
-                    useVirtualAvatar?: boolean;
-                    references?: object[];
-                    width: number;
-                    height: number;
-                    steps?: number;
-                  };
-                  outputFormat?: "png" | "jpeg" | "webp";
-                }
-              | {
-                  kind: "video";
-                  requestId: string;
-                  libraryPath: string;
-                  settings: {
-                    model:
-                      | "bytedance/seedance-2.5"
-                      | "bytedance/seedance-2.0"
-                      | "bytedance/seedance-2.0-fast"
-                      | "bytedance/seedance-2.0-mini"
-                      | "google/veo-3.1"
-                      | "google/veo-3.1-fast"
-                      | "minimax/h3-max";
-                    prompt: string;
-                    resolution?: "480p" | "720p" | "768p" | "1080p" | "4k";
-                    aspectRatio?:
-                      "16:9" | "4:3" | "1:1" | "3:4" | "9:16" | "21:9" | "9:21";
-                    durationSeconds?: number;
-                    generateAudio?: boolean;
-                    useVirtualAvatar?: boolean;
-                    references?: object[];
-                    audioReferences?: object[];
-                  };
-                }
-              | {
-                  kind: "audio";
-                  requestId: string;
-                  libraryPath: string;
-                  settings: {
-                    model:
-                      | "elevenlabs/eleven-multilingual-v2"
-                      | "elevenlabs/eleven-v3"
-                      | "elevenlabs/music-v2";
-                    prompt: string;
-                    voice?: string;
-                    durationSeconds?: number;
-                  };
-                };
-          }
-        | {
-            operation: "assemble";
-            input: {
-              requestId: string;
-              libraryPath: string;
-              assembly:
-                | {
-                    kind: "dialogue";
-                    sources: string[];
-                    gapMs: number;
-                  }
-                | {
-                    kind: "video-voice";
-                    video: string;
-                    audio: string;
-                  };
-            };
-          }
-        | {
-            operation: "voices.list";
-            input: Record<string, never>;
-          }
-        | {
-            operation: "voices.keep";
-            input: {
-              presetId: string;
-            };
-          };
-    }>
+        kind: "audio";
+        requestId: string;
+        libraryPath: string;
+        settings: {
+           model:   | "elevenlabs/eleven-multilingual-v2"
+              | "elevenlabs/eleven-v3"
+              | "elevenlabs/music-v2";
+           prompt: string;
+           voice?: string;
+           durationSeconds?: number;
+        };
+      };
+   }
+     | {
+     operation: "assemble";
+     input: {
+        requestId: string;
+        libraryPath: string;
+        assembly:   | {
+           kind: "dialogue";
+           sources: string[];
+           gapMs: number;
+         }
+           | {
+           kind: "video-voice";
+           video: string;
+           audio: string;
+         };
+     };
+   }
+     | {
+     operation: "voices.list";
+     input: Record<string, never>;
+   }
+     | {
+     operation: "voices.keep";
+     input: {
+        presetId: string;
+     };
+   };
+}>
   | Readonly<{
-      kind: "refused";
-      result: JSONType;
-    }>;
+  kind: "refused";
+  result: JSONType;
+}>;
 ```
 
 Parsing and model refusal stay shared; authorization remains host-owned.
@@ -3455,7 +3521,26 @@ Parsing and model refusal stay shared; authorization remains host-owned.
 #### Returns
 
 \| `Readonly`\<\{ `kind`: `"parsed"`; `call`: \| \{ `operation`: `"models"`;
-`input`: `Record`\<`string`, `never`\>; \} \| \{ `operation`: `"generate"`;
+`input`: \{ `quote?`: \| \{ `kind`: `"image"`; `requestId`: `string`;
+`libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`;
+`guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \|
+`"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"`
+\| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`:
+`boolean`; `useVirtualAvatar?`: `boolean`; `references?`: ...[]; `width`:
+`number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"`
+\| `"jpeg"` \| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`;
+`libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"`
+\| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \|
+`"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"`
+\| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"`
+\| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \|
+`"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`:
+`number`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`;
+`references?`: ...[]; `audioReferences?`: ...[]; \}; \} \| \{ `kind`: `"audio"`;
+`requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \|
+`"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \|
+`"elevenlabs/music-v2"`; `prompt`: `string`; `voice?`: `string`;
+`durationSeconds?`: `number`; \}; \}; \}; \} \| \{ `operation`: `"generate"`;
 `input`: \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`:
 `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`:
 `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \|
@@ -3516,11 +3601,11 @@ Decode bounded service replies once for both MEDIA host bindings.
 
 #### Parameters
 
-| Parameter    | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `input`      | \| \{ `operation`: `"models"`; `input`: `Record`\<`string`, `never`\>; \} \| \{ `operation`: `"generate"`; `input`: \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `width`: `number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"` \| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \| `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"` \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \}; \} \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`; `voice?`: `string`; `durationSeconds?`: `number`; \}; \}; \} \| \{ `operation`: `"assemble"`; `input`: \{ `requestId`: `string`; `libraryPath`: `string`; `assembly`: \| \{ `kind`: `"dialogue"`; `sources`: `string`[]; `gapMs`: `number`; \} \| \{ `kind`: `"video-voice"`; `video`: `string`; `audio`: `string`; \}; \}; \} \| \{ `operation`: `"voices.list"`; `input`: `Record`\<`string`, `never`\>; \} \| \{ `operation`: `"voices.keep"`; `input`: \{ `presetId`: `string`; \}; \} |
-| `computerId` | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `response`   | `Response`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Parameter    | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `input`      | \| \{ `operation`: `"models"`; `input`: \{ `quote?`: \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `width`: `number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"` \| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \| `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"` \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \}; \} \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`; `voice?`: `string`; `durationSeconds?`: `number`; \}; \}; \}; \} \| \{ `operation`: `"generate"`; `input`: \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `width`: `number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"` \| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \| `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"` \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \}; \} \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`; `voice?`: `string`; `durationSeconds?`: `number`; \}; \}; \} \| \{ `operation`: `"assemble"`; `input`: \{ `requestId`: `string`; `libraryPath`: `string`; `assembly`: \| \{ `kind`: `"dialogue"`; `sources`: `string`[]; `gapMs`: `number`; \} \| \{ `kind`: `"video-voice"`; `video`: `string`; `audio`: `string`; \}; \}; \} \| \{ `operation`: `"voices.list"`; `input`: `Record`\<`string`, `never`\>; \} \| \{ `operation`: `"voices.keep"`; `input`: \{ `presetId`: `string`; \}; \} |
+| `computerId` | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `response`   | `Response`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 #### Returns
 
