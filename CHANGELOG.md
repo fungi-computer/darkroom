@@ -1,5 +1,12 @@
 # @fungi.computer/darkroom
 
+## 0.17.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/agar@0.59.4
+
 ## 0.17.1
 
 ### Patch Changes
