@@ -112,3 +112,26 @@ Lossless browser export. Never mutates the input or falls back to private bytes.
 
 `Promise`\<\{ `bytes`: `Uint8Array`; `type`: `string`; `extension`: `string`;
 \}\>
+
+---
+
+### exportStoredMedia()
+
+```ts
+function exportStoredMedia(file, path): Promise<File>;
+```
+
+The file a person saves for one stored output, named after `path`. A still
+picture loses its private provenance. A video or audio file carries none, so its
+stored bytes go unchanged.
+
+#### Parameters
+
+| Parameter | Type     |
+| --------- | -------- |
+| `file`    | `Blob`   |
+| `path`    | `string` |
+
+#### Returns
+
+`Promise`\<`File`\>

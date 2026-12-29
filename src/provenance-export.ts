@@ -124,3 +124,31 @@ export async function stripPrivateProvenance(bytes: Uint8Array): Promise<{
     throw new ProvenanceExportError("invalid-image", { cause });
   }
 }
+
+/**
+ * The file a person saves for one stored output, named after `path`. A still
+ * picture loses its private provenance. A video or audio file carries none, so
+ * its stored bytes go unchanged.
+ */
+export async function exportStoredMedia(
+  file: Blob,
+  path: string,
+): Promise<File> {
+  if (file.size > maximumPrintDownloadBytes)
+    throw new ProvenanceExportError("too-large");
+  const basename = path.split("/").at(-1) ?? "";
+  const stem = basename.replace(/\.[^.]*$/u, "") || "file";
+  // Provenance is never embedded into MP4 or MP3, so there is nothing to strip.
+  if (/\.mp4$/iu.test(path))
+    return new File([file], `${stem}.mp4`, { type: "video/mp4" });
+  if (/\.mp3$/iu.test(path))
+    return new File([file], `${stem}.mp3`, { type: "audio/mpeg" });
+  const exported = await stripPrivateProvenance(
+    new Uint8Array(await file.arrayBuffer()),
+  );
+  return new File(
+    [Uint8Array.from(exported.bytes)],
+    `${stem}.${exported.extension}`,
+    { type: exported.type },
+  );
+}

@@ -10,6 +10,7 @@ import {
   maximumPrintDownloadBytes,
   ProvenanceExportError,
   stripPrivateProvenance,
+  exportStoredMedia,
 } from "../src/provenance-export.js";
 
 /** Adds a provider-style C2PA container the way each format carries one. */
@@ -141,4 +142,26 @@ describe("public export preserves pixels, never prompt or lineage", () => {
       stripPrivateProvenance(new Uint8Array([1, 2, 3])),
     ).rejects.toBeInstanceOf(ProvenanceExportError);
   });
+});
+
+it("passes a video's stored bytes through under its own name", async () => {
+  const bytes = new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]);
+  const file = await exportStoredMedia(new Blob([bytes]), "clips/run.MP4");
+  expect([file.name, file.type]).toEqual(["run.mp4", "video/mp4"]);
+  expect(new Uint8Array(await file.arrayBuffer())).toEqual(bytes);
+});
+
+it("refuses a stored file over the save cap before reading it", async () => {
+  await expect(
+    exportStoredMedia(
+      new Blob([new Uint8Array(maximumPrintDownloadBytes + 1)]),
+      "clips/long.mp4",
+    ),
+  ).rejects.toMatchObject({ reason: "too-large" });
+});
+
+it("refuses a picture name that holds no picture", async () => {
+  await expect(
+    exportStoredMedia(new Blob(["not a picture"]), "notes/secret.png"),
+  ).rejects.toMatchObject({ name: "ProvenanceExportError" });
 });

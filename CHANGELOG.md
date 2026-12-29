@@ -1,5 +1,18 @@
 # @fungi.computer/darkroom
 
+## 0.17.0
+
+### Minor Changes
+
+- Changes since 0.16.3:
+
+  - feat(grove): download pictures and videos from the chat
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/agar@0.59.2
+
 ## 0.16.3
 
 ### Patch Changes
