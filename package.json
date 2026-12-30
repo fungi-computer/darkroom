@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/darkroom",
-  "version": "0.17.5",
+  "version": "0.17.6",
   "author": "Levi <levi@technomancy.dev>",
   "description": "Media generation, durable output retention and provenance with host-owned authority and billing",
   "type": "module",
@@ -86,7 +86,7 @@
     "p-limit": "7.3.3",
     "@fungi.computer/puffball": "0.30.5",
     "@types/dom-webcodecs": "0.1.19",
-    "@fungi.computer/veil": "0.18.1"
+    "@fungi.computer/veil": "0.18.2"
   },
   "devDependencies": {
     "@types/node": "24.13.3",
