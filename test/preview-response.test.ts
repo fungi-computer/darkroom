@@ -26,6 +26,88 @@ const previewOutput: FittedReferenceImage = {
   width: 64,
   height: 64,
 };
+it("removes abandoned queued previews without retaining their source read or capacity", async () => {
+  const blocked = Promise.withResolvers<FittedReferenceImage>();
+  const preview = previewFor(() => blocked.promise);
+  const read = vi.fn(() => Promise.resolve(new Response(new Uint8Array([1]))));
+  const first = preview(
+    new Request("https://host.test/photo.png?width=512"),
+    read,
+  );
+  await vi.waitFor(() => {
+    expect(read).toHaveBeenCalledOnce();
+  });
+  const controller = new AbortController();
+  const abandonedRead = vi.fn(() =>
+    Promise.resolve(new Response(new Uint8Array([2]))),
+  );
+  const waiting = Array.from({ length: 127 }, () =>
+    preview(
+      new Request("https://host.test/photo.png?width=512", {
+        signal: controller.signal,
+      }),
+      abandonedRead,
+    ),
+  );
+  controller.abort();
+  try {
+    expect(
+      (await Promise.all(waiting)).every((reply) => reply.status === 503),
+    ).toBe(true);
+    const next = preview(
+      new Request("https://host.test/photo.png?width=512"),
+      read,
+    );
+    blocked.resolve(previewOutput);
+    expect((await first).status).toBe(200);
+    expect((await next).status).toBe(200);
+    expect(abandonedRead).not.toHaveBeenCalled();
+    expect(read).toHaveBeenCalledTimes(2);
+  } finally {
+    blocked.resolve(previewOutput);
+  }
+});
+
+it("aborts an active provider and frees its slot without waiting for another response", async () => {
+  let providerSignal: AbortSignal | undefined;
+  let started = false;
+  const resize: ImageResizer = (_bytes, _settings, signal) => {
+    providerSignal = signal;
+    if (started) return Promise.resolve(previewOutput);
+    started = true;
+    return new Promise((_resolve, reject) => {
+      signal?.addEventListener(
+        "abort",
+        () => {
+          reject(new DOMException("The preview was cancelled", "AbortError"));
+        },
+        {
+          once: true,
+        },
+      );
+    });
+  };
+  const preview = previewFor(resize);
+  const controller = new AbortController();
+  const read = () => Promise.resolve(new Response(new Uint8Array([1])));
+  const first = preview(
+    new Request("https://host.test/photo.png?width=512", {
+      signal: controller.signal,
+    }),
+    read,
+  );
+  await vi.waitFor(() => {
+    expect(providerSignal).toBeDefined();
+  });
+  controller.abort();
+  expect((await first).status).toBe(503);
+  expect(providerSignal?.aborted).toBe(true);
+  expect(
+    (await preview(new Request("https://host.test/photo.png?width=512"), read))
+      .status,
+  ).toBe(200);
+});
+
 it("queues image previews before reading bytes and admits one resize per Computer", async () => {
   const blocked = Deferred.makeUnsafe<FittedReferenceImage>();
   const resize = vi.fn(() => Effect.runPromise(Deferred.await(blocked)));

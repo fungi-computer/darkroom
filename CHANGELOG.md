@@ -1,5 +1,19 @@
 # @fungi.computer/darkroom
 
+## 0.17.8
+
+### Patch Changes
+
+- Changes since 0.17.7:
+
+  - fix(prints): let only showing reads take an early saved copy
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.61.2
+  - @fungi.computer/puffball@0.30.7
+  - @fungi.computer/veil@0.18.4
+
 ## 0.17.7
 
 ### Patch Changes

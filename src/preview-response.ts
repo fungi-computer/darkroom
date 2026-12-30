@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
-import pLimit from "p-limit";
+import * as Semaphore from "effect/Semaphore";
+import { answerWithin } from "@fungi.computer/cairn/deadline";
 import * as z from "zod";
 import { computerImageResizeSchema } from "@fungi.computer/agar/computer";
 import { MediaSettingsError } from "./settings-error.js";
@@ -38,12 +39,14 @@ export type ImageResizeSettings = z.input<typeof imageResizeSettingsSchema>;
 export type ImageResizer = (
   bytes: Uint8Array,
   settings: ImageResizeSettings,
+  signal?: AbortSignal,
 ) => Promise<FittedReferenceImage>;
 
 /** Read a successful provider response within an explicit byte bound, closing its reader. */
 export const readResponseBytes = async (
   response: Response,
   maximumBytes: number,
+  signal?: AbortSignal,
 ): Promise<Uint8Array> => {
   if (!response.ok)
     throw new Error(`provider response status ${String(response.status)}`);
@@ -59,18 +62,28 @@ export const readResponseBytes = async (
   }
   if (response.body === null) throw new Error("provider response had no body");
   const reader = new ReadableStreamDefaultReader<Uint8Array>(response.body);
+  const cancel = () => {
+    void reader.cancel(signal?.reason).catch((cause: unknown) => {
+      reportCatchFailure("provider-response-reader-cancel", cause);
+    });
+  };
+  signal?.addEventListener("abort", cancel, { once: true });
   const chunks: Uint8Array[] = [];
   let total = 0;
   try {
+    signal?.throwIfAborted();
     let item = await reader.read();
     while (!item.done) {
+      signal?.throwIfAborted();
       total += item.value.byteLength;
       if (total > maximumBytes)
         throw new Error("provider response exceeds the byte bound");
       chunks.push(item.value);
       item = await reader.read();
     }
+    signal?.throwIfAborted();
   } finally {
+    signal?.removeEventListener("abort", cancel);
     // Closing a rejected stream must not hide its original read/bound failure.
     await reader.cancel().catch((cause: unknown) => {
       reportCatchFailure("provider-response-reader-cancel", cause);
@@ -92,7 +105,7 @@ export const readResponseBytes = async (
  */
 export type FilePreview = (
   request: Request,
-  readBytes: (limit: number) => Promise<Response>,
+  readBytes: (limit: number, signal: AbortSignal) => Promise<Response>,
 ) => Promise<Response | undefined>;
 const refusalHeaders = {
   "Cache-Control": "private, no-store",
@@ -127,8 +140,13 @@ const querySettings = z.lazy(() =>
 export function createFilePreview(
   resolveResizer: () => ImageResizer | undefined,
 ): FilePreview {
-  // Native Promise continuations retain each queued HTTP request context.
-  const runResize = pLimit(1);
+  // Interrupting acquisition removes a queued caller, not just its HTTP wait.
+  const slot = Semaphore.makeUnsafe(1);
+  let occupied = 0;
+  const release = () => {
+    occupied--;
+    Effect.runSync(slot.release(1));
+  };
   const validatedPreviews = new Set<string>();
   return async (request, readBytes) => {
     const query = new URL(request.url).searchParams;
@@ -159,8 +177,7 @@ export function createFilePreview(
         503,
       );
 
-    // Include retained queue entries whose callers have already cancelled.
-    if (runResize.activeCount + runResize.pendingCount >= 128)
+    if (occupied >= 128)
       return json(
         {
           error: "capacity",
@@ -170,19 +187,29 @@ export function createFilePreview(
       );
     const deadline = AbortSignal.timeout(30_000);
     const signal = AbortSignal.any([request.signal, deadline]);
+    occupied++;
+    const lease = { acquired: false, providerOwned: false };
     try {
-      // Release only when the actual provider work settles, even if its caller times out.
-      const pending = runResize(async () => {
+      await Effect.runPromise(slot.take(1), { signal });
+      lease.acquired = true;
+      const read = async () => {
         try {
           signal.throwIfAborted();
-          const file = await readBytes(MAX_IMAGE_PREVIEW_BYTES);
+          const file = await answerWithin(
+            { service: "The Computer", ms: 30_000, signal },
+            () => readBytes(MAX_IMAGE_PREVIEW_BYTES, signal),
+          );
           if (!file.ok) {
             const response = new Response(file.body, file);
             for (const [name, value] of Object.entries(refusalHeaders))
               response.headers.set(name, value);
             return response;
           }
-          const bytes = await readResponseBytes(file, MAX_IMAGE_PREVIEW_BYTES);
+          const bytes = await readResponseBytes(
+            file,
+            MAX_IMAGE_PREVIEW_BYTES,
+            signal,
+          );
           signal.throwIfAborted();
           const digest = new Uint8Array(
             await crypto.subtle.digest("SHA-256", bytes.slice().buffer),
@@ -200,7 +227,21 @@ export function createFilePreview(
           ) {
             return new Response(null, { status: 304, headers });
           }
-          const output = await resize(bytes, settings);
+          // The provider job owns only its bytes and permit, not the HTTP
+          // request or read callback. A provider with no cancel API still
+          // keeps its single slot until it really ends.
+          const pending = resizeInSlot(
+            resize,
+            bytes,
+            settings,
+            signal,
+            release,
+          );
+          lease.providerOwned = true;
+          const output = await answerWithin(
+            { service: "Image preview", ms: 30_000, signal },
+            () => pending,
+          );
           signal.throwIfAborted();
           if (validatedPreviews.size >= 128) {
             const oldest = validatedPreviews.values().next();
@@ -224,11 +265,11 @@ export function createFilePreview(
             );
           throw cause;
         }
-      });
+      };
       const result = await Effect.runPromise(
         Effect.match(
           Effect.tryPromise({
-            try: () => pending,
+            try: read,
             catch: (cause) => cause,
           }),
           {
@@ -252,6 +293,26 @@ export function createFilePreview(
           503,
         );
       throw cause;
+    } finally {
+      if (!lease.providerOwned) {
+        if (lease.acquired) release();
+        else occupied--;
+      }
     }
   };
+}
+
+/** Deliberately detached from the request's async frame. */
+async function resizeInSlot(
+  resize: ImageResizer,
+  bytes: Uint8Array,
+  settings: ImageResizeSettings,
+  signal: AbortSignal,
+  release: () => void,
+): Promise<FittedReferenceImage> {
+  try {
+    return await resize(bytes, settings, signal);
+  } finally {
+    release();
+  }
 }

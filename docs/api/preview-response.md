@@ -23,7 +23,7 @@ Requested width, quality and encoding for an App image preview.
 ### ImageResizer
 
 ```ts
-type ImageResizer = (bytes, settings) => Promise<FittedReferenceImage>;
+type ImageResizer = (bytes, settings, signal?) => Promise<FittedReferenceImage>;
 ```
 
 Decode and resize an image through the runtime's Images provider.
@@ -34,6 +34,7 @@ Decode and resize an image through the runtime's Images provider.
 | ---------- | --------------------------------------------- |
 | `bytes`    | `Uint8Array`                                  |
 | `settings` | [`ImageResizeSettings`](#imageresizesettings) |
+| `signal?`  | `AbortSignal`                                 |
 
 #### Returns
 
@@ -52,10 +53,10 @@ admission to the provider slot; the host enforces the supplied byte limit.
 
 #### Parameters
 
-| Parameter   | Type                                 |
-| ----------- | ------------------------------------ |
-| `request`   | `Request`                            |
-| `readBytes` | (`limit`) => `Promise`\<`Response`\> |
+| Parameter   | Type                                           |
+| ----------- | ---------------------------------------------- |
+| `request`   | `Request`                                      |
+| `readBytes` | (`limit`, `signal`) => `Promise`\<`Response`\> |
 
 #### Returns
 
@@ -132,6 +133,7 @@ request.
 function readResponseBytes(
   response,
   maximumBytes,
+  signal?,
 ): Promise<Uint8Array<ArrayBufferLike>>;
 ```
 
@@ -140,10 +142,11 @@ reader.
 
 #### Parameters
 
-| Parameter      | Type       |
-| -------------- | ---------- |
-| `response`     | `Response` |
-| `maximumBytes` | `number`   |
+| Parameter      | Type          |
+| -------------- | ------------- |
+| `response`     | `Response`    |
+| `maximumBytes` | `number`      |
+| `signal?`      | `AbortSignal` |
 
 #### Returns
 

@@ -404,6 +404,29 @@ describe("Images view fitting", () => {
 });
 
 describe("private App image previews", () => {
+  it("does not start a native transform after the caller cancelled during image inspection", async () => {
+    const inspected =
+      Promise.withResolvers<Awaited<ReturnType<MediaImagePort["info"]>>>();
+    const input = vi.fn(() => {
+      throw new Error("must not transform an abandoned preview");
+    });
+    const fit = createImagesResizer({ info: () => inspected.promise, input });
+    const controller = new AbortController();
+    const pending = fit(source, { width: 512 }, controller.signal);
+    const failed = expect(pending).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    controller.abort();
+    inspected.resolve({
+      format: "image/png",
+      width: 512,
+      height: 256,
+      fileSize: 3,
+    });
+    await failed;
+    expect(input).not.toHaveBeenCalled();
+  });
+
   it("refuses decompression-bomb dimensions before starting a transform", async () => {
     const input = vi.fn(() => {
       throw new Error("must not transform");

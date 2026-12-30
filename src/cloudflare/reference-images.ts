@@ -238,7 +238,8 @@ export function createImagesViewFitter(
 
 /** Private App previews use the same decoder and native transform as Media. */
 export function createImagesResizer(images: MediaImagePort): ImageResizer {
-  return async (input, settings) => {
+  return async (input, settings, signal) => {
+    signal?.throwIfAborted();
     const options = imageResizeSettingsSchema.parse(settings);
     if (input.byteLength === 0 || input.byteLength > MAX_IMAGE_PREVIEW_BYTES)
       throw new MediaSettingsError("too_large", "image exceeds the byte limit");
@@ -249,6 +250,7 @@ export function createImagesResizer(images: MediaImagePort): ImageResizer {
         .omit({ format: true })
         .parse(await images.info(stream(input)));
     } catch (cause) {
+      signal?.throwIfAborted();
       throw (
         legacyBillingRefusal(cause) ??
         new MediaSettingsError(
@@ -257,6 +259,7 @@ export function createImagesResizer(images: MediaImagePort): ImageResizer {
         )
       );
     }
+    signal?.throwIfAborted();
     if (dimensions.width * dimensions.height > MAX_IMAGE_PREVIEW_PIXELS)
       throw new MediaSettingsError(
         "too_large",
@@ -278,10 +281,12 @@ export function createImagesResizer(images: MediaImagePort): ImageResizer {
     const bytes = await readResponseBytes(
       output.response(),
       MAX_IMAGE_PREVIEW_BYTES,
+      signal,
     );
     if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_PREVIEW_BYTES)
       throw new MediaSettingsError("too_large", "image exceeds the byte limit");
     const info = metadata.parse(await images.info(stream(bytes)));
+    signal?.throwIfAborted();
     return {
       bytes,
       format: formats[info.format],
