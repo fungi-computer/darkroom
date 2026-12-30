@@ -75,9 +75,13 @@ const mediaFailureSchema: ZodObject<{
   retryable: ZodBoolean;
   provider: ZodOptional<ZodType<MediaProviderDiagnostic, unknown, $ZodTypeInternals<MediaProviderDiagnostic, unknown>>>;
   reason: ZodOptional<ZodType<
+     | "unknown"
      | "unavailable"
      | "suspended"
+     | "timeout"
+     | "denied"
      | "daily_limit_reached"
+     | "refused"
      | "capacity"
      | "conflict"
      | "not_found"
@@ -104,6 +108,8 @@ const mediaFailureSchema: ZodObject<{
      | "internal"
      | "invalid_principal"
      | "wrong_team"
+     | "connection_lost"
+     | "lease_expired"
      | "actor_not_allowed"
      | "app_rail_unconfigured"
      | "app_call_target_unavailable"
@@ -178,9 +184,13 @@ const mediaFailureSchema: ZodObject<{
      | "media_operation_unresolved"
      | "media_in_progress"
      | "media_interrupted", unknown, $ZodTypeInternals<
+     | "unknown"
      | "unavailable"
      | "suspended"
+     | "timeout"
+     | "denied"
      | "daily_limit_reached"
+     | "refused"
      | "capacity"
      | "conflict"
      | "not_found"
@@ -207,6 +217,8 @@ const mediaFailureSchema: ZodObject<{
      | "internal"
      | "invalid_principal"
      | "wrong_team"
+     | "connection_lost"
+     | "lease_expired"
      | "actor_not_allowed"
      | "app_rail_unconfigured"
      | "app_call_target_unavailable"
@@ -322,9 +334,13 @@ function readMediaFailure(
   retryable: boolean;
   provider?: MediaProviderDiagnostic;
   reason?:
+    | "unknown"
     | "unavailable"
     | "suspended"
+    | "timeout"
+    | "denied"
     | "daily_limit_reached"
+    | "refused"
     | "capacity"
     | "conflict"
     | "not_found"
@@ -351,6 +367,8 @@ function readMediaFailure(
     | "internal"
     | "invalid_principal"
     | "wrong_team"
+    | "connection_lost"
+    | "lease_expired"
     | "actor_not_allowed"
     | "app_rail_unconfigured"
     | "app_call_target_unavailable"
@@ -448,24 +466,26 @@ Read and decode one Media host failure at the browser HTTP boundary.
 `"DAILY_LIMIT_REACHED"` \| `"INSUFFICIENT_CREDIT"` \| `"MEDIA_PROVIDER_FAILURE"`
 \| `"MEDIA_PROVIDER_FAILURE_UNCHARGED"` \| `"SAFETY_FILTER_REFUSED"`;
 `retryable`: `boolean`; `provider?`: `MediaProviderDiagnostic`; `reason?`: \|
-`"unavailable"` \| `"suspended"` \| `"daily_limit_reached"` \| `"capacity"` \|
-`"conflict"` \| `"not_found"` \| `"cancelled"` \| `"command_access"` \|
-`"authority_error"` \| `"exec_isolation_required"` \| `"execution_not_admitted"`
-\| `"artifact_unavailable"` \| `"disabled"` \| `"timed_out"` \|
+`"unknown"` \| `"unavailable"` \| `"suspended"` \| `"timeout"` \| `"denied"` \|
+`"daily_limit_reached"` \| `"refused"` \| `"capacity"` \| `"conflict"` \|
+`"not_found"` \| `"cancelled"` \| `"command_access"` \| `"authority_error"` \|
+`"exec_isolation_required"` \| `"execution_not_admitted"` \|
+`"artifact_unavailable"` \| `"disabled"` \| `"timed_out"` \|
 `"permission_changed"` \| `"read_only"` \| `"binding_reply_invalid"` \|
 `"backend_error"` \| `"free_storage_full"` \| `"restoring"` \| `"starting"` \|
 `"permissions_updating"` \| `"git_unavailable"` \| `"database_unavailable"` \|
 `"request_too_large"` \| `"not_offered"` \| `"internal"` \|
-`"invalid_principal"` \| `"wrong_team"` \| `"actor_not_allowed"` \|
-`"app_rail_unconfigured"` \| `"app_call_target_unavailable"` \|
-`"app_call_target_ambiguous"` \| `"app_repositories_unfilled"` \|
-`"app_store_unfilled"` \| `"app_hand_off_refused"` \| `"host_unsupported"` \|
-`"app_configuration_failed"` \| `"capability_denied"` \|
-`"command_not_declared"` \| `"delivery_pending"` \| `"delivery_refused"` \|
-`"desktop_observation_limit_reached"` \| `"disconnected"` \| `"file_exists"` \|
-`"file_not_found"` \| `"file_read_only"` \| `"file_too_large"` \| `"identity"`
-\| `"insufficient_credit"` \| `"invalid_argument"` \| `"media_provider_failure"`
-\| `"media_provider_failure_uncharged"` \| `"method_refused"` \| `"protocol"` \|
+`"invalid_principal"` \| `"wrong_team"` \| `"connection_lost"` \|
+`"lease_expired"` \| `"actor_not_allowed"` \| `"app_rail_unconfigured"` \|
+`"app_call_target_unavailable"` \| `"app_call_target_ambiguous"` \|
+`"app_repositories_unfilled"` \| `"app_store_unfilled"` \|
+`"app_hand_off_refused"` \| `"host_unsupported"` \| `"app_configuration_failed"`
+\| `"capability_denied"` \| `"command_not_declared"` \| `"delivery_pending"` \|
+`"delivery_refused"` \| `"desktop_observation_limit_reached"` \|
+`"disconnected"` \| `"file_exists"` \| `"file_not_found"` \| `"file_read_only"`
+\| `"file_too_large"` \| `"identity"` \| `"insufficient_credit"` \|
+`"invalid_argument"` \| `"media_provider_failure"` \|
+`"media_provider_failure_uncharged"` \| `"method_refused"` \| `"protocol"` \|
 `"safety_filter_refused"` \| `"selection_changed"` \| `"setup_required"` \|
 `"billing_access_denied"` \| `"computer_busy"` \| `"computer_unresponsive"` \|
 `"computer_save_failed"` \| `"computer_stop_failed"` \|

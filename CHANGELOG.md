@@ -1,5 +1,17 @@
 # @fungi.computer/darkroom
 
+## 0.17.5
+
+### Patch Changes
+
+- Changes since 0.17.4:
+
+  - fix(darkroom): document the six new browser failure reasons
+
+- Updated dependencies
+  - @fungi.computer/agar@0.61.0
+  - @fungi.computer/veil@0.18.1
+
 ## 0.17.4
 
 ### Patch Changes
