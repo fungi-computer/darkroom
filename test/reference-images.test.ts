@@ -92,7 +92,7 @@ describe("Images reference fitting", () => {
         },
         operations: { getByName: () => fixture.owner },
         provider,
-        metering: { admit, settle: () => Promise.resolve() },
+        metering: { admit, settle: () => Promise.resolve("none") },
         refusalMessages: {
           insufficient_credits: "Refill",
           denied: "Denied",

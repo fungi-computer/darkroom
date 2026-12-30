@@ -486,7 +486,7 @@ describe("video refinements and provider prices", () => {
           operations: { getByName: () => fixture.owner },
           provider,
           beforeAdmit,
-          metering: { admit, settle: () => Promise.resolve() },
+          metering: { admit, settle: () => Promise.resolve("none" as const) },
           refusalMessages: {
             insufficient_credits: "refill",
             denied: "denied",

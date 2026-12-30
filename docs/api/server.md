@@ -186,6 +186,7 @@ read():
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
+     inputRefused?: true;
      provider?: MediaProviderDiagnostic;
    }>
      | null;
@@ -238,16 +239,16 @@ erasure.
 `"interrupted"`; `providerDispatched`: `boolean`; `spentFailure`:
 `"output_format_mismatch"` \| `null`; `providerFailure`: \| `Readonly`\<\{
 `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`;
-`provider?`: `MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string`
-\| `null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{
-`bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`:
-`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
-\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
-`kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
-`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
-`generationId`: `string`; `bytes`: `number`; `format`: `string`;
-`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
-`number`; \}\> \| `null`
+`inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`;
+`localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number` \|
+`null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{
+`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
+\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
+`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
+`number`; `updatedAt`: `number`; \}\> \| `null`
 
 ##### isErased()
 
@@ -619,6 +620,7 @@ recordEstimate(leaseId, costMilliunits): Readonly<{
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
+     inputRefused?: true;
      provider?: MediaProviderDiagnostic;
    }>
      | null;
@@ -676,16 +678,16 @@ Pin the admitted price and begin the generation lease.
 `"interrupted"`; `providerDispatched`: `boolean`; `spentFailure`:
 `"output_format_mismatch"` \| `null`; `providerFailure`: \| `Readonly`\<\{
 `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`;
-`provider?`: `MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string`
-\| `null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{
-`bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`:
-`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
-\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
-`kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
-`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
-`generationId`: `string`; `bytes`: `number`; `format`: `string`;
-`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
-`number`; \}\>
+`inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`;
+`localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number` \|
+`null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{
+`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
+\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
+`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
+`number`; `updatedAt`: `number`; \}\>
 
 ##### dispatchInBackground()
 
@@ -713,6 +715,7 @@ dispatchInBackground(
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
+     inputRefused?: true;
      provider?: MediaProviderDiagnostic;
    }>
      | null;
@@ -774,16 +777,16 @@ output, and releases the lease so a later retry saves and charges it.
 \| `"succeeded"` \| `"interrupted"`; `providerDispatched`: `boolean`;
 `spentFailure`: `"output_format_mismatch"` \| `null`; `providerFailure`: \|
 `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`:
-`boolean`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`;
-`localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number` \|
-`null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{
-`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
-`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
-`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
-\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
-`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
-`number`; `updatedAt`: `number`; \}\>\>
+`boolean`; `inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\>
+\| `null`; `localRefusal`: `string` \| `null`; `estimatedCostMilliunits`:
+`number` \| `null`; `image`: \| \{ `bytes`: `number`; `format`: `string`;
+`assembly?`: \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`:
+`string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`;
+`timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`:
+\{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`;
+\}; \}; \} \| `null`; `result`: \| \{ `generationId`: `string`; `bytes`:
+`number`; `format`: `string`; `costMilliunits`: `number`; \} \| `null`;
+`createdAt`: `number`; `updatedAt`: `number`; \}\>\>
 
 ##### nextBackgroundWake()
 
@@ -823,11 +826,11 @@ An aborted in-flight provider call is terminal for this request ID.
 
 ###### Parameters
 
-| Parameter            | Type                                                                                                                                |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `leaseId`            | `string`                                                                                                                            |
-| `failureInput?`      | `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`; `provider?`: `MediaProviderDiagnostic`; \}\> |
-| `localRefusalInput?` | `string`                                                                                                                            |
+| Parameter            | Type                                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `leaseId`            | `string`                                                                                                                                                     |
+| `failureInput?`      | `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`; `inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\> |
+| `localRefusalInput?` | `string`                                                                                                                                                     |
 
 ###### Returns
 
@@ -942,6 +945,7 @@ recordWritten(
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
+     inputRefused?: true;
      provider?: MediaProviderDiagnostic;
    }>
      | null;
@@ -1003,16 +1007,16 @@ Record a destination write and move to idempotent settlement.
 `"interrupted"`; `providerDispatched`: `boolean`; `spentFailure`:
 `"output_format_mismatch"` \| `null`; `providerFailure`: \| `Readonly`\<\{
 `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`;
-`provider?`: `MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string`
-\| `null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{
-`bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`:
-`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
-\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
-`kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
-`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
-`generationId`: `string`; `bytes`: `number`; `format`: `string`;
-`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
-`number`; \}\>
+`inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`;
+`localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number` \|
+`null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{
+`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
+\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
+`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
+`number`; `updatedAt`: `number`; \}\>
 
 ##### recordWrittenWithoutSettlement()
 
@@ -1039,6 +1043,7 @@ recordWrittenWithoutSettlement(
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
+     inputRefused?: true;
      provider?: MediaProviderDiagnostic;
    }>
      | null;
@@ -1102,16 +1107,16 @@ repeats provider generation.
 `"interrupted"`; `providerDispatched`: `boolean`; `spentFailure`:
 `"output_format_mismatch"` \| `null`; `providerFailure`: \| `Readonly`\<\{
 `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`;
-`provider?`: `MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string`
-\| `null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{
-`bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`:
-`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
-\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
-`kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
-`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
-`generationId`: `string`; `bytes`: `number`; `format`: `string`;
-`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
-`number`; \}\>
+`inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`;
+`localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number` \|
+`null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{
+`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
+\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
+`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
+`number`; `updatedAt`: `number`; \}\>
 
 ##### recordSucceeded()
 
@@ -1134,6 +1139,7 @@ recordSucceeded(leaseId, resultInput): Readonly<{
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
+     inputRefused?: true;
      provider?: MediaProviderDiagnostic;
    }>
      | null;
@@ -1195,16 +1201,16 @@ Commit the settled receipt after verifying the saved output and admitted price.
 `"interrupted"`; `providerDispatched`: `boolean`; `spentFailure`:
 `"output_format_mismatch"` \| `null`; `providerFailure`: \| `Readonly`\<\{
 `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`;
-`provider?`: `MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string`
-\| `null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{
-`bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`:
-`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
-\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
-`kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
-`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
-`generationId`: `string`; `bytes`: `number`; `format`: `string`;
-`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
-`number`; \}\>
+`inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`;
+`localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number` \|
+`null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{
+`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
+\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
+`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
+`number`; `updatedAt`: `number`; \}\>
 
 ##### releaseEstimate()
 
@@ -1415,6 +1421,7 @@ Private cause plus an independently decoded, safe provider diagnostic.
 | Name              | Type                      | Description                                                               |
 | ----------------- | ------------------------- | ------------------------------------------------------------------------- |
 | `provider?`       | `MediaProviderDiagnostic` | Safe provider facts, when the failure came from provider transport.       |
+| `inputRefused?`   | `true`                    | The gateway rejected this input before generation.                        |
 | `customerCharge?` | `"none"`                  | Confirmed zero-unit customer settlement, never an upstream billing claim. |
 
 ---
@@ -1554,7 +1561,7 @@ type MediaMetering = Readonly<{
       priceMilliunits: number;
     }>
   >;
-  settle: (input) => Promise<void>;
+  settle: (input) => Promise<"none" | "unknown">;
 }>;
 ```
 
@@ -1693,6 +1700,7 @@ type MediaOperationProjection = Readonly<{
   providerFailure: Readonly<{
     stage: Extract<MediaFailureStage, "provider" | "normalization">;
     safetyRefused: boolean;
+    inputRefused?: true;
     provider?: MediaProviderDiagnostic;
   }> | null;
   localRefusal: string | null;
@@ -3663,6 +3671,26 @@ either App media host.
 #### Returns
 
 `Promise`\<`Response`\>
+
+---
+
+### failedVideoCharge()
+
+```ts
+function failedVideoCharge(operation): "unknown" | "uncharged";
+```
+
+Supplier evidence shared by alarm settlement, interrupted retries and stops.
+
+#### Parameters
+
+| Parameter   | Type                                                                                                             |
+| ----------- | ---------------------------------------------------------------------------------------------------------------- |
+| `operation` | `Pick`\<[`MediaOperationProjection`](#mediaoperationprojection), `"providerDispatched"` \| `"providerFailure"`\> |
+
+#### Returns
+
+`"unknown"` \| `"uncharged"`
 
 ---
 

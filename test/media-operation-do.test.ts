@@ -197,7 +197,7 @@ describe("MediaOperationOwner internal durable owner", () => {
         metering: {
           admit: () =>
             Promise.reject(new MediaBillingRefusal("insufficient_credits")),
-          settle: () => Promise.resolve(),
+          settle: () => Promise.resolve("none"),
         },
         refusalMessages,
         destination: {
@@ -872,7 +872,9 @@ describe("MediaOperationOwner internal durable owner", () => {
               holds.delete(operationId);
               charges.set(operationId, held * units);
             }
-            return Promise.resolve();
+            return Promise.resolve(
+              units === 0 ? ("none" as const) : ("unknown" as const),
+            );
           },
         ),
       };
@@ -1363,7 +1365,9 @@ describe("MediaOperationOwner internal durable owner", () => {
         admit: vi.fn(() => Promise.resolve({ priceMilliunits: 86_250 })),
         settle: vi.fn((input: { operationId: string; units: number }) => {
           settlements.push(input);
-          return Promise.resolve();
+          return Promise.resolve(
+            input.units === 0 ? ("none" as const) : ("unknown" as const),
+          );
         }),
       };
       return { metering, settlements };
@@ -1986,7 +1990,7 @@ it("charges nothing for a provider format mismatch and never redispatches its re
   const run = vi.fn(() =>
     Promise.resolve({ bytes: generatedBytes, format: "jpeg" }),
   );
-  const settle = vi.fn(() => Promise.resolve());
+  const settle = vi.fn(() => Promise.resolve("none" as const));
   const write = vi.fn(() => Promise.resolve());
   const execution = {
     operation: test.owner,

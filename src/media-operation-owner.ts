@@ -51,6 +51,7 @@ const providerFailureSchema = z.lazy(() =>
   z.strictObject({
     stage: mediaFailureStageSchema.extract(["provider", "normalization"]),
     safetyRefused: z.boolean(),
+    inputRefused: z.literal(true).optional(),
     provider: mediaProviderDiagnosticWireSchema.optional(),
   }),
 );
@@ -292,6 +293,8 @@ export type MediaOperationProjection = Readonly<{
     stage: Extract<MediaFailureStage, "provider" | "normalization">;
     /** Preserve the model's safety refusal classification on replay. */
     safetyRefused: boolean;
+    /** Absent on older failures, which cannot establish supplier cost. */
+    inputRefused?: true | undefined;
     /** Allowlisted facts only; never the original error message or cause. */
     provider?: MediaProviderDiagnostic | undefined;
   }> | null;
@@ -1816,6 +1819,7 @@ export class MediaOperationOwner {
             ? {
                 stage: cause.stage,
                 safetyRefused: cause instanceof MediaSafetyFilterRefusal,
+                inputRefused: cause.inputRefused,
                 provider: cause.provider,
               }
             : undefined,

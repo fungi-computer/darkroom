@@ -161,7 +161,7 @@ async function providerFailure(
   hasImageReferences: boolean,
 ): Promise<MediaExecutionError> {
   // Decode vendor errors on failure, without loading their parser at host startup.
-  const { providerDetail, providerReason } =
+  const { providerDetail, providerReason, refusedInput } =
     await import("./provider-reason.js");
   const category = decodeMediaProviderErrorCategory(
     cause instanceof Error ? cause.name : undefined,
@@ -204,13 +204,7 @@ async function providerFailure(
     ...(reason !== undefined && { reason }),
     ...(detail !== undefined && { detail }),
   };
-  const safeMessage = outputFlaggedMessage.safeParse(
-    cause instanceof Error ? cause.message : undefined,
-  );
-  // The maintained Workers AI errors expose name/message, not a Response or
-  // cause chain. Only the complete, bounded refusal grammar above is safe to
-  // print. Unmodeled upstream prose/bodies can echo private request content;
-  // retain the original error (including any nested details) only as redacted.
+  // Validation detail belongs in the response only.
   console.error(
     "Media provider request failed",
     {
@@ -218,14 +212,16 @@ async function providerFailure(
       providerCode: provider.code,
       category: provider.category,
       ...(reason !== undefined && { reason }),
-      ...(detail !== undefined && { detail }),
-      providerMessage: safeMessage.success ? safeMessage.data : undefined,
     },
     Redacted.make(cause),
   );
   return reason === "content_refused"
     ? new MediaSafetyFilterRefusal({ cause, provider })
-    : new MediaExecutionError("provider", { cause, provider });
+    : new MediaExecutionError("provider", {
+        cause,
+        provider,
+        inputRefused: refusedInput(cause) ? true : undefined,
+      });
 }
 
 /** Normalize native binding headers inside the provider failure boundary. */

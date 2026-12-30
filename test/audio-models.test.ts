@@ -361,7 +361,7 @@ describe("audio through the durable service", () => {
     const admit = vi.fn(({ units }: { units: number }) =>
       Promise.resolve({ priceMilliunits: units * 100 }),
     );
-    const settle = vi.fn(() => Promise.resolve());
+    const settle = vi.fn(() => Promise.resolve("none" as const));
     const writes: Uint8Array[] = [];
     try {
       const owner = new MediaOperationOwner(

@@ -392,7 +392,7 @@ describe("reference audio through the durable background service", () => {
         },
         operations: { getByName: () => fixture.owner },
         provider,
-        metering: { admit, settle: () => Promise.resolve() },
+        metering: { admit, settle: () => Promise.resolve("none") },
         refusalMessages: {
           insufficient_credits: "refill",
           denied: "denied",

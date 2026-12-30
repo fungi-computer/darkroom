@@ -201,6 +201,7 @@ read(...input):
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
+     inputRefused?: true;
      provider?: MediaProviderDiagnostic;
    }>
      | null;
@@ -259,16 +260,16 @@ erasure.
 `"interrupted"`; `providerDispatched`: `boolean`; `spentFailure`:
 `"output_format_mismatch"` \| `null`; `providerFailure`: \| `Readonly`\<\{
 `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`;
-`provider?`: `MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string`
-\| `null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{
-`bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`:
-`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
-\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
-`kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
-`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
-`generationId`: `string`; `bytes`: `number`; `format`: `string`;
-`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
-`number`; \}\> \| `null`
+`inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`;
+`localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number` \|
+`null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{
+`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
+`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
+\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
+`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
+`number`; `updatedAt`: `number`; \}\> \| `null`
 
 ##### readShare()
 
@@ -659,6 +660,7 @@ dispatchInBackground(...input): Promise<Readonly<{
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
+     inputRefused?: true;
      provider?: MediaProviderDiagnostic;
    }>
      | null;
@@ -717,16 +719,16 @@ output, and releases the lease so a later retry saves and charges it.
 \| `"succeeded"` \| `"interrupted"`; `providerDispatched`: `boolean`;
 `spentFailure`: `"output_format_mismatch"` \| `null`; `providerFailure`: \|
 `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`:
-`boolean`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`;
-`localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number` \|
-`null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{
-`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
-`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
-`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
-\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
-`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
-`number`; `updatedAt`: `number`; \}\>\>
+`boolean`; `inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\>
+\| `null`; `localRefusal`: `string` \| `null`; `estimatedCostMilliunits`:
+`number` \| `null`; `image`: \| \{ `bytes`: `number`; `format`: `string`;
+`assembly?`: \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`:
+`string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`;
+`timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`:
+\{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`;
+\}; \}; \} \| `null`; `result`: \| \{ `generationId`: `string`; `bytes`:
+`number`; `format`: `string`; `costMilliunits`: `number`; \} \| `null`;
+`createdAt`: `number`; `updatedAt`: `number`; \}\>\>
 
 ##### alarm()
 
@@ -757,9 +759,9 @@ An aborted in-flight provider call is terminal for this request ID.
 
 ###### Parameters
 
-| Parameter  | Type                                                                                                                                                        | Description |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| ...`input` | \[`string`, `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`; `provider?`: `MediaProviderDiagnostic`; \}\>, `string`\] | -           |
+| Parameter  | Type                                                                                                                                                                                 | Description |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| ...`input` | \[`string`, `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`; `inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\>, `string`\] | -           |
 
 ###### Returns
 

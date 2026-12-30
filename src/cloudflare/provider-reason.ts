@@ -105,6 +105,22 @@ const safeSentence = z
     (text) => !/key|token|secret|bearer|password|authorization/iu.test(text),
   );
 
+// This is narrower than the display reason. A supplier payload or arbitrary
+// explanation can describe moderation after generation, even under 7003.
+const inputRefusal = z.object({
+  name: z.enum(["Error", "InferenceUpstreamError"]),
+  status: z.literal(400).optional(),
+  message: z.enum([
+    "7003: User Input Error",
+    "7003: Model execution failed (User Input Error): User Input Error",
+  ]),
+});
+
+/** Only the original binding error can prove an input refusal. */
+export function refusedInput(cause: unknown): boolean {
+  return cause instanceof Error && inputRefusal.safeParse(cause).success;
+}
+
 /** The reason a provider failure is classified under, from its documented code or wording. */
 export function providerReason(
   name: string | undefined,
@@ -122,6 +138,14 @@ export function providerReason(
       : reasonByStatus.get(context.status);
   const parsed = providerMessage.safeParse(message);
   if (!parsed.success) return byStatus;
+  // The binding normally omits HTTP status. A conflicting response must
+  // never turn a server failure into evidence of an input refusal.
+  if (
+    parsed.data.code === 7003 &&
+    context.status !== undefined &&
+    context.status !== 400
+  )
+    return byStatus;
   if (
     context.seedanceWithImage &&
     parsed.data.code === 7003 &&

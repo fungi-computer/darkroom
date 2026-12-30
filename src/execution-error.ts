@@ -40,6 +40,8 @@ export type MediaFailureStage = Exclude<
 export type MediaExecutionErrorOptions = ErrorOptions & {
   /** Safe provider facts, when the failure came from provider transport. */
   readonly provider?: MediaProviderDiagnostic | undefined;
+  /** The gateway rejected this input before generation. */
+  readonly inputRefused?: true | undefined;
   /** Confirmed zero-unit customer settlement, never an upstream billing claim. */
   readonly customerCharge?: "none" | undefined;
 };
@@ -48,6 +50,17 @@ export type MediaExecutionErrorOptions = ErrorOptions & {
 export class MediaExecutionError extends Error {
   /** Safe provider facts only; the original cause remains private. */
   readonly provider: MediaProviderDiagnostic | undefined;
+  /** Present only for a proven pre-generation refusal. */
+  readonly inputRefused: true | undefined;
+
+  /** Closed facts for service and host logs, excluding supplier prose. */
+  get providerForLog(): MediaProviderDiagnostic | undefined {
+    const provider = this.provider;
+    if (provider === undefined || !("code" in provider)) return provider;
+    const { category, code, reason } = provider;
+    return { category, code, ...(reason !== undefined && { reason }) };
+  }
+
   /** Unknown unless the execution owner confirmed zero-unit settlement. */
   readonly customerCharge: "none" | "unknown";
 
@@ -58,6 +71,7 @@ export class MediaExecutionError extends Error {
   ) {
     super(`Media ${stage} failed`, options);
     this.name = "MediaExecutionError";
+    this.inputRefused = options?.inputRefused;
     this.customerCharge = options?.customerCharge ?? "unknown";
     this.provider =
       options?.provider === undefined

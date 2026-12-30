@@ -67,8 +67,8 @@ describe("a paid result nobody can use costs the customer nothing", () => {
     if (lost === true)
       vi.spyOn(test.bucket, "put").mockRejectedValue(new Error("store down"));
     const provider = vi.fn<MediaProvider>(answer);
-    const settle = vi.fn<(input: { units: number }) => Promise<void>>(() =>
-      Promise.resolve(),
+    const settle = vi.fn<(input: { units: number }) => Promise<"none">>(() =>
+      Promise.resolve("none"),
     );
     const write = vi.fn(() => Promise.resolve());
     const owner = new MediaOperationOwner(

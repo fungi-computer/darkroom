@@ -262,7 +262,7 @@ describe("providers", () => {
           ),
         );
       const admit = vi.fn(() => Promise.resolve({ priceMilliunits: 1_500 }));
-      const settle = vi.fn(() => Promise.resolve());
+      const settle = vi.fn(() => Promise.resolve("none" as const));
       const writes: string[] = [];
       const service = createMediaService({
         scope: {
@@ -356,7 +356,7 @@ describe("providers", () => {
         },
         operations: { getByName: () => fixture.owner },
         provider: () => Promise.reject(new Error("unexpected provider call")),
-        metering: { admit, settle: () => Promise.resolve() },
+        metering: { admit, settle: () => Promise.resolve("none") },
         refusalMessages: {
           insufficient_credits: "Refill",
           denied: "Denied",

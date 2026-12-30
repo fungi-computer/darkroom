@@ -146,7 +146,7 @@ it.each([
   expect(JSON.stringify(cause.provider)).not.toContain("detail");
 });
 
-it("logs and carries a 7003 schema rejection's own words, still redacting the cause", async () => {
+it("logs codes and carries a 7003 schema rejection's own words, still redacting the cause", async () => {
   const report = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const secret = "synthetic-signed-url-marker";
   const rejection = new Error(
@@ -182,10 +182,10 @@ it("logs and carries a 7003 schema rejection's own words, still redacting the ca
     expect.objectContaining({
       providerCode: 7003,
       reason: "invalid_input",
-      detail,
     }),
     expect.anything(),
   );
+  expect(JSON.stringify(report.mock.calls)).not.toContain(detail);
   // The service operation log.
   report.mockClear();
   reportCatchFailure("media-operation-provider", rejected);
@@ -196,11 +196,11 @@ it("logs and carries a 7003 schema rejection's own words, still redacting the ca
         category: "Error",
         code: 7003,
         reason: "invalid_input",
-        detail,
       },
     }),
     expect.anything(),
   );
+  expect(JSON.stringify(report.mock.calls)).not.toContain(detail);
 });
 
 it.each([

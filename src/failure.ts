@@ -17,12 +17,10 @@ const errorFacts = z.object({
 /** The error's own name and code when each is a short identifier, never its message. */
 function safeFacts(cause: unknown) {
   if (!(cause instanceof Error)) return {};
+  if (cause instanceof MediaExecutionError && cause.provider !== undefined)
+    return { provider: cause.providerForLog };
   const { name, code, cause: inner } = errorFacts.parse(cause);
   return {
-    // The provider's own decoded code, reason and bounded plain sentence; the
-    // diagnostic is already decoded and bounded by MediaExecutionError.
-    ...(cause instanceof MediaExecutionError &&
-      cause.provider !== undefined && { provider: cause.provider }),
     ...(name !== undefined && { errorName: name }),
     ...(code !== undefined && { errorCode: code }),
     ...(inner?.name !== undefined && { causeName: inner.name }),

@@ -167,10 +167,11 @@ it("recognizes the captured Flux output rejection without treating 3030 as trans
       model: settings.model,
       providerCode: 3030,
       category: "Error",
-      providerMessage: cause.message,
+      reason: "content_refused",
     }),
     expect.anything(),
   );
+  expect(JSON.stringify(report.mock.calls)).not.toContain(cause.message);
 });
 
 it("retries documented capacity exhaustion once then stops", async () => {

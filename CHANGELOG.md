@@ -1,5 +1,20 @@
 # @fungi.computer/darkroom
 
+## 0.17.9
+
+### Patch Changes
+
+- Changes since 0.17.8:
+
+  - fix(media): only promise no charge with metering proof
+  - fix(media): require original input refusal evidence and preserve video
+    receipts
+  - fix(media): settle refused video input without a charge
+
+- Updated dependencies
+  - @fungi.computer/agar@0.62.0
+  - @fungi.computer/veil@0.18.5
+
 ## 0.17.8
 
 ### Patch Changes

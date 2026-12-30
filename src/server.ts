@@ -89,6 +89,7 @@ import {
   type MediaReferenceBytes,
 } from "./index.js";
 import {
+  failedVideoCharge,
   mediaResultSchema,
   type MediaExecution,
   type MediaMetering,
@@ -172,7 +173,10 @@ export const mediaRequestSchema = z.strictObject({
 const mediaQuoteRequestSchema = z.strictObject({
   settings: mediaGenerationSettingsSchema,
 });
-export { mediaResultSchema } from "./media-operation-contract.js";
+export {
+  failedVideoCharge,
+  mediaResultSchema,
+} from "./media-operation-contract.js";
 export {
   runMediaAssembly,
   mediaAssemblyRequestSchema,
@@ -992,9 +996,7 @@ export function createMediaService(host: MediaServiceHost) {
           await host.metering.settle({
             operationId: `media:${requestId.data}`,
             units: 0,
-            failedVideo: !stopped.operation.providerDispatched
-              ? "uncharged"
-              : "unknown",
+            failedVideo: failedVideoCharge(stopped.operation),
           });
       }
       return context.json(null);

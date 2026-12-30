@@ -80,7 +80,7 @@ function host(
     ownerPaysModel,
     metering: {
       admit: () => Promise.resolve({ priceMilliunits: 125 }),
-      settle: () => Promise.resolve(),
+      settle: () => Promise.resolve("none" as const),
     },
     refusalMessages: {},
     destination: {

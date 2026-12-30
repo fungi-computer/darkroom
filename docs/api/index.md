@@ -57,6 +57,14 @@ readonly provider: MediaProviderDiagnostic | undefined;
 
 Safe provider facts only; the original cause remains private.
 
+##### inputRefused
+
+```ts
+readonly inputRefused: true | undefined;
+```
+
+Present only for a proven pre-generation refusal.
+
 ##### customerCharge
 
 ```ts
@@ -72,6 +80,22 @@ readonly stage: MediaFailureStage;
 ```
 
 Execution stage where the failure occurred.
+
+#### Accessors
+
+##### providerForLog
+
+###### Get Signature
+
+```ts
+get providerForLog(): MediaProviderDiagnostic | undefined;
+```
+
+Closed facts for service and host logs, excluding supplier prose.
+
+###### Returns
+
+`MediaProviderDiagnostic` \| `undefined`
 
 ---
 
@@ -119,6 +143,18 @@ Safe provider facts only; the original cause remains private.
 
 [`MediaExecutionError`](#mediaexecutionerror).[`provider`](#provider)
 
+##### inputRefused
+
+```ts
+readonly inputRefused: true | undefined;
+```
+
+Present only for a proven pre-generation refusal.
+
+###### Inherited from
+
+[`MediaExecutionError`](#mediaexecutionerror).[`inputRefused`](#inputrefused)
+
 ##### customerCharge
 
 ```ts
@@ -142,6 +178,26 @@ Execution stage where the failure occurred.
 ###### Inherited from
 
 [`MediaExecutionError`](#mediaexecutionerror).[`stage`](#stage)
+
+#### Accessors
+
+##### providerForLog
+
+###### Get Signature
+
+```ts
+get providerForLog(): MediaProviderDiagnostic | undefined;
+```
+
+Closed facts for service and host logs, excluding supplier prose.
+
+###### Returns
+
+`MediaProviderDiagnostic` \| `undefined`
+
+###### Inherited from
+
+[`MediaExecutionError`](#mediaexecutionerror).[`providerForLog`](#providerforlog)
 
 ---
 

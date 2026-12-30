@@ -229,7 +229,7 @@ describe("erasing retained results", () => {
 
   it("releases the hold a worker opened after erasure already settled", async () => {
     const test = make();
-    const settle = vi.fn(() => Promise.resolve());
+    const settle = vi.fn(() => Promise.resolve("none" as const));
     try {
       await expect(
         run(test.owner, await image("png"), "png", {
@@ -625,7 +625,7 @@ describe("recovering and erasing by operation id", () => {
   it("marks an abandoned generation as cancelled, and never a finished one", async () => {
     for (const finished of [false, true]) {
       const test = make();
-      const settle = vi.fn(() => Promise.resolve());
+      const settle = vi.fn(() => Promise.resolve("none" as const));
       const metering = {
         admit: () => Promise.resolve({ priceMilliunits: 125 }),
         settle,
@@ -683,7 +683,7 @@ it("fences a stop before admission so a late request starts no provider or billi
   try {
     const service = createMediaService({
       ...host(test, new Map()),
-      metering: { admit, settle: () => Promise.resolve() },
+      metering: { admit, settle: () => Promise.resolve("none") },
       refusalMessages: {},
       provider,
     });
@@ -733,7 +733,7 @@ it.each(["owner", "computer"])(
       undefined,
       `media:${requestId}`,
     );
-    const settle = vi.fn(() => Promise.resolve());
+    const settle = vi.fn(() => Promise.resolve("none" as const));
     try {
       test.owner.admit("actor-a", coordinates, requestId, {
         ...request,
@@ -815,7 +815,7 @@ it.each(["admitted", "estimating"])(
       const service = createMediaService({
         ...host(test, new Map()),
         provider,
-        metering: { admit, settle: () => Promise.resolve() },
+        metering: { admit, settle: () => Promise.resolve("none") },
         refusalMessages: {},
       });
       expect(
@@ -862,7 +862,7 @@ it.each(["admitted", "estimating"])(
 it("refuses another member's stop in the same App and Computer", async () => {
   const requestId = mediaRequestIds.request.generate();
   const test = fixture(":memory:", new Map(), undefined, `media:${requestId}`);
-  const settle = vi.fn(() => Promise.resolve());
+  const settle = vi.fn(() => Promise.resolve("none" as const));
   try {
     test.owner.admit("actor-a", coordinates, requestId, {
       ...request,
@@ -951,8 +951,8 @@ it("two tabs stop an estimating video while admission is still in flight, withou
       units: number;
       failedVideo?: "unknown" | "uncharged";
       cancelled?: true;
-    }) => Promise<void>
-  >(() => Promise.resolve());
+    }) => Promise<"none">
+  >(() => Promise.resolve("none"));
   const provider = vi.fn(() => Promise.reject(new Error("must not dispatch")));
   try {
     const service = createMediaService({

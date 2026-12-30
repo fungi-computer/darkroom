@@ -2,6 +2,7 @@ import type { MediaAssemblyMetadata } from "./media-assembly-contract.js";
 import * as z from "zod";
 import type {
   MediaOperationOwner,
+  MediaOperationProjection,
   MediaOperationCoordinates,
   MediaOperationRequest,
 } from "./media-operation-owner.js";
@@ -13,6 +14,24 @@ import type {
   MediaCatalogue,
   MediaReferenceBytes,
 } from "./index.js";
+
+/** Supplier evidence shared by alarm settlement, interrupted retries and stops. */
+export function failedVideoCharge(
+  operation: Pick<
+    MediaOperationProjection,
+    "providerDispatched" | "providerFailure"
+  >,
+): "uncharged" | "unknown" {
+  if (!operation.providerDispatched) return "uncharged";
+  // Only the initial gateway call can reject input. After it returns a
+  // result, even a failed download is work the supplier may have billed.
+  const failure = operation.providerFailure;
+  return failure?.stage === "provider" &&
+    !failure.safetyRefused &&
+    failure.inputRefused === true
+    ? "uncharged"
+    : "unknown";
+}
 
 /**
  * The host's billing owner for Media. Every call is keyed by the durable
@@ -44,7 +63,11 @@ export type MediaMetering = Readonly<{
       priceMilliunits: number;
     }>
   >;
-  /** Settle delivered units: all admitted units once saved, 0 when nothing was delivered. */
+  /**
+   * Settle delivered units, preserving any earlier stop and supplier receipt.
+   * Return `none` only when Billing confirms no customer charge; `unknown`
+   * makes no such promise. Zero submitted units alone are not that proof.
+   */
   settle: (
     input: Readonly<{
       /** Durable operation name. */
@@ -58,7 +81,7 @@ export type MediaMetering = Readonly<{
       /** A person stopped unfinished work; the host retains verified usage billing. */
       cancelled?: true;
     }>,
-  ) => Promise<void>;
+  ) => Promise<"none" | "unknown">;
 }>;
 
 /** Local or RPC methods consumed by a replay-safe generation. */

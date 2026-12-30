@@ -157,12 +157,14 @@ export function createDailyMediaMetering(
         input.unusable === true ||
         input.failedVideo === "unknown"
       )
-        return;
+        return "none";
       try {
         await meter.dailySettle({
           operationId: input.operationId,
           delivered: input.units > 0,
         });
+        // Oyster has no customer credit billing; the daily total is a limit.
+        return "none";
       } catch (cause) {
         throw new DailyMediaMeterError("settle", { cause });
       }

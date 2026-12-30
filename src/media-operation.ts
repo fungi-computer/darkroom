@@ -29,7 +29,10 @@ type GeneratedMedia = Readonly<{
   assembly?: MediaAssemblyMetadata | undefined;
 }>;
 
-import type { MediaExecution } from "./media-operation-contract.js";
+import {
+  failedVideoCharge,
+  type MediaExecution,
+} from "./media-operation-contract.js";
 
 function unchargedFailure(error: MediaExecutionError): MediaExecutionError {
   const options = {
@@ -123,8 +126,8 @@ export function executeMediaOperation(input: MediaExecution) {
       settings !== null &&
       getMediaModel(settings.model, input.catalogue)?.kind !== "image";
     /**
-     * Best-effort release; true proves the customer owes nothing, also while a
-     * video's supplier charge is unknown. It says nothing about supplier billing.
+     * Best-effort release; only the meter can confirm no customer charge.
+     * A stopped video's earlier receipt or unknown hold can survive failure.
      */
     const settleNothing = (supplierCharge?: "unknown" | "uncharged") =>
       billing === null
@@ -140,7 +143,7 @@ export function executeMediaOperation(input: MediaExecution) {
           ).pipe(
             Effect.match({
               onFailure: () => false,
-              onSuccess: () => true,
+              onSuccess: (customerCharge) => customerCharge === "none",
             }),
           );
     /**
@@ -149,21 +152,23 @@ export function executeMediaOperation(input: MediaExecution) {
      */
     const refuseUnusable = () =>
       Effect.gen(function* () {
-        if (billing !== null)
-          yield* call(
-            () =>
-              billing.meter.settle(
-                billing.unit === "video_second"
-                  ? { operationId, units: 0, failedVideo: "unknown" }
-                  : { operationId, units: 0, unusable: true },
-              ),
-            "billing",
-          );
+        const customerCharge =
+          billing === null
+            ? "unknown"
+            : yield* call(
+                () =>
+                  billing.meter.settle(
+                    billing.unit === "video_second"
+                      ? { operationId, units: 0, failedVideo: "unknown" }
+                      : { operationId, units: 0, unusable: true },
+                  ),
+                "billing",
+              );
         const error = new MediaExecutionError("artifact", {
           cause: new MediaOutputFormatMismatch(),
         });
         return yield* Effect.fail(
-          billing !== null ? unchargedFailure(error) : error,
+          customerCharge === "none" ? unchargedFailure(error) : error,
         );
       });
     const claim = yield* call(() => input.operation.claim(), "operation");
@@ -185,9 +190,7 @@ export function executeMediaOperation(input: MediaExecution) {
       const uncharged = yield* settleNothing(
         claim.operation.localRefusal !== null
           ? undefined
-          : !claim.operation.providerDispatched
-            ? "uncharged"
-            : "unknown",
+          : failedVideoCharge(claim.operation),
       );
       if (claim.operation.localRefusal !== null)
         return yield* Effect.fail(
@@ -370,6 +373,7 @@ export function executeMediaOperation(input: MediaExecution) {
                     input.operation.interruptGeneration(leaseId, {
                       stage,
                       safetyRefused: error instanceof MediaSafetyFilterRefusal,
+                      inputRefused: error.inputRefused,
                       provider: error.provider,
                     }),
                   "operation",
