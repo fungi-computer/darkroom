@@ -38,6 +38,7 @@ import {
 function unchargedFailure(error: MediaExecutionError): MediaExecutionError {
   const options = {
     cause: error.cause,
+    outputCode: error.outputCode,
     provider: error.provider,
     customerCharge: "none" as const,
   };
@@ -126,7 +127,11 @@ export function executeMediaOperation(input: MediaExecution) {
     if (admission.kind === "erased") return { kind: "interrupted" as const };
     // Someone else is on it: nothing is written now, so the folder is not asked.
     // The call that saves the result asks for it again.
-    if (admission.kind === "pending") return { kind: "pending" as const };
+    if (admission.kind === "pending")
+      return {
+        kind: "pending" as const,
+        delivery: admission.operation.delivery,
+      };
     yield* call(input.destination.authorize, "destination-authorization");
     const operationId = admission.operation.operationId;
     const settings =
@@ -229,6 +234,7 @@ export function executeMediaOperation(input: MediaExecution) {
         const error = failure.safetyRefused
           ? new MediaSafetyFilterRefusal({ provider: failure.provider })
           : new MediaExecutionError(failure.stage, {
+              outputCode: failure.outputCode,
               provider: failure.provider,
             });
         return yield* Effect.fail(uncharged ? unchargedFailure(error) : error);
@@ -237,6 +243,7 @@ export function executeMediaOperation(input: MediaExecution) {
     if (claim.kind !== "claimed" || claim.leaseId === undefined)
       return {
         kind: claim.kind === "pending" ? "pending" : "unavailable",
+        delivery: claim.operation.delivery,
       } as const;
 
     const leaseId = claim.leaseId;

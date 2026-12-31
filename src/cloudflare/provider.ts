@@ -18,6 +18,7 @@ import {
   type MediaProvider,
   type MediaReferenceBytes,
   MediaSettingsError,
+  type MediaProviderResult,
   readResponseBytes,
 } from "../index.js";
 import {
@@ -33,11 +34,7 @@ import {
   gatewayInput,
   isGatewayModel,
 } from "../gateway-models.js";
-import {
-  GATEWAY_VIDEO_MAX_BYTES,
-  gatewayOutputSchema,
-  isMp4,
-} from "../gateway-wire.js";
+import { gatewayOutputSchema } from "../gateway-wire.js";
 import { videoProviderAdapters } from "../video-providers/index.js";
 import {
   decodeElevenLabsResultUrl,
@@ -278,7 +275,7 @@ async function generateThroughGateway(
   fetchResult: typeof fetch,
   outputFormat: "png" | "jpeg" | "webp" | undefined,
   audioReferences: readonly MediaAudioReferenceBytes[],
-): Promise<{ bytes: Uint8Array; format: string }> {
+): Promise<MediaProviderResult> {
   let providerValue: MediaAiResult;
   try {
     const input = gatewayInput(
@@ -322,18 +319,19 @@ async function generateThroughGateway(
     if (video) {
       if (model.video === null)
         throw new Error("video model is missing its catalog video metadata");
-      const url =
-        videoProviderAdapters[model.video.provider].decodeResultUrl(
-          providerValue,
-        );
-      const response = await fetchResult(url, { signal: signal ?? null });
-      if (!response.ok)
+      let url: string;
+      try {
+        url =
+          videoProviderAdapters[model.video.provider].decodeResultUrl(
+            providerValue,
+          );
+      } catch (cause) {
         throw new MediaExecutionError("normalization", {
-          provider: { category: "result_download", status: response.status },
+          cause,
+          outputCode: "VIDEO_RESULT_ENVELOPE",
         });
-      const bytes = await readResponseBytes(response, GATEWAY_VIDEO_MAX_BYTES);
-      if (!isMp4(bytes)) throw new Error("gateway video is not an MP4");
-      return { bytes, format: "mp4" };
+      }
+      return { url, format: "mp4" };
     }
     const parsed = gatewayOutputSchema.parse(providerValue);
     return await normalizeMediaProviderOutput(
@@ -357,7 +355,7 @@ export async function generate(
   fetchResult: typeof fetch = (input, init) => fetch(input, init),
   outputFormat?: "png" | "jpeg" | "webp",
   audioReferences: readonly MediaAudioReferenceBytes[] = [],
-): Promise<{ bytes: Uint8Array; format: string }> {
+): Promise<MediaProviderResult> {
   const gatewayId = options?.gateway?.id.trim();
   if (gatewayId === undefined || gatewayId === "")
     throw gatewayNotConfigured("AI_GATEWAY_ID");

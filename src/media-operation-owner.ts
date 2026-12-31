@@ -1,4 +1,10 @@
 import {
+  DeliveredVideoCheckpoint,
+  deliveredVideoSchema,
+  downloadDeliveredVideo,
+  deliveredVideoPolicyMs,
+} from "./delivered-video.js";
+import {
   mediaAssemblyMetadataSchema,
   mediaAssemblyRecipeSchema,
   type MediaAssemblyMetadata,
@@ -16,6 +22,7 @@ import {
   type MediaCatalogue,
 } from "./model-catalog.js";
 import { defineIdFamily } from "@fungi.computer/cairn/id";
+import { answerWithin } from "@fungi.computer/cairn/deadline";
 import {
   mediaGenerationSettingsSchema,
   mediaSettingsInput,
@@ -23,6 +30,7 @@ import {
   type MediaGenerationSettings,
 } from "./index.js";
 import { z } from "zod";
+import type { WatchdogExecutionDecision } from "@fungi.computer/watchdog";
 import type {
   MediaOperationContext,
   MediaOperationBucket,
@@ -38,6 +46,8 @@ import {
   MediaExecutionError,
   MediaSafetyFilterRefusal,
   mediaFailureStageSchema,
+  mediaOutputFailureCodeSchema,
+  type MediaOutputFailureCode,
   type MediaFailureStage,
 } from "./execution-error.js";
 import { backgroundProviderTimeoutMs } from "./media-run-lifetime.js";
@@ -46,11 +56,13 @@ import {
   mediaProviderDiagnosticWireSchema,
   type MediaProviderDiagnostic,
 } from "@fungi.computer/agar/errors";
+import { mediaOperationOwnerSchema } from "./media-operation-owner-schema.js";
 
 const providerFailureSchema = z.lazy(() =>
   z.strictObject({
     stage: mediaFailureStageSchema.extract(["provider", "normalization"]),
     safetyRefused: z.boolean(),
+    outputCode: mediaOutputFailureCodeSchema.optional(),
     inputRefused: z.literal(true).optional(),
     provider: mediaProviderDiagnosticWireSchema.optional(),
   }),
@@ -285,6 +297,8 @@ export type MediaOperationProjection = Readonly<{
   state: MediaOperationState;
   /** The durable provider call crossed its send boundary. */
   providerDispatched: boolean;
+  /** The supplier finished; only pickup of that same result remains. */
+  delivery?: "bringing-home" | undefined;
   /** Terminal format mismatch after provider execution. */
   spentFailure: "output_format_mismatch" | null;
   /** Safe terminal provider failure; no original cause or provider message. */
@@ -293,6 +307,8 @@ export type MediaOperationProjection = Readonly<{
     stage: Extract<MediaFailureStage, "provider" | "normalization">;
     /** Preserve the model's safety refusal classification on replay. */
     safetyRefused: boolean;
+    /** Closed post-delivery step; never supplier prose. */
+    outputCode?: MediaOutputFailureCode | undefined;
     /** Absent on older failures, which cannot establish supplier cost. */
     inputRefused?: true | undefined;
     /** Allowlisted facts only; never the original error message or cause. */
@@ -563,31 +579,9 @@ const operationRowSchema = z.lazy(() =>
 type OperationRow = z.output<typeof operationRowSchema>;
 
 const schemaStatements = [
-  `CREATE TABLE hub_media_operation (
-    singleton INTEGER PRIMARY KEY CHECK(singleton=1),
-    operation_id TEXT NOT NULL UNIQUE,
-    request_id TEXT NOT NULL UNIQUE,
-    actor_user_id TEXT NOT NULL,
-    team_id TEXT NOT NULL,
-    installation_id TEXT NOT NULL,
-    fingerprint TEXT NOT NULL,
-    input TEXT NOT NULL,
-    state TEXT NOT NULL CHECK(state IN ('admitted','estimating','generating','writing','charging','written','succeeded','interrupted')),
-    lease_id TEXT,
-    lease_expires_at INTEGER,
-    estimated_cost_milliunits INTEGER,
-    image TEXT,
-    output TEXT,
-    write_receipt TEXT,
-    local_refusal TEXT,
-    result TEXT,
-    created_at INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL,
-    background INTEGER NOT NULL DEFAULT 0,
-    dispatched_at INTEGER
-  ) STRICT`,
-  "CREATE TABLE hub_media_spent_failure (singleton INTEGER PRIMARY KEY CHECK(singleton=1),code TEXT NOT NULL CHECK(code='output_format_mismatch')) STRICT",
-  "CREATE TABLE hub_media_provider_failure (singleton INTEGER PRIMARY KEY CHECK(singleton=1),failure_json TEXT NOT NULL) STRICT",
+  mediaOperationOwnerSchema.createHubMediaOperation,
+  mediaOperationOwnerSchema.createHubMediaSpentFailure,
+  mediaOperationOwnerSchema.createHubMediaProviderFailure,
 ] as const;
 
 function fingerprint(input: MediaOperationRequest): string {
@@ -658,6 +652,7 @@ export class MediaOperationOwner {
   /** The retention call that ran last (validate, store, commit); the failure log names it. */
   private retentionStep: "validate" | "store" | "commit" = "validate";
   private initialized = false;
+  private readonly delivered: DeliveredVideoCheckpoint;
 
   /**
    * The host supplies the provider for background alarm generations.
@@ -676,6 +671,19 @@ export class MediaOperationOwner {
     private readonly provider?: () => MediaProvider | undefined,
     private readonly hooks: MediaOperationHooks = {},
   ) {
+    this.delivered = new DeliveredVideoCheckpoint(
+      ctx.storage,
+      (signal) => this.finishDelivered(signal),
+      (code) => {
+        const record = this.requireRecord();
+        if (record.state !== "generating" || record.leaseId === null) return;
+        this.interruptGeneration(record.leaseId, {
+          stage: "normalization",
+          safetyRefused: false,
+          outputCode: code,
+        });
+      },
+    );
     const hasPriorSchema = this.hasSchema();
     void ctx.blockConcurrencyWhile(async () => {
       const durablyErased = await ctx.storage.isErased();
@@ -710,6 +718,7 @@ export class MediaOperationOwner {
         "SELECT failure_json FROM hub_media_provider_failure LIMIT 0",
       );
     }
+    this.delivered.ensure();
     this.migrateTerminalRefusal();
     // Move the persisted selector to the current contract. The input and its
     // replay fingerprint change in one statement, preserving paid recovery.
@@ -755,7 +764,7 @@ export class MediaOperationOwner {
         .toArray().length === 0
     )
       this.ctx.storage.sql.exec(
-        "ALTER TABLE hub_media_operation ADD COLUMN local_refusal TEXT",
+        mediaOperationOwnerSchema.alterHubMediaOperation,
       );
   }
 
@@ -849,6 +858,10 @@ export class MediaOperationOwner {
       owner: record.owner,
       state: record.state,
       providerDispatched: record.providerDispatched,
+      delivery:
+        record.state === "generating" && this.delivered.read() !== null
+          ? "bringing-home"
+          : undefined,
       spentFailure,
       providerFailure,
       localRefusal: record.localRefusal,
@@ -1071,9 +1084,11 @@ export class MediaOperationOwner {
         this.retainsInFlight === 0 &&
         this.lateDeletes.size === 0 &&
         (await this.ctx.storage.getAlarm()) === null &&
-        (await this.env.APP_ARTIFACTS.head(this.erasureOutputKey())) === null &&
-        (await this.env.APP_ARTIFACTS.head(
-          publicCopyKey(this.erasureOutputKey()),
+        (await this.readArtifact(() =>
+          this.env.APP_ARTIFACTS.head(this.erasureOutputKey()),
+        )) === null &&
+        (await this.readArtifact(() =>
+          this.env.APP_ARTIFACTS.head(publicCopyKey(this.erasureOutputKey())),
         )) === null,
     };
   }
@@ -1104,7 +1119,15 @@ export class MediaOperationOwner {
     }
   }
 
+  private readArtifact<T>(
+    read: () => Promise<T>,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    return answerWithin({ service: "Media storage", ms: 30_000, signal }, read);
+  }
+
   private async retainedOutput(record: OperationRecord) {
+    if (record.state === "interrupted") return null;
     if (record.output !== null)
       return {
         key: record.output.key,
@@ -1114,9 +1137,10 @@ export class MediaOperationOwner {
       };
     // A crash after the R2 write and before its record leaves exact bytes
     // nothing points to; find them by the key this operation owns.
-    const head = await this.env.APP_ARTIFACTS.head(
-      `media-output/v1/${record.operationId}`,
+    const head = await this.readArtifact(() =>
+      this.env.APP_ARTIFACTS.head(`media-output/v1/${record.operationId}`),
     );
+    if (this.erased || this.readRecord()?.state === "interrupted") return null;
     if (head === null) return null;
     return {
       key: head.key,
@@ -1188,7 +1212,7 @@ export class MediaOperationOwner {
     return { kind: "retained", operation: this.project(record) };
   }
 
-  /** List what this operation retains: its destination path and exact provider output. Null once erased. */
+  /** List retained metadata; terminal failure never exposes output. Null once erased. */
   public async retained(
     namespace: string,
     requestId: string,
@@ -1198,6 +1222,7 @@ export class MediaOperationOwner {
     this.assertScope(namespace, requestId, record);
     if (record === null) return null;
     const output = await this.retainedOutput(record);
+    if (this.erased) return null;
     return Object.freeze({
       requestId: record.requestId,
       state: record.state,
@@ -1232,7 +1257,7 @@ export class MediaOperationOwner {
   /**
    * Read back the exact retained provider bytes, before any provenance, so a
    * host can re-save a result whose destination write was lost. Null when
-   * erased or nothing was retained.
+   * erased, terminally failed or nothing was retained.
    */
   public async readRetained(
     namespace: string,
@@ -1241,15 +1266,20 @@ export class MediaOperationOwner {
     const record = this.readRecord();
     if (record !== null && record.namespace !== namespace) return null;
     this.assertScope(namespace, requestId, record);
-    if (record === null) return null;
+    if (record === null || record.state === "interrupted") return null;
     const output = await this.retainedOutput(record);
     if (output === null) return null;
-    const object = await this.env.APP_ARTIFACTS.get(output.key);
+    const object = await this.readArtifact(() =>
+      this.env.APP_ARTIFACTS.get(output.key),
+    );
     if (object?.version !== output.version || object.size !== output.bytes)
       throw new MediaOperationError("partial_init");
-    const bytes = new Uint8Array(await object.arrayBuffer());
+    const bytes = new Uint8Array(
+      await this.readArtifact(() => object.arrayBuffer()),
+    );
     // Erasure may have begun while the object was read.
     if (this.erased) throw new MediaOperationError("not_found");
+    if (this.readRecord()?.state === "interrupted") return null;
     return { bytes, format: output.format };
   }
 
@@ -1427,14 +1457,20 @@ export class MediaOperationOwner {
   /** Claim a safe dispatch or save lease, recovering retained output without redispatching inference. */
   public async claim(): Promise<MediaOperationDecision> {
     const observed = this.requireRecord();
+    // Polling never owns receiver attempts or turns a recoverable pickup into
+    // generation failure/zero settlement, even after the old media lease expires.
+    if (observed.state === "generating" && this.delivered.read() !== null)
+      return { kind: "pending", operation: this.project(observed) };
     // R2 may have committed the exact output before SQL recorded its receipt.
     // Inspect it only after generation's lease expires; never redispatch generation.
     const retained =
       observed.state === "generating" &&
       observed.leaseExpiresAt !== null &&
       observed.leaseExpiresAt <= Date.now()
-        ? await this.env.APP_ARTIFACTS.head(
-            `media-output/v1/${observed.operationId}`,
+        ? await this.readArtifact(() =>
+            this.env.APP_ARTIFACTS.head(
+              `media-output/v1/${observed.operationId}`,
+            ),
           )
         : undefined;
     return this.ctx.storage.transactionSync(() => {
@@ -1642,7 +1678,7 @@ export class MediaOperationOwner {
       if (current.state !== "generating" || current.leaseId !== leaseId)
         throw new MediaOperationError("lease_lost");
       this.ctx.storage.sql.exec(
-        "CREATE TABLE IF NOT EXISTS hub_media_prepared (singleton INTEGER PRIMARY KEY CHECK(singleton=1), settings TEXT NOT NULL) STRICT",
+        mediaOperationOwnerSchema.createHubMediaPrepared,
       );
       this.ctx.storage.sql.exec(
         "INSERT OR REPLACE INTO hub_media_prepared (singleton,settings) VALUES (1,?)",
@@ -1660,7 +1696,7 @@ export class MediaOperationOwner {
   }
 
   /** Local background obligation; terminal operations never retain a native wake. */
-  public nextBackgroundWake(): number | null {
+  public async nextBackgroundWake(): Promise<number | null> {
     if (this.erased) return null;
     this.ensureSchema();
     const raw = this.ctx.storage.sql
@@ -1671,6 +1707,7 @@ export class MediaOperationOwner {
     if (!parsed.success)
       throw new MediaOperationError("partial_init", { cause: parsed.error });
     const row = parsed.data;
+    if (this.delivered.read() !== null) return this.delivered.due();
     return row.state === "generating" &&
       row.background === 1 &&
       row.lease_id !== null
@@ -1692,6 +1729,10 @@ export class MediaOperationOwner {
     if (!parsed.success)
       throw new MediaOperationError("partial_init", { cause: parsed.error });
     const row = parsed.data;
+    if (this.delivered.read() !== null) {
+      await this.delivered.tick();
+      return;
+    }
     if (row.state !== "generating" || row.background !== 1) return;
     const record = this.decode(row);
     if ("assembly" in record.input)
@@ -1720,30 +1761,31 @@ export class MediaOperationOwner {
       return;
     }
     const provider = this.mediaProvider();
-    let output: Readonly<{
-      bytes: Uint8Array;
-      format: string;
-    }>;
+    let output: Awaited<ReturnType<MediaProvider>>;
     try {
       if (provider === undefined) throw new Error("Media host has no provider");
       const references = await Promise.all(
         (record.input.references ?? []).map(async (_reference, index) => {
-          const object = await this.env.APP_ARTIFACTS.get(
-            referenceKey(record.operationId, index),
+          const object = await this.readArtifact(() =>
+            this.env.APP_ARTIFACTS.get(referenceKey(record.operationId, index)),
           );
           if (object === null)
             throw new Error("Media reference is unavailable");
           const metadata = referenceMetadataSchema.parse(object.customMetadata);
           return {
             ...metadata,
-            bytes: new Uint8Array(await object.arrayBuffer()),
+            bytes: new Uint8Array(
+              await this.readArtifact(() => object.arrayBuffer()),
+            ),
           };
         }),
       );
       const audioReferences = await Promise.all(
         (record.input.audioReferences ?? []).map(async (_reference, index) => {
-          const object = await this.env.APP_ARTIFACTS.get(
-            audioReferenceKey(record.operationId, index),
+          const object = await this.readArtifact(() =>
+            this.env.APP_ARTIFACTS.get(
+              audioReferenceKey(record.operationId, index),
+            ),
           );
           if (object === null)
             throw new Error("Media audio reference is unavailable");
@@ -1752,7 +1794,9 @@ export class MediaOperationOwner {
           );
           return {
             ...metadata,
-            bytes: new Uint8Array(await object.arrayBuffer()),
+            bytes: new Uint8Array(
+              await this.readArtifact(() => object.arrayBuffer()),
+            ),
           };
         }),
       );
@@ -1769,6 +1813,8 @@ export class MediaOperationOwner {
         this.decodeJson(prepared.settings, mediaGenerationSettingsSchema),
         this.catalogue(),
       );
+      if (getMediaModel(settings.model, this.catalogue())?.kind === "video")
+        await this.delivered.prepare();
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const timedOut = new Promise<never>((_resolve, reject) => {
@@ -1818,6 +1864,7 @@ export class MediaOperationOwner {
             (cause.stage === "provider" || cause.stage === "normalization")
             ? {
                 stage: cause.stage,
+                outputCode: cause.outputCode,
                 safetyRefused: cause instanceof MediaSafetyFilterRefusal,
                 inputRefused: cause.inputRefused,
                 provider: cause.provider,
@@ -1828,6 +1875,13 @@ export class MediaOperationOwner {
         reportCatchFailure("media-operation-interrupt", cause);
         /* A recovery claim already ended this lease. */
       }
+      return;
+    }
+    if ("url" in output) {
+      const current = this.requireRecord();
+      if (current.state !== "generating" || current.leaseId !== leaseId) return;
+      this.delivered.keep(deliveredVideoSchema.parse(output));
+      await this.delivered.tick();
       return;
     }
     try {
@@ -1867,6 +1921,131 @@ export class MediaOperationOwner {
       "UPDATE hub_media_operation SET lease_id=NULL, lease_expires_at=NULL WHERE singleton=1 AND state='writing' AND lease_id=?",
       leaseId,
     );
+  }
+
+  /** One Watchdog-reserved pickup; this path has no generation capability. */
+  private async finishDelivered(
+    signal: AbortSignal,
+  ): Promise<WatchdogExecutionDecision> {
+    const record = this.requireRecord();
+    if (
+      record.state === "writing" ||
+      record.state === "charging" ||
+      record.state === "succeeded"
+    )
+      return { kind: "completed" };
+    if (record.state !== "generating") return { kind: "cancelled" };
+    const leaseId = ids.lease.generate();
+    this.ctx.storage.transactionSync(() => {
+      this.update({
+        expectedState: "generating",
+        expectedLeaseId: record.leaseId,
+        allowExpired: true,
+        state: "generating",
+        leaseId,
+        leaseExpiresAt: Date.now() + this.backgroundLeaseMs,
+        estimatedCostMilliunits: record.estimatedCostMilliunits,
+        image: null,
+        output: null,
+        writeReceipt: null,
+        result: null,
+      });
+    });
+    let step: "download" | "store" = "store";
+    try {
+      const result = this.delivered.read();
+      if (result === null) return { kind: "cancelled" };
+      const record = this.requireRecord();
+      const key = "media-output/v1/" + record.operationId;
+      const kept = await this.readArtifact(
+        () => this.env.APP_ARTIFACTS.head(key),
+        signal,
+      );
+      signal.throwIfAborted();
+      if (kept !== null) {
+        if (
+          retainedFormatSchema.parse(kept.httpMetadata?.contentType) !== "mp4"
+        )
+          throw new MediaExecutionError("normalization", {
+            outputCode: "VIDEO_RESULT_TYPE",
+          });
+        this.retentionStep = "commit";
+        this.transition(leaseId, "generating", "writing", {
+          estimatedCostMilliunits: record.estimatedCostMilliunits,
+          image: { bytes: kept.size, format: "mp4" },
+          output: {
+            key,
+            version: kept.version,
+            bytes: kept.size,
+            format: "mp4",
+          },
+          writeReceipt: null,
+          result: null,
+        });
+      } else {
+        if (Date.now() >= result.receivedAt + deliveredVideoPolicyMs)
+          return { kind: "failed", reason: "VIDEO_RESULT_POLICY_LIMIT" };
+        step = "download";
+        const bytes = await downloadDeliveredVideo(
+          result,
+          undefined,
+          signal,
+          result.receivedAt + deliveredVideoPolicyMs,
+        );
+        signal.throwIfAborted();
+        step = "store";
+        await this.retainGenerated(
+          leaseId,
+          bytes,
+          result.format,
+          undefined,
+          signal,
+        );
+      }
+      signal.throwIfAborted();
+      this.ctx.storage.sql.exec(
+        "UPDATE hub_media_operation SET lease_id=NULL,lease_expires_at=NULL WHERE singleton=1 AND state='writing' AND lease_id=?",
+        leaseId,
+      );
+      await Promise.all(
+        referenceKeys(this.requireRecord()).map((key) =>
+          this.env.APP_ARTIFACTS.delete(key),
+        ),
+      ).catch((cause: unknown) => {
+        reportCatchFailure("media-reference-cleanup", cause);
+      });
+      return { kind: "completed" };
+    } catch (cause) {
+      if (signal.aborted || this.erased) return { kind: "cancelled" };
+      const current = this.requireRecord();
+      if (current.state !== "generating" || current.leaseId !== leaseId)
+        return { kind: "cancelled" };
+      const error =
+        cause instanceof MediaExecutionError
+          ? cause
+          : new MediaExecutionError("normalization", {
+              cause,
+              outputCode:
+                step === "download"
+                  ? "VIDEO_RESULT_DOWNLOAD"
+                  : this.retentionStep === "commit"
+                    ? "VIDEO_RESULT_COMMIT"
+                    : "VIDEO_RESULT_STORE",
+            });
+      reportCatchFailure("media-delivered-video", error, {
+        step: error.outputCode ?? "VIDEO_RESULT_DOWNLOAD",
+      });
+      const code = error.outputCode ?? "VIDEO_RESULT_DOWNLOAD";
+      const delivered = this.delivered.read();
+      if (
+        delivered !== null &&
+        Date.now() >= delivered.receivedAt + deliveredVideoPolicyMs
+      )
+        return { kind: "failed", reason: "VIDEO_RESULT_POLICY_LIMIT" };
+      if (code === "VIDEO_RESULT_ADDRESS_UNAVAILABLE")
+        return this.delivered.unavailable();
+      return { kind: "retry" };
+    }
   }
 
   /** An aborted in-flight provider call is terminal for this request ID. */
@@ -1928,6 +2107,17 @@ export class MediaOperationOwner {
     formatInput: string,
     assembly?: MediaAssemblyMetadata,
   ): Promise<MediaRetentionResult> {
+    return this.retainGenerated(leaseId, bytes, formatInput, assembly);
+  }
+
+  private async retainGenerated(
+    leaseId: string,
+    bytes: Uint8Array,
+    formatInput: string,
+    assembly?: MediaAssemblyMetadata,
+    signal?: AbortSignal,
+  ): Promise<MediaRetentionResult> {
+    signal?.throwIfAborted();
     this.retentionStep = "validate";
     const generated: MediaImage = {
       bytes: bytes.byteLength,
@@ -1997,15 +2187,31 @@ export class MediaOperationOwner {
         httpMetadata: { contentType: outputMime(image.data.format) },
       }),
     );
+    if (
+      signal?.aborted &&
+      stored !== null &&
+      this.readRecord()?.state === "interrupted"
+    )
+      await this.env.APP_ARTIFACTS.delete(key);
+    signal?.throwIfAborted();
     this.retentionStep = "commit";
-    if (stored === null) throw new MediaOperationError("conflict");
+    const retained =
+      stored ??
+      (this.delivered.read() === null
+        ? null
+        : await this.readArtifact(
+            () => this.env.APP_ARTIFACTS.head(key),
+            signal,
+          ));
+    signal?.throwIfAborted();
+    if (retained === null) throw new MediaOperationError("conflict");
     try {
       return this.transition(leaseId, "generating", "writing", {
         estimatedCostMilliunits: record.estimatedCostMilliunits,
         image: image.data,
         output: {
           key,
-          version: stored.version,
+          version: retained.version,
           bytes: image.data.bytes,
           format: image.data.format,
         },
@@ -2014,9 +2220,10 @@ export class MediaOperationOwner {
       });
     } catch (cause) {
       // The object is stored but no state points at it: remove the orphan.
-      await this.env.APP_ARTIFACTS.delete(key).catch((failed: unknown) => {
-        reportCatchFailure("media-output-orphan-delete", failed);
-      });
+      if (this.delivered.read() === null)
+        await this.env.APP_ARTIFACTS.delete(key).catch((failed: unknown) => {
+          reportCatchFailure("media-output-orphan-delete", failed);
+        });
       throw cause;
     }
   }
@@ -2030,13 +2237,16 @@ export class MediaOperationOwner {
       record.output === null
     )
       throw new MediaOperationError("lease_lost");
-    const object = await this.env.APP_ARTIFACTS.get(record.output.key);
+    const key = record.output.key;
+    const object = await this.readArtifact(() =>
+      this.env.APP_ARTIFACTS.get(key),
+    );
     if (
       object?.version !== record.output.version ||
       object.size !== record.output.bytes
     )
       throw new MediaOperationError("partial_init");
-    return new Uint8Array(await object.arrayBuffer());
+    return new Uint8Array(await this.readArtifact(() => object.arrayBuffer()));
   }
 
   /** A fixed-path exact-byte save is safe to retry without repeating generation. */

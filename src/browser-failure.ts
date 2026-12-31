@@ -1,5 +1,8 @@
 import * as z from "zod";
-import { mediaFailureStageSchema } from "./execution-error.js";
+import {
+  mediaFailureStageSchema,
+  mediaOutputFailureCodeSchema,
+} from "./execution-error.js";
 import { Option, Schema } from "effect";
 import { reportCatchFailure } from "./failure.js";
 import { mediaProviderDiagnosticWireSchema } from "@fungi.computer/agar/errors";
@@ -44,6 +47,8 @@ export const mediaFailureSchema = z.strictObject({
     /** The model's safety filter refused generation. */
     SAFETY_FILTER_REFUSED: "SAFETY_FILTER_REFUSED",
   }),
+  /** Closed post-delivery failure step. */
+  outputCode: mediaOutputFailureCodeSchema.optional(),
   /** Whether repeating this exact attempt may recover. */
   retryable: z.boolean(),
   /** Allowlisted provider facts only; the original cause never crosses HTTP. */

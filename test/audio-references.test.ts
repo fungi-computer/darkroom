@@ -311,6 +311,9 @@ describe("reference audio through the durable background service", () => {
         format,
         audioReferences,
       );
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(new Response(mp4)),
+    );
     const outputs = new Map<string, Uint8Array>();
     const fixture = mediaOperationFixture(":memory:", outputs);
     try {

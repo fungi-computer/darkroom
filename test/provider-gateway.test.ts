@@ -1,3 +1,4 @@
+import { generateAndDownload as generate } from "./fixtures/generate-and-download.fixture.js";
 import { createMediaService } from "../src/server.js";
 import type { MediaProvider } from "../src/index.js";
 import { MediaOperationOwner } from "../src/media-operation-owner.js";
@@ -6,7 +7,6 @@ import { mediaRequestIds } from "@fungi.computer/agar/media-request-id";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   createWorkersAiMediaProvider,
-  generate,
   type MediaAiPort,
 } from "../src/cloudflare/provider.js";
 import {

@@ -1,8 +1,9 @@
+import { generateAndDownload as generate } from "./fixtures/generate-and-download.fixture.js";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { readFile } from "node:fs/promises";
 import * as ts from "typescript";
-import { generate, type MediaAiPort } from "../src/cloudflare/provider.js";
+import { type MediaAiPort } from "../src/cloudflare/provider.js";
 import { validateMediaGenerationSettings } from "../src/index.js";
 import {
   MediaExecutionError,

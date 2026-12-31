@@ -179,14 +179,20 @@ export function runMediaGeneration(
             costMilliunits,
             references,
             audioReferences,
-            run: (runSignal?: AbortSignal) =>
-              host.provider(
+            run: async (runSignal?: AbortSignal) => {
+              const result = await host.provider(
                 dispatchSettings,
                 references,
                 runSignal,
                 request.outputFormat,
                 audioReferences,
-              ),
+              );
+              if (!("bytes" in result))
+                throw new MediaExecutionError("normalization", {
+                  outputCode: "VIDEO_RESULT_ENVELOPE",
+                });
+              return result;
+            },
           };
         },
       },
@@ -204,6 +210,7 @@ export function runMediaGeneration(
         kind: "pending" as const,
         background: true,
         retryAfterSeconds: 5,
+        delivery: "delivery" in outcome ? outcome.delivery : undefined,
       };
     if (outcome.kind === "pending")
       return {

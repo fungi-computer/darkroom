@@ -208,7 +208,7 @@ describe("Team preset voices", () => {
           extraHeaders: { "cf-aig-collect-log-payload": "false" },
         },
       );
-      expect(result.bytes).toEqual(bytes);
+      expect(result).toMatchObject({ bytes });
       expect(result.format).toBe("mp3");
     },
   );

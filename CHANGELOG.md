@@ -1,5 +1,19 @@
 # @fungi.computer/darkroom
 
+## 0.17.12
+
+### Patch Changes
+
+- Changes since 0.17.11:
+
+  - perf(darkroom): isolate unchanged owner SQL statements
+  - fix(media): shrink pickup recovery and bound artifact reads
+  - fix(media): bound pickup and preserve occupied destinations
+  - fix(media): bring completed videos home with Watchdog
+
+- Updated dependencies
+  - @fungi.computer/agar@0.64.0
+
 ## 0.17.11
 
 ### Patch Changes

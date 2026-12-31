@@ -1,3 +1,4 @@
+import { generateAndDownload as generate } from "./fixtures/generate-and-download.fixture.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   validateMediaGenerationSettings,
@@ -14,7 +15,7 @@ import {
   type MediaServiceHost,
 } from "../src/server.js";
 import { mediaOperationFixture } from "./fixtures/media-operation.fixture.js";
-import { generate } from "../src/cloudflare/provider.js";
+
 import {
   gatewayInput,
   estimateGatewayMilliunits,

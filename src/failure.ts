@@ -18,9 +18,14 @@ const errorFacts = z.object({
 function safeFacts(cause: unknown) {
   if (!(cause instanceof Error)) return {};
   if (cause instanceof MediaExecutionError && cause.provider !== undefined)
-    return { provider: cause.providerForLog };
+    return {
+      ...(cause.outputCode !== undefined && { code: cause.outputCode }),
+      provider: cause.providerForLog,
+    };
   const { name, code, cause: inner } = errorFacts.parse(cause);
   return {
+    ...(cause instanceof MediaExecutionError &&
+      cause.outputCode !== undefined && { code: cause.outputCode }),
     ...(name !== undefined && { errorName: name }),
     ...(code !== undefined && { errorCode: code }),
     ...(inner?.name !== undefined && { causeName: inner.name }),

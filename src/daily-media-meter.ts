@@ -1,6 +1,7 @@
 import * as z from "zod";
 import type { MediaMetering } from "./media-operation-contract.js";
 import { MediaBillingRefusal } from "./execution-error.js";
+import { dailyMediaMeterSchema } from "./daily-media-meter-schema.js";
 
 /** The Durable Object storage slice the meter owns tables in. */
 export type DailyMediaMeterStorage = Readonly<{
@@ -60,9 +61,7 @@ export class DailyMediaMeter {
 
   private ensureSchema(): void {
     if (this.ready) return;
-    this.storage.sql.exec(
-      "CREATE TABLE IF NOT EXISTS daily_media_hold (operation_id TEXT PRIMARY KEY, day INTEGER NOT NULL, milliunits INTEGER NOT NULL CHECK(milliunits>=0)) STRICT",
-    );
+    this.storage.sql.exec(dailyMediaMeterSchema.createDailyMediaHold);
     this.ready = true;
   }
 

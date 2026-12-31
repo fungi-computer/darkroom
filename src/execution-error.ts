@@ -36,8 +36,36 @@ export type MediaFailureStage = Exclude<
   "admission" | "settings"
 >;
 
+/** Closed output-step codes; never supplier prose. */
+export const mediaOutputFailureCodeSchema = z.enum({
+  /** The completed result did not carry a usable video location. */
+  VIDEO_RESULT_ENVELOPE: "VIDEO_RESULT_ENVELOPE",
+  /** This pickup could not download the completed result. */
+  VIDEO_RESULT_DOWNLOAD: "VIDEO_RESULT_DOWNLOAD",
+  /** The supplier explicitly reported disappearance twice, with a pause. */
+  VIDEO_RESULT_ADDRESS_UNAVAILABLE: "VIDEO_RESULT_ADDRESS_UNAVAILABLE",
+  /** This pickup exceeded the existing video byte ceiling. */
+  VIDEO_RESULT_TOO_LARGE: "VIDEO_RESULT_TOO_LARGE",
+  /** This pickup did not return recognizable MP4 bytes. */
+  VIDEO_RESULT_TYPE: "VIDEO_RESULT_TYPE",
+  /** This pickup exceeded its bounded transport allowance. */
+  VIDEO_RESULT_TIMEOUT: "VIDEO_RESULT_TIMEOUT",
+  /** This pickup could not retain the downloaded output. */
+  VIDEO_RESULT_STORE: "VIDEO_RESULT_STORE",
+  /** This pickup could not commit the retained output's receipt. */
+  VIDEO_RESULT_COMMIT: "VIDEO_RESULT_COMMIT",
+  /** Fungi's 24-hour pickup allowance ended; not evidence of supplier expiry. */
+  VIDEO_RESULT_POLICY_LIMIT: "VIDEO_RESULT_POLICY_LIMIT",
+});
+/** Which post-delivery operation failed. */
+export type MediaOutputFailureCode = z.output<
+  typeof mediaOutputFailureCodeSchema
+>;
+
 /** Private cause plus an independently decoded, safe provider diagnostic. */
 export type MediaExecutionErrorOptions = ErrorOptions & {
+  /** Closed post-delivery step, independent of provider diagnostic text. */
+  readonly outputCode?: MediaOutputFailureCode | undefined;
   /** Safe provider facts, when the failure came from provider transport. */
   readonly provider?: MediaProviderDiagnostic | undefined;
   /** The gateway rejected this input before generation. */
@@ -63,6 +91,8 @@ export class MediaExecutionError extends Error {
 
   /** Unknown unless the execution owner confirmed zero-unit settlement. */
   readonly customerCharge: "none" | "unknown";
+  /** Closed post-delivery failure step. */
+  readonly outputCode: MediaOutputFailureCode | undefined;
 
   constructor(
     /** Execution stage where the failure occurred. */
@@ -73,6 +103,7 @@ export class MediaExecutionError extends Error {
     this.name = "MediaExecutionError";
     this.inputRefused = options?.inputRefused;
     this.customerCharge = options?.customerCharge ?? "unknown";
+    this.outputCode = options?.outputCode;
     this.provider =
       options?.provider === undefined
         ? undefined

@@ -1,7 +1,10 @@
 import * as Schema from "effect/Schema";
 import { vi } from "vitest";
 import { createNativeSqliteFixture } from "./native-sqlite.fixture.js";
-import type { MediaErasureMarker } from "../../src/media-operation-storage.js";
+import type {
+  MediaErasureMarker,
+  MediaOperationBucket,
+} from "../../src/media-operation-storage.js";
 import {
   MediaOperationOwner,
   type MediaOperationHooks,
@@ -22,16 +25,22 @@ export function mediaOperationFixture(
   const kv = new Map<string, unknown>();
   let alarm: number | null = null;
   const metadata = new Map<string, Record<string, string>>();
+  const contentTypes = new Map<string, string>();
   const bucket = {
     put: (
       key: string,
       value: Uint8Array,
-      options?: { customMetadata?: Record<string, string> },
-    ) => {
+      options?: {
+        customMetadata?: Record<string, string>;
+        httpMetadata?: { contentType: string };
+      },
+    ): ReturnType<MediaOperationBucket["put"]> => {
       if (outputs.has(key)) return Promise.resolve(null);
       const bytes = value.slice();
       outputs.set(key, bytes);
       if (options?.customMetadata) metadata.set(key, options.customMetadata);
+      if (options?.httpMetadata)
+        contentTypes.set(key, options.httpMetadata.contentType);
       return Promise.resolve({
         key,
         version: "version-1",
@@ -47,7 +56,9 @@ export function mediaOperationFixture(
               key,
               version: "version-1",
               size: bytes.byteLength,
-              httpMetadata: { contentType: "image/png" },
+              httpMetadata: {
+                contentType: contentTypes.get(key) ?? "image/png",
+              },
             },
       );
     },
@@ -68,6 +79,7 @@ export function mediaOperationFixture(
     delete: (key: string) => {
       outputs.delete(key);
       metadata.delete(key);
+      contentTypes.delete(key);
       return Promise.resolve();
     },
   };

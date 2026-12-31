@@ -8,6 +8,63 @@
 
 # preview-response
 
+## Classes
+
+### MediaResponseByteLimit
+
+A response exceeded its caller's explicit byte ceiling.
+
+#### Extends
+
+- `Error`
+
+#### Constructors
+
+##### Constructor
+
+```ts
+new MediaResponseByteLimit(message?): MediaResponseByteLimit;
+```
+
+###### Parameters
+
+| Parameter  | Type     |
+| ---------- | -------- |
+| `message?` | `string` |
+
+###### Returns
+
+[`MediaResponseByteLimit`](#mediaresponsebytelimit)
+
+###### Inherited from
+
+```ts
+Error.constructor;
+```
+
+##### Constructor
+
+```ts
+new MediaResponseByteLimit(message?, options?): MediaResponseByteLimit;
+```
+
+###### Parameters
+
+| Parameter  | Type           |
+| ---------- | -------------- |
+| `message?` | `string`       |
+| `options?` | `ErrorOptions` |
+
+###### Returns
+
+[`MediaResponseByteLimit`](#mediaresponsebytelimit)
+
+###### Inherited from
+
+```ts
+Error.constructor;
+```
+
 ## Type Aliases
 
 ### ImageResizeSettings

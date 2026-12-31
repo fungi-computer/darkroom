@@ -73,6 +73,24 @@ readonly customerCharge: "unknown" | "none";
 
 Unknown unless the execution owner confirmed zero-unit settlement.
 
+##### outputCode
+
+```ts
+readonly outputCode:
+  | "VIDEO_RESULT_ENVELOPE"
+  | "VIDEO_RESULT_DOWNLOAD"
+  | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
+  | "VIDEO_RESULT_TOO_LARGE"
+  | "VIDEO_RESULT_TYPE"
+  | "VIDEO_RESULT_TIMEOUT"
+  | "VIDEO_RESULT_STORE"
+  | "VIDEO_RESULT_COMMIT"
+  | "VIDEO_RESULT_POLICY_LIMIT"
+  | undefined;
+```
+
+Closed post-delivery failure step.
+
 ##### stage
 
 ```ts
@@ -166,6 +184,28 @@ Unknown unless the execution owner confirmed zero-unit settlement.
 ###### Inherited from
 
 [`MediaExecutionError`](#mediaexecutionerror).[`customerCharge`](#customercharge)
+
+##### outputCode
+
+```ts
+readonly outputCode:
+  | "VIDEO_RESULT_ENVELOPE"
+  | "VIDEO_RESULT_DOWNLOAD"
+  | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
+  | "VIDEO_RESULT_TOO_LARGE"
+  | "VIDEO_RESULT_TYPE"
+  | "VIDEO_RESULT_TIMEOUT"
+  | "VIDEO_RESULT_STORE"
+  | "VIDEO_RESULT_COMMIT"
+  | "VIDEO_RESULT_POLICY_LIMIT"
+  | undefined;
+```
+
+Closed post-delivery failure step.
+
+###### Inherited from
+
+[`MediaExecutionError`](#mediaexecutionerror).[`outputCode`](#outputcode)
 
 ##### stage
 
@@ -363,6 +403,42 @@ Reference width in pixels.
 
 ---
 
+### DeliveredVideo
+
+```ts
+type DeliveredVideo = z.output<typeof deliveredVideoSchema>;
+```
+
+A finished video location, not permission to generate another one.
+
+---
+
+### MediaProviderResult
+
+```ts
+type MediaProviderResult =
+  | Readonly<{
+      bytes: Uint8Array;
+      format: string;
+    }>
+  | DeliveredVideo;
+```
+
+Images/audio arrive as bytes; video delivery and normalization are separate
+steps.
+
+---
+
+### MediaOutputFailureCode
+
+```ts
+type MediaOutputFailureCode = z.output<typeof mediaOutputFailureCodeSchema>;
+```
+
+Which post-delivery operation failed.
+
+---
+
 ### MediaReference
 
 ```ts
@@ -459,16 +535,11 @@ type MediaProvider = (
   signal?,
   outputFormat?,
   audioReferences?,
-) => Promise<
-  Readonly<{
-    bytes: Uint8Array;
-    format: string;
-  }>
->;
+) => Promise<MediaProviderResult>;
 ```
 
-One Media provider call: validated settings and reference bytes in, output bytes
-out. Hosts may bind it to Workers AI or their own transport.
+One provider call: images/audio as bytes, or a finished video address for the
+durable owner to checkpoint before download. Never generate on recovery.
 
 #### Parameters
 
@@ -482,7 +553,7 @@ out. Hosts may bind it to Workers AI or their own transport.
 
 #### Returns
 
-`Promise`\<`Readonly`\<\{ `bytes`: `Uint8Array`; `format`: `string`; \}\>\>
+`Promise`\<[`MediaProviderResult`](#mediaproviderresult)\>
 
 ---
 
@@ -986,6 +1057,23 @@ Decoded bytes across every clip of one request; base64 adds a third.
 
 ---
 
+### deliveredVideoSchema
+
+```ts
+const deliveredVideoSchema: ZodObject<
+  {
+    url: ZodLazy<ZodURL>;
+    format: ZodLiteral<"mp4">;
+  },
+  $strict
+>;
+```
+
+A completed supplier video, checkpointed before its first download. Never log
+the URL.
+
+---
+
 ### mediaFailureStageSchema
 
 ```ts
@@ -1005,6 +1093,26 @@ const mediaFailureStageSchema: ZodEnum<{
 ```
 
 Public diagnostic labels only; never provider messages or request data.
+
+---
+
+### mediaOutputFailureCodeSchema
+
+```ts
+const mediaOutputFailureCodeSchema: ZodEnum<{
+  VIDEO_RESULT_ENVELOPE: "VIDEO_RESULT_ENVELOPE";
+  VIDEO_RESULT_DOWNLOAD: "VIDEO_RESULT_DOWNLOAD";
+  VIDEO_RESULT_ADDRESS_UNAVAILABLE: "VIDEO_RESULT_ADDRESS_UNAVAILABLE";
+  VIDEO_RESULT_TOO_LARGE: "VIDEO_RESULT_TOO_LARGE";
+  VIDEO_RESULT_TYPE: "VIDEO_RESULT_TYPE";
+  VIDEO_RESULT_TIMEOUT: "VIDEO_RESULT_TIMEOUT";
+  VIDEO_RESULT_STORE: "VIDEO_RESULT_STORE";
+  VIDEO_RESULT_COMMIT: "VIDEO_RESULT_COMMIT";
+  VIDEO_RESULT_POLICY_LIMIT: "VIDEO_RESULT_POLICY_LIMIT";
+}>;
+```
+
+Closed output-step codes; never supplier prose.
 
 ---
 

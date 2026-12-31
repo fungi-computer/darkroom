@@ -207,6 +207,8 @@ export const mediaPendingSchema = /* @__PURE__ */ z.lazy(() =>
     status: z.literal("pending"),
     /** Host-supplied delay before polling the same attempt again. */
     retryAfterSeconds: z.number().int().positive(),
+    /** A checkpointed supplier result is being fetched, not generated again. */
+    delivery: z.literal("bringing-home").optional(),
   }),
 );
 /** Parsing and model refusal stay shared; authorization remains host-owned. */

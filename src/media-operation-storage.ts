@@ -15,7 +15,7 @@ export type MediaOperationStorage = {
     /** Execute a native SQL statement with positional bindings. */
     exec(
       query: string,
-      ...bindings: (string | number | null)[]
+      ...bindings: (string | number | ArrayBuffer | null)[]
     ): {
       /** Read the native SQL rows as objects for boundary decoding. */
       toArray(): readonly object[];

@@ -42,6 +42,9 @@ export type ImageResizer = (
   signal?: AbortSignal,
 ) => Promise<FittedReferenceImage>;
 
+/** A response exceeded its caller's explicit byte ceiling. */
+export class MediaResponseByteLimit extends Error {}
+
 /** Read a successful provider response within an explicit byte bound, closing its reader. */
 export const readResponseBytes = async (
   response: Response,
@@ -57,7 +60,9 @@ export const readResponseBytes = async (
       await response.body?.cancel().catch((cause: unknown) => {
         reportCatchFailure("provider-response-reader-cancel", cause);
       });
-      throw new Error("provider response exceeds the byte bound");
+      throw new MediaResponseByteLimit(
+        "provider response exceeds the byte bound",
+      );
     }
   }
   if (response.body === null) throw new Error("provider response had no body");
@@ -77,7 +82,9 @@ export const readResponseBytes = async (
       signal?.throwIfAborted();
       total += item.value.byteLength;
       if (total > maximumBytes)
-        throw new Error("provider response exceeds the byte bound");
+        throw new MediaResponseByteLimit(
+          "provider response exceeds the byte bound",
+        );
       chunks.push(item.value);
       item = await reader.read();
     }

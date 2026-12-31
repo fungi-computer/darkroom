@@ -33,6 +33,8 @@ import {
 } from "./model-catalog.js";
 
 export {
+  mediaOutputFailureCodeSchema,
+  type MediaOutputFailureCode,
   mediaFailureStageSchema,
   MediaExecutionError,
   MediaSafetyFilterRefusal,
@@ -162,9 +164,16 @@ export type MediaGenerationSettings = Readonly<{
   audioReferences?: readonly MediaReference[];
 }>;
 
+export {
+  deliveredVideoSchema,
+  type DeliveredVideo,
+  type MediaProviderResult,
+} from "./delivered-video.js";
+import type { MediaProviderResult } from "./delivered-video.js";
+
 /**
- * One Media provider call: validated settings and reference bytes in, output
- * bytes out. Hosts may bind it to Workers AI or their own transport.
+ * One provider call: images/audio as bytes, or a finished video address for
+ * the durable owner to checkpoint before download. Never generate on recovery.
  */
 export type MediaProvider = (
   settings: MediaGenerationSettings,
@@ -172,14 +181,7 @@ export type MediaProvider = (
   signal?: AbortSignal,
   outputFormat?: "png" | "jpeg" | "webp",
   audioReferences?: readonly MediaAudioReferenceBytes[],
-) => Promise<
-  Readonly<{
-    /** Generated output bytes. */
-    bytes: Uint8Array;
-    /** Actual output encoding. */
-    format: string;
-  }>
->;
+) => Promise<MediaProviderResult>;
 
 /** A decoded reference image, fitted for the selected model. */
 export type FittedReferenceImage = Omit<MediaReferenceBytes, "filename">;

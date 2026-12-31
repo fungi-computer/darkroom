@@ -1,3 +1,4 @@
+import { generateAndDownload as generate } from "./fixtures/generate-and-download.fixture.js";
 import { describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 import {
@@ -10,7 +11,6 @@ import {
   gatewayInput,
   mediaUnits,
 } from "../src/gateway-models.js";
-import { generate } from "../src/cloudflare/provider.js";
 
 const png = Uint8Array.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48,

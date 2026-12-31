@@ -116,8 +116,8 @@ export class MediaOperationDO
       recover: () => this.recoverBackgroundOutcome(),
       sources: [
         {
-          next: () => {
-            const due = this.owner.nextBackgroundWake();
+          next: async () => {
+            const due = await this.owner.nextBackgroundWake();
             return due === null ? null : { owner: "media-operation", due };
           },
           drain: () => this.owner.alarm(),

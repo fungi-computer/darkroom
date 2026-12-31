@@ -72,6 +72,17 @@ const mediaFailureSchema: ZodObject<{
      MEDIA_PROVIDER_FAILURE_UNCHARGED: "MEDIA_PROVIDER_FAILURE_UNCHARGED";
      SAFETY_FILTER_REFUSED: "SAFETY_FILTER_REFUSED";
   }>;
+  outputCode: ZodOptional<ZodEnum<{
+     VIDEO_RESULT_ENVELOPE: "VIDEO_RESULT_ENVELOPE";
+     VIDEO_RESULT_DOWNLOAD: "VIDEO_RESULT_DOWNLOAD";
+     VIDEO_RESULT_ADDRESS_UNAVAILABLE: "VIDEO_RESULT_ADDRESS_UNAVAILABLE";
+     VIDEO_RESULT_TOO_LARGE: "VIDEO_RESULT_TOO_LARGE";
+     VIDEO_RESULT_TYPE: "VIDEO_RESULT_TYPE";
+     VIDEO_RESULT_TIMEOUT: "VIDEO_RESULT_TIMEOUT";
+     VIDEO_RESULT_STORE: "VIDEO_RESULT_STORE";
+     VIDEO_RESULT_COMMIT: "VIDEO_RESULT_COMMIT";
+     VIDEO_RESULT_POLICY_LIMIT: "VIDEO_RESULT_POLICY_LIMIT";
+  }>>;
   retryable: ZodBoolean;
   provider: ZodOptional<ZodType<MediaProviderDiagnostic, unknown, $ZodTypeInternals<MediaProviderDiagnostic, unknown>>>;
   reason: ZodOptional<ZodType<
@@ -83,9 +94,9 @@ const mediaFailureSchema: ZodObject<{
      | "daily_limit_reached"
      | "refused"
      | "capacity"
+     | "cancelled"
      | "conflict"
      | "not_found"
-     | "cancelled"
      | "command_access"
      | "authority_error"
      | "exec_isolation_required"
@@ -192,9 +203,9 @@ const mediaFailureSchema: ZodObject<{
      | "daily_limit_reached"
      | "refused"
      | "capacity"
+     | "cancelled"
      | "conflict"
      | "not_found"
-     | "cancelled"
      | "command_access"
      | "authority_error"
      | "exec_isolation_required"
@@ -331,6 +342,16 @@ function readMediaFailure(
     | "MEDIA_PROVIDER_FAILURE"
     | "MEDIA_PROVIDER_FAILURE_UNCHARGED"
     | "SAFETY_FILTER_REFUSED";
+  outputCode?:
+    | "VIDEO_RESULT_ENVELOPE"
+    | "VIDEO_RESULT_DOWNLOAD"
+    | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
+    | "VIDEO_RESULT_TOO_LARGE"
+    | "VIDEO_RESULT_TYPE"
+    | "VIDEO_RESULT_TIMEOUT"
+    | "VIDEO_RESULT_STORE"
+    | "VIDEO_RESULT_COMMIT"
+    | "VIDEO_RESULT_POLICY_LIMIT";
   retryable: boolean;
   provider?: MediaProviderDiagnostic;
   reason?:
@@ -342,9 +363,9 @@ function readMediaFailure(
     | "daily_limit_reached"
     | "refused"
     | "capacity"
+    | "cancelled"
     | "conflict"
     | "not_found"
-    | "cancelled"
     | "command_access"
     | "authority_error"
     | "exec_isolation_required"
@@ -465,10 +486,14 @@ Read and decode one Media host failure at the browser HTTP boundary.
 `"INVALID_ARGUMENT"` \| `"HOST_FAILURE"` \| `"CAPABILITY_DENIED"` \|
 `"DAILY_LIMIT_REACHED"` \| `"INSUFFICIENT_CREDIT"` \| `"MEDIA_PROVIDER_FAILURE"`
 \| `"MEDIA_PROVIDER_FAILURE_UNCHARGED"` \| `"SAFETY_FILTER_REFUSED"`;
-`retryable`: `boolean`; `provider?`: `MediaProviderDiagnostic`; `reason?`: \|
-`"unknown"` \| `"unavailable"` \| `"suspended"` \| `"timeout"` \| `"denied"` \|
-`"daily_limit_reached"` \| `"refused"` \| `"capacity"` \| `"conflict"` \|
-`"not_found"` \| `"cancelled"` \| `"command_access"` \| `"authority_error"` \|
+`outputCode?`: \| `"VIDEO_RESULT_ENVELOPE"` \| `"VIDEO_RESULT_DOWNLOAD"` \|
+`"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \| `"VIDEO_RESULT_TOO_LARGE"` \|
+`"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"` \| `"VIDEO_RESULT_STORE"` \|
+`"VIDEO_RESULT_COMMIT"` \| `"VIDEO_RESULT_POLICY_LIMIT"`; `retryable`:
+`boolean`; `provider?`: `MediaProviderDiagnostic`; `reason?`: \| `"unknown"` \|
+`"unavailable"` \| `"suspended"` \| `"timeout"` \| `"denied"` \|
+`"daily_limit_reached"` \| `"refused"` \| `"capacity"` \| `"cancelled"` \|
+`"conflict"` \| `"not_found"` \| `"command_access"` \| `"authority_error"` \|
 `"exec_isolation_required"` \| `"execution_not_admitted"` \|
 `"artifact_unavailable"` \| `"disabled"` \| `"timed_out"` \|
 `"permission_changed"` \| `"read_only"` \| `"binding_reply_invalid"` \|

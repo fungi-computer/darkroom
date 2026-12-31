@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { generate, type MediaAiPort } from "../src/cloudflare/provider.js";
 import type { MediaProvider } from "../src/index.js";
 import { createMediaService, type MediaServiceHost } from "../src/server.js";
@@ -74,6 +74,7 @@ describe("background video diagnostic contract", () => {
         downloads++;
         return Promise.resolve(new Response(marker, { status: 503 }));
       };
+      vi.spyOn(globalThis, "fetch").mockImplementation(fetchResult);
       const provider: MediaProvider = (selection, references, signal, format) =>
         generate(
           ai,
@@ -135,6 +136,22 @@ describe("background video diagnostic contract", () => {
           () => provider,
         );
         const response = await service.request("/generate", request);
+        if (failureKind === "download") {
+          expect(response.status).toBe(202);
+          expect(await response.json()).toMatchObject({
+            status: "pending",
+            delivery: "bringing-home",
+          });
+          expect(owner.read()).toMatchObject({
+            state: "generating",
+            providerFailure: null,
+          });
+          await owner.alarm();
+          expect(dispatches).toBe(1);
+          expect(downloads).toBe(1);
+          expect(writes).toBe(0);
+          return;
+        }
         const status = failureKind === "safety" ? 400 : 503;
         expect(response.status).toBe(status);
         const replay = await service.request("/generate", request);
@@ -157,7 +174,7 @@ describe("background video diagnostic contract", () => {
         if (failureKind === "safety")
           expect(browserFailure?.reason).toBe("media_refused_maybe_charged");
         if (failureKind === "download")
-          expect(browserFailure?.reason).toBe("media_output_unusable");
+          expect(browserFailure?.outputCode).toBe("VIDEO_RESULT_DOWNLOAD");
         if (gatewayMissing) {
           expect(browserFailure?.error).toBe(
             failureKind === "gateway-oyster"
@@ -191,7 +208,7 @@ describe("background video diagnostic contract", () => {
               : failureKind === "download"
                 ? "HOST_FAILURE"
                 : "MEDIA_PROVIDER_FAILURE",
-          retryable: false,
+          retryable: failureKind === "download",
         });
         expect(broker).toHaveProperty("provider", diagnostic);
         if (gatewayMissing)

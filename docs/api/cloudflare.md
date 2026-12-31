@@ -188,19 +188,29 @@ read(...input):
   requestId: string;
   namespace: string;
   owner: string;
-  state:   | "admitted"
+  state:   | "interrupted"
+     | "admitted"
      | "estimating"
      | "generating"
      | "writing"
      | "charging"
      | "written"
-     | "succeeded"
-     | "interrupted";
+     | "succeeded";
   providerDispatched: boolean;
+  delivery?: "bringing-home";
   spentFailure: "output_format_mismatch" | null;
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
+     outputCode?:   | "VIDEO_RESULT_ENVELOPE"
+        | "VIDEO_RESULT_DOWNLOAD"
+        | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
+        | "VIDEO_RESULT_TOO_LARGE"
+        | "VIDEO_RESULT_TYPE"
+        | "VIDEO_RESULT_TIMEOUT"
+        | "VIDEO_RESULT_STORE"
+        | "VIDEO_RESULT_COMMIT"
+        | "VIDEO_RESULT_POLICY_LIMIT";
      inputRefused?: true;
      provider?: MediaProviderDiagnostic;
    }>
@@ -255,21 +265,26 @@ erasure.
 ###### Returns
 
 \| `Readonly`\<\{ `operationId`: `string`; `requestId`: `string`; `namespace`:
-`string`; `owner`: `string`; `state`: \| `"admitted"` \| `"estimating"` \|
-`"generating"` \| `"writing"` \| `"charging"` \| `"written"` \| `"succeeded"` \|
-`"interrupted"`; `providerDispatched`: `boolean`; `spentFailure`:
-`"output_format_mismatch"` \| `null`; `providerFailure`: \| `Readonly`\<\{
-`stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`;
-`inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`;
-`localRefusal`: `string` \| `null`; `estimatedCostMilliunits`: `number` \|
-`null`; `image`: \| \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{
+`string`; `owner`: `string`; `state`: \| `"interrupted"` \| `"admitted"` \|
+`"estimating"` \| `"generating"` \| `"writing"` \| `"charging"` \| `"written"`
+\| `"succeeded"`; `providerDispatched`: `boolean`; `delivery?`:
+`"bringing-home"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
+`providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
+`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_RESULT_ENVELOPE"` \|
+`"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \|
+`"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"`
+\| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \|
+`"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`: `true`; `provider?`:
+`MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string` \| `null`;
+`estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`: `number`;
+`format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{
 `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
-`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
-`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \}
-\| `null`; `result`: \| \{ `generationId`: `string`; `bytes`: `number`;
-`format`: `string`; `costMilliunits`: `number`; \} \| `null`; `createdAt`:
-`number`; `updatedAt`: `number`; \}\> \| `null`
+`kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
+`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
+`generationId`: `string`; `bytes`: `number`; `format`: `string`;
+`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
+`number`; \}\> \| `null`
 
 ##### readShare()
 
@@ -433,14 +448,14 @@ Stop authority and the unsent fence are decided by the operation's own facts.
 retained(...input): Promise<
   | Readonly<{
   requestId: string;
-  state:   | "admitted"
+  state:   | "interrupted"
+     | "admitted"
      | "estimating"
      | "generating"
      | "writing"
      | "charging"
      | "written"
-     | "succeeded"
-     | "interrupted";
+     | "succeeded";
   destinationPath: string;
   computerId: string;
   owner: string;
@@ -482,8 +497,7 @@ retained(...input): Promise<
 | null>;
 ```
 
-List what this operation retains: its destination path and exact provider
-output. Null once erased.
+List retained metadata; terminal failure never exposes output. Null once erased.
 
 ###### Parameters
 
@@ -493,13 +507,13 @@ output. Null once erased.
 
 ###### Returns
 
-`Promise`\< \| `Readonly`\<\{ `requestId`: `string`; `state`: \| `"admitted"` \|
-`"estimating"` \| `"generating"` \| `"writing"` \| `"charging"` \| `"written"`
-\| `"succeeded"` \| `"interrupted"`; `destinationPath`: `string`; `computerId`:
-`string`; `owner`: `string`; `generation`: \| `Readonly`\<\{ `model`: `string`;
-`prompt`: `string`; `width?`: `number`; `height?`: `number`; `durationSeconds?`:
-`number`; `voice?`: `string`; \}\> \| `null`; `assembly`: \| \{
-`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`Promise`\< \| `Readonly`\<\{ `requestId`: `string`; `state`: \| `"interrupted"`
+\| `"admitted"` \| `"estimating"` \| `"generating"` \| `"writing"` \|
+`"charging"` \| `"written"` \| `"succeeded"`; `destinationPath`: `string`;
+`computerId`: `string`; `owner`: `string`; `generation`: \| `Readonly`\<\{
+`model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`;
+`durationSeconds?`: `number`; `voice?`: `string`; \}\> \| `null`; `assembly`: \|
+\{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
 `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
 `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
 `string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \} \|
@@ -518,8 +532,8 @@ readRetained(...input): Promise<
 ```
 
 Read back the exact retained provider bytes, before any provenance, so a host
-can re-save a result whose destination write was lost. Null when erased or
-nothing was retained.
+can re-save a result whose destination write was lost. Null when erased,
+terminally failed or nothing was retained.
 
 ###### Parameters
 
@@ -557,13 +571,13 @@ Read back empty SQL, alarm and retained output with the durable erasure marker.
 ```ts
 admit(...input):
   | Readonly<{
-  kind:   | "admitted"
+  kind:   | "interrupted"
+     | "pending"
+     | "admitted"
      | "succeeded"
-     | "interrupted"
      | "conflict"
      | "replayed"
-     | "claimed"
-     | "pending";
+     | "claimed";
   operation: MediaOperationProjection;
   leaseId?: string;
 }>
@@ -584,8 +598,8 @@ caller has nothing to do yet.
 
 ###### Returns
 
-\| `Readonly`\<\{ `kind`: \| `"admitted"` \| `"succeeded"` \| `"interrupted"` \|
-`"conflict"` \| `"replayed"` \| `"claimed"` \| `"pending"`; `operation`:
+\| `Readonly`\<\{ `kind`: \| `"interrupted"` \| `"pending"` \| `"admitted"` \|
+`"succeeded"` \| `"conflict"` \| `"replayed"` \| `"claimed"`; `operation`:
 [`MediaOperationProjection`](server.md#mediaoperationprojection); `leaseId?`:
 `string`; \}\> \| `Readonly`\<\{ `kind`: `"erased"`; \}\>
 
@@ -593,13 +607,13 @@ caller has nothing to do yet.
 
 ```ts
 claim(...input): Promise<Readonly<{
-  kind:   | "admitted"
+  kind:   | "interrupted"
+     | "pending"
+     | "admitted"
      | "succeeded"
-     | "interrupted"
      | "conflict"
      | "replayed"
-     | "claimed"
-     | "pending";
+     | "claimed";
   operation: MediaOperationProjection;
   leaseId?: string;
 }>>;
@@ -616,8 +630,8 @@ redispatching inference.
 
 ###### Returns
 
-`Promise`\<`Readonly`\<\{ `kind`: \| `"admitted"` \| `"succeeded"` \|
-`"interrupted"` \| `"conflict"` \| `"replayed"` \| `"claimed"` \| `"pending"`;
+`Promise`\<`Readonly`\<\{ `kind`: \| `"interrupted"` \| `"pending"` \|
+`"admitted"` \| `"succeeded"` \| `"conflict"` \| `"replayed"` \| `"claimed"`;
 `operation`: [`MediaOperationProjection`](server.md#mediaoperationprojection);
 `leaseId?`: `string`; \}\>\>
 
@@ -647,19 +661,29 @@ dispatchInBackground(...input): Promise<Readonly<{
   requestId: string;
   namespace: string;
   owner: string;
-  state:   | "admitted"
+  state:   | "interrupted"
+     | "admitted"
      | "estimating"
      | "generating"
      | "writing"
      | "charging"
      | "written"
-     | "succeeded"
-     | "interrupted";
+     | "succeeded";
   providerDispatched: boolean;
+  delivery?: "bringing-home";
   spentFailure: "output_format_mismatch" | null;
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
+     outputCode?:   | "VIDEO_RESULT_ENVELOPE"
+        | "VIDEO_RESULT_DOWNLOAD"
+        | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
+        | "VIDEO_RESULT_TOO_LARGE"
+        | "VIDEO_RESULT_TYPE"
+        | "VIDEO_RESULT_TIMEOUT"
+        | "VIDEO_RESULT_STORE"
+        | "VIDEO_RESULT_COMMIT"
+        | "VIDEO_RESULT_POLICY_LIMIT";
      inputRefused?: true;
      provider?: MediaProviderDiagnostic;
    }>
@@ -714,21 +738,26 @@ output, and releases the lease so a later retry saves and charges it.
 ###### Returns
 
 `Promise`\<`Readonly`\<\{ `operationId`: `string`; `requestId`: `string`;
-`namespace`: `string`; `owner`: `string`; `state`: \| `"admitted"` \|
-`"estimating"` \| `"generating"` \| `"writing"` \| `"charging"` \| `"written"`
-\| `"succeeded"` \| `"interrupted"`; `providerDispatched`: `boolean`;
-`spentFailure`: `"output_format_mismatch"` \| `null`; `providerFailure`: \|
-`Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`:
-`boolean`; `inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\>
-\| `null`; `localRefusal`: `string` \| `null`; `estimatedCostMilliunits`:
-`number` \| `null`; `image`: \| \{ `bytes`: `number`; `format`: `string`;
-`assembly?`: \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`:
-`string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`;
-`timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`:
-\{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`;
-\}; \}; \} \| `null`; `result`: \| \{ `generationId`: `string`; `bytes`:
-`number`; `format`: `string`; `costMilliunits`: `number`; \} \| `null`;
-`createdAt`: `number`; `updatedAt`: `number`; \}\>\>
+`namespace`: `string`; `owner`: `string`; `state`: \| `"interrupted"` \|
+`"admitted"` \| `"estimating"` \| `"generating"` \| `"writing"` \| `"charging"`
+\| `"written"` \| `"succeeded"`; `providerDispatched`: `boolean`; `delivery?`:
+`"bringing-home"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
+`providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
+`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_RESULT_ENVELOPE"` \|
+`"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \|
+`"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"`
+\| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \|
+`"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`: `true`; `provider?`:
+`MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string` \| `null`;
+`estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`: `number`;
+`format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`:
+`object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{
+`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
+`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
+`generationId`: `string`; `bytes`: `number`; `format`: `string`;
+`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
+`number`; \}\>\>
 
 ##### alarm()
 
@@ -759,9 +788,9 @@ An aborted in-flight provider call is terminal for this request ID.
 
 ###### Parameters
 
-| Parameter  | Type                                                                                                                                                                                 | Description |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
-| ...`input` | \[`string`, `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`; `inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\>, `string`\] | -           |
+| Parameter  | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Description |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| ...`input` | \[`string`, `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_RESULT_ENVELOPE"` \| `"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \| `"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"` \| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \| `"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\>, `string`\] | -           |
 
 ###### Returns
 

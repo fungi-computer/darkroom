@@ -1,3 +1,4 @@
+import { videoOutputFailureMessage } from "./delivered-video.js";
 import {
   runMediaAssembly,
   mediaAssemblyRequestSchema,
@@ -415,6 +416,22 @@ function failure(
   model?: MediaCatalogueModel,
   ownerPaysModel = false,
 ): Response {
+  if (error instanceof MediaExecutionError && error.outputCode !== undefined)
+    return Response.json(
+      {
+        error: `${videoOutputFailureMessage[error.outputCode]}${
+          !ownerPaysModel && error.customerCharge === "none"
+            ? " You were not charged."
+            : " Billing could not yet confirm whether you were charged."
+        } You can make it again.`,
+        stage: error.stage,
+        code: "HOST_FAILURE",
+        outputCode: error.outputCode,
+        provider: error.provider,
+        retryable: false,
+      },
+      { status: 503, headers },
+    );
   /** A model ran and the customer is proven to owe nothing for it. */
   const uncharged =
     !ownerPaysModel &&
@@ -618,6 +635,8 @@ export type MediaGenerationOutcome =
       background: boolean;
       /** Delay before retrying the same request, in seconds. */
       retryAfterSeconds: number;
+      /** Supplier finished; only pickup remains, under the same request. */
+      delivery?: "bringing-home" | undefined;
     }>
   | Readonly<{
       /** Outcome or model-kind discriminant. */
@@ -743,6 +762,7 @@ function outcomeResponse(
       mediaPendingSchema.parse({
         status: "pending",
         retryAfterSeconds: outcome.retryAfterSeconds,
+        delivery: "delivery" in outcome ? outcome.delivery : undefined,
       }),
       {
         status: 202,
