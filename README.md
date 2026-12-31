@@ -541,6 +541,23 @@ inactivity. `preflightErasure` remains an optional read-only check.
 
 ## Limits
 
+Seedance's offered aspects are the intersection of the Gateway and ByteDance
+contracts: 9:21 is not offered, including on 2.0, Mini and Fast. New admissions,
+including new requests from saved 9:21 selections, get a plain correction before
+billing or dispatch. Stored operations still decode and retain their original
+request, replay, settlement, collection, sharing, stop and erasure lifecycle.
+Nothing silently changes them to 9:16.
+
+Each video invalid-input refusal emits one `media_video_input_refused` line with
+closed request facts: model, image counts and roles, decoded pixel/aspect,
+format and byte classes, output duration/resolution/aspect, effective avatar and
+audio flags, audio facts, prompt-length class and a conservative encoded-body
+size class. No prompt, path, filename, URL or new identifier is recorded.
+Generic 7003 never identifies a picture by itself; arbitrary supplier prose is
+not carried in its refusal. Person and Agent receive the same non-retryable
+sentence. “You were not charged” is added only when existing settlement facts
+prove that, without changing settlement.
+
 References are bounded to four files and 20 MiB per image. Image-model
 references keep a maximum 512-pixel long edge. Video-model frames and references
 preserve their aspect ratio and are fitted by the short edge to 320 pixels,
@@ -618,9 +635,10 @@ does not supply these video IDs.
 Seedance 2.5's limits come from its Cloudflare input schema and its prices from
 the Cloudflare dashboard (supplied 2026-11-13). Seedance and Veo default to 720p
 and 16:9; MiniMax H3 Max defaults to 768p and 16:9. Seedance aspects are 16:9,
-4:3, 1:1, 3:4, 9:16, 21:9, and 9:21 (Seedance 2.5 has no 9:21), with fixed 24
-FPS. Veo aspects are 16:9, 9:16 and 1:1. MiniMax H3 Max aspects are 16:9, 4:3,
-1:1, 3:4, 9:16 and 21:9 (no 9:21; its documented `adaptive` selector, which
+4:3, 1:1, 3:4, 9:16 and 21:9, with fixed 24 FPS. Historical 9:21 selectors
+remain in the internal decoding catalogue, not public offerings or new
+admissions. Veo aspects are 16:9, 9:16 and 1:1. MiniMax H3 Max aspects are 16:9,
+4:3, 1:1, 3:4, 9:16 and 21:9 (no 9:21; its documented `adaptive` selector, which
 follows the input image's own aspect instead of a fixed box, has no nominal
 pixel size and is not exposed by this catalog). Seedance 2.0 prompts are at most
 10,000 characters and Seedance 2.5 prompts 25,000; Veo uses Darkroom's retained

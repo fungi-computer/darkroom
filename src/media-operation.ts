@@ -18,6 +18,7 @@ import {
   MediaSettingsError,
   mediaGenerationSettingsSchema,
   validateMediaGenerationSettings,
+  videoAdmissionRefusal,
 } from "./index.js";
 
 type GeneratedMedia = Readonly<{
@@ -89,6 +90,28 @@ function untilAborted<A>(
  */
 export function executeMediaOperation(input: MediaExecution) {
   return Effect.gen(function* () {
+    if (!("assembly" in input.request)) {
+      const refusal = videoAdmissionRefusal(input.request, input.catalogue);
+      // Reuse the owner's scoped existence read. A new unsupported selection
+      // never reaches admit, billing or dispatch; an existing id keeps its
+      // immutable request and lifecycle, including refusal settlement.
+      if (
+        refusal !== null &&
+        (yield* call(
+          () =>
+            input.operation.retained(
+              input.coordinates.namespace,
+              input.requestId,
+            ),
+          "operation",
+        )) === null
+      )
+        return yield* Effect.fail(
+          new MediaExecutionError("estimate", {
+            cause: new MediaSettingsError("invalid_settings", refusal),
+          }),
+        );
+    }
     const admission = yield* call(
       () =>
         input.operation.admit(

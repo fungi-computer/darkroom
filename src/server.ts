@@ -22,7 +22,10 @@ export {
   type VoiceReply,
   type VoiceStorage,
 } from "./voice-operations.js";
-import { mediaPendingSchema } from "./media-binding.js";
+import {
+  mediaPendingSchema,
+  videoInputRefusalMessage,
+} from "./media-binding.js";
 export { estimateMediaModel } from "./cloudflare/provider.js";
 export { publicPictureCopy } from "./provenance.js";
 export {
@@ -518,15 +521,21 @@ function failure(
       },
     );
   if (error.stage === "provider") {
+    const invalidVideoInput =
+      model?.kind === "video" &&
+      error.provider !== undefined &&
+      "reason" in error.provider &&
+      error.provider.reason === "invalid_input";
     const code = uncharged
       ? "MEDIA_PROVIDER_FAILURE_UNCHARGED"
       : "MEDIA_PROVIDER_FAILURE";
     return Response.json(
       {
-        error:
-          error.provider !== undefined &&
-          "reason" in error.provider &&
-          error.provider.reason === "gateway_not_configured"
+        error: invalidVideoInput
+          ? `${videoInputRefusalMessage}${uncharged ? " You were not charged." : ""}`
+          : error.provider !== undefined &&
+              "reason" in error.provider &&
+              error.provider.reason === "gateway_not_configured"
             ? `${unavailableMediaSubject(model)} not available right now. ${gatewayUnavailableHelp}`
             : describeAppError(
                 new AppError(error.message, { code, retryable: false }),
@@ -536,7 +545,7 @@ function failure(
         retryable: false,
         provider: error.provider,
       },
-      { status: 503, headers },
+      { status: invalidVideoInput ? 400 : 503, headers },
     );
   }
   const reasons = {

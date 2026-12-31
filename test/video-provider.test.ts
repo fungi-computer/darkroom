@@ -155,7 +155,7 @@ describe("video provider failure diagnostics", () => {
     },
   );
 
-  it("names the unsupported setting from the gateway's own refusal", async () => {
+  it("classifies an input refusal without carrying supplier prose", async () => {
     // The gateway's documented "7003: Model execution failed (User Input
     // Error): <reason>" refusal; its reason is plain words.
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -172,7 +172,6 @@ describe("video provider failure diagnostics", () => {
       provider: {
         code: 7003,
         reason: "invalid_input",
-        detail: "resolution 1080p is not supported",
       },
     });
   });

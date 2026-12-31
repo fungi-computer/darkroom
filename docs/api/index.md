@@ -2586,6 +2586,27 @@ Validate selections without granting Computer authority.
 
 ---
 
+### videoAdmissionRefusal()
+
+```ts
+function videoAdmissionRefusal(settings, catalogue?): string | null;
+```
+
+New-admission policy, separate from decoding immutable stored settings.
+
+#### Parameters
+
+| Parameter   | Type                                                                                                                     | Default value |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| `settings`  | `Pick`\<[`MediaGenerationSettings`](#mediagenerationsettings), `"model"` \| `"width"` \| `"height"` \| `"aspectRatio"`\> | `undefined`   |
+| `catalogue` | [`MediaCatalogue`](#mediacatalogue)                                                                                      | `mediaModels` |
+
+#### Returns
+
+`string` \| `null`
+
+---
+
 ### validateMediaVideoSelection()
 
 ```ts

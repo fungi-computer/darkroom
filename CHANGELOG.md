@@ -1,5 +1,20 @@
 # @fungi.computer/darkroom
 
+## 0.17.10
+
+### Patch Changes
+
+- Changes since 0.17.9:
+
+  - fix(prints): preserve stored video and verify generated ancestry
+  - fix(prints): share server video reference defaults and explain input
+    refusals
+
+- Updated dependencies
+  - @fungi.computer/puffball@0.30.8
+  - @fungi.computer/agar@0.62.1
+  - @fungi.computer/veil@0.18.6
+
 ## 0.17.9
 
 ### Patch Changes

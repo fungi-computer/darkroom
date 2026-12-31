@@ -8,6 +8,7 @@ import {
 import { MediaOperationOwner } from "../src/media-operation-owner.js";
 import { createMediaService } from "../src/server.js";
 import { mediaOperationFixture } from "./fixtures/media-operation.fixture.js";
+import { videoInputRefusalMessage } from "../src/media-binding.js";
 
 const image = {
   model: "openai/gpt-image-2",
@@ -22,6 +23,12 @@ const answers = {
   unreadable: () => Promise.reject(new MediaExecutionError("normalization")),
   refused: () => Promise.reject(new MediaSafetyFilterRefusal()),
   failed: () => Promise.reject(new MediaExecutionError("provider")),
+  "input refused": () =>
+    Promise.reject(
+      new MediaExecutionError("provider", {
+        provider: { category: "Error", code: 7003, reason: "invalid_input" },
+      }),
+    ),
 } satisfies Record<string, MediaProvider>;
 
 const video = {
@@ -34,7 +41,7 @@ const video = {
 
 /** What one video request is told after its alarm ran the provider. */
 async function toldVideo(
-  answer: "refused" | "failed",
+  answer: "refused" | "failed" | "input refused",
   ownerPaysModel: boolean,
 ) {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -122,6 +129,18 @@ async function told(answer: keyof typeof answers, ownerPaysModel: boolean) {
 }
 
 describe("a media failure says only what the charging code proves", () => {
+  it.each([false, true])(
+    "video input refusal preserves settlement evidence (owner pays %s)",
+    async (ownerPaysModel) => {
+      expect(await toldVideo("input refused", ownerPaysModel)).toMatchObject({
+        error:
+          videoInputRefusalMessage +
+          (ownerPaysModel ? "" : " You were not charged."),
+        retryable: false,
+        provider: { reason: "invalid_input" },
+      });
+    },
+  );
   it.each([
     ["wrong format", false, { reason: "media_format_mismatch" }],
     ["wrong format", true, { reason: "media_output_unusable" }],

@@ -1,6 +1,7 @@
 import { aiGatewayHeaders } from "@fungi.computer/veil/ai-gateway-privacy";
 import { createProviderEgress } from "@fungi.computer/veil/provider-egress";
 import { z } from "zod";
+import { mediaVideoInputSummary } from "../video-input-summary.js";
 import * as Redacted from "effect/Redacted";
 import {
   buildProviderInput,
@@ -159,6 +160,7 @@ async function providerFailure(
   model: string,
   cause: unknown,
   hasImageReferences: boolean,
+  inputs?: ReturnType<typeof mediaVideoInputSummary>,
 ): Promise<MediaExecutionError> {
   // Decode vendor errors on failure, without loading their parser at host startup.
   const { providerDetail, providerReason, refusedInput } =
@@ -194,17 +196,26 @@ async function providerFailure(
         ? "content_refused"
         : classifiedReason;
   // Plain provider sentences help only where the class alone does not explain.
-  const detail =
-    reason === undefined || reason === "invalid_input"
-      ? providerDetail(message)
-      : undefined;
+  const detail = reason === undefined ? providerDetail(message) : undefined;
   const provider: MediaProviderDiagnostic = {
     category,
     code,
     ...(reason !== undefined && { reason }),
     ...(detail !== undefined && { detail }),
   };
-  // Validation detail belongs in the response only.
+  if (
+    (reason === "invalid_input" || reason === "reference_has_real_person") &&
+    inputs !== undefined
+  )
+    console.error(
+      "media_video_input_refused",
+      JSON.stringify({
+        ...inputs,
+        providerCode: provider.code,
+        inputIssue: reason === "reference_has_real_person" ? reason : "unknown",
+      }),
+    );
+  // Keep supplier prose out of diagnostics; only closed facts belong here.
   console.error(
     "Media provider request failed",
     {
@@ -282,7 +293,12 @@ async function generateThroughGateway(
       mediaAiOptions(options, signal),
     );
   } catch (cause) {
-    throw await providerFailure(settings.model, cause, references.length > 0);
+    throw await providerFailure(
+      settings.model,
+      cause,
+      references.length > 0,
+      mediaVideoInputSummary(settings, references, audioReferences),
+    );
   }
   const model = getGatewayModel(settings.model);
   const video = model?.kind === "video";

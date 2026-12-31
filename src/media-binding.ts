@@ -41,6 +41,10 @@ import {
   mediaModelsSchema,
 } from "./app-media-contracts.js";
 
+/** An input refusal with no supplier-identified cause must not invent one. */
+export const videoInputRefusalMessage =
+  "The video service did not accept this combination. Change the pictures, length or size, then try again.";
+
 /** The App owns its folder; the host owns Computer identity and the output filename. */
 const mediaBindingLibraryPathSchema = /* @__PURE__ */ z.lazy(() =>
   z

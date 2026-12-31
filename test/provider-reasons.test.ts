@@ -48,7 +48,6 @@ it.each([
     {
       code: 7003,
       reason: "invalid_input",
-      detail: "image dimensions are too small",
     },
   ],
   [
@@ -146,7 +145,7 @@ it.each([
   expect(JSON.stringify(cause.provider)).not.toContain("detail");
 });
 
-it("logs codes and carries a 7003 schema rejection's own words, still redacting the cause", async () => {
+it("keeps a 7003 refusal content-free even when its words look ordinary", async () => {
   const report = vi.spyOn(console, "error").mockImplementation(() => undefined);
   const secret = "synthetic-signed-url-marker";
   const rejection = new Error(
@@ -174,7 +173,7 @@ it("logs codes and carries a 7003 schema rejection's own words, still redacting 
   const detail = "must have required property 'camera_fixed'";
   // The failure reason Prints reads.
   expect(rejected).toMatchObject({
-    provider: { code: 7003, reason: "invalid_input", detail },
+    provider: { code: 7003, reason: "invalid_input" },
   });
   // Provider log fields.
   expect(report).toHaveBeenCalledWith(
@@ -232,7 +231,7 @@ it.each([
     expect(logged).not.toContain(secret);
 });
 
-it("keeps an ordinary sentence with periods", async () => {
+it("withholds even an ordinary supplier sentence with periods", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   const failure = await generate(
     {
@@ -249,8 +248,9 @@ it("keeps an ordinary sentence with periods", async () => {
     { gateway: { id: "test-gateway" } },
   ).catch((error: unknown) => error);
   expect(failure).toMatchObject({
-    provider: { detail: "the image is too small. Use a larger one." },
+    provider: { code: 7003, reason: "invalid_input" },
   });
+  expect(failure).not.toHaveProperty("provider.detail");
 });
 
 // A numeric input error alone never proves a reference refusal.

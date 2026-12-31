@@ -706,7 +706,9 @@ function videoModel(
   const aspects = bounds
     ? bounds.aspects
     : seedance
-      ? mediaVideoAspectRatioSchema.options
+      ? // Keep previously stored selectors readable. Public offerings and
+        // new-admission policy exclude unsupported 9:21, not stored decoding.
+        mediaVideoAspectRatioSchema.options
       : [
           mediaVideoAspectRatioSchema.enum.wide,
           mediaVideoAspectRatioSchema.enum.tall,
@@ -1598,11 +1600,31 @@ export const parseMediaCatalogue = (raw: unknown): MediaCatalogue => {
   return parsed.data;
 };
 
+/** Filter new offerings without narrowing the immutable stored-request catalogue. */
+function offeredModel<Model extends MediaCatalogueModel>(model: Model): Model {
+  if (model.video?.provider !== "seedance") return model;
+  const formats = model.video.formats.filter(
+    ({ aspectRatio }) => aspectRatio !== "9:21",
+  );
+  return Object.freeze({
+    ...model,
+    video: Object.freeze({ ...model.video, formats: Object.freeze(formats) }),
+    sizes:
+      model.sizes === null
+        ? null
+        : Object.freeze(
+            formats.map(
+              ({ width, height }) => `${String(width)}x${String(height)}`,
+            ),
+          ),
+  });
+}
+
 /** A catalogue entry as the public `/models` list returns it: the entry plus its derived billing unit. */
 export const withBillingUnit = (
   model: MediaCatalogueModel,
 ): MediaCatalogueModel & Readonly<{ billingUnit: MediaBillingUnit }> => ({
-  ...model,
+  ...offeredModel(model),
   billingUnit: mediaBillingUnit(model),
 });
 
@@ -1621,7 +1643,8 @@ export const transformMilliunits = (
 };
 
 /** List the gateway provider's models in catalog order. */
-export const listMediaModels = (): readonly MediaModel[] => mediaModels;
+export const listMediaModels = (): readonly MediaModel[] => offeredModels;
+const offeredModels = Object.freeze(mediaModels.map(offeredModel));
 /** Find a model in the Fungi gateway's own catalogue; gateway-internal code never sees a custom provider's models. */
 export const getGatewayModel = (id: string): MediaModel | undefined =>
   mediaModels.find((model) => model.id === id);

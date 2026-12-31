@@ -901,6 +901,24 @@ type MutableMediaVideoSelection = {
   -readonly [Field in keyof MediaVideoSelection]: MediaVideoSelection[Field];
 };
 
+/** New-admission policy, separate from decoding immutable stored settings. */
+export function videoAdmissionRefusal(
+  settings: Pick<
+    MediaGenerationSettings,
+    "model" | "width" | "height" | "aspectRatio"
+  >,
+  catalogue: MediaCatalogue = mediaModels,
+): string | null {
+  const model = getMediaModel(settings.model, catalogue);
+  return model?.video?.provider === "seedance" &&
+    (settings.aspectRatio === "9:21" ||
+      (settings.width !== undefined &&
+        settings.height !== undefined &&
+        settings.width * 21 === settings.height * 9))
+    ? `${model.label} does not support a 9:21 video. Choose 9:16 for a tall video, or 21:9 for a wide video.`
+    : null;
+}
+
 /** Validate supported model/size/duration/reference combinations before authority or billing admission. */
 export function validateMediaVideoSelection(
   raw: z.input<typeof catalogueVideoSelectionSchema>,
