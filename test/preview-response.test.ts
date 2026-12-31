@@ -68,6 +68,44 @@ it("removes abandoned queued previews without retaining their source read or cap
   }
 });
 
+it("returns the closed cancelled refusal for a waiter aborted in the preview queue", async () => {
+  const blocked = Promise.withResolvers<FittedReferenceImage>();
+  const resize = vi.fn(() => blocked.promise);
+  const preview = previewFor(resize);
+  const active = preview(
+    new Request("https://host.test/photo.png?width=512"),
+    () => Promise.resolve(new Response(new Uint8Array([1]))),
+  );
+  try {
+    await vi.waitFor(() => {
+      expect(resize).toHaveBeenCalledOnce();
+    });
+    const controller = new AbortController();
+    const queuedRead = vi.fn(() =>
+      Promise.resolve(new Response(new Uint8Array([2]))),
+    );
+    const queued = preview(
+      new Request("https://host.test/photo.png?width=512", {
+        signal: controller.signal,
+      }),
+      queuedRead,
+    );
+    controller.abort(new Error("The queued caller stopped waiting"));
+    const response = await queued;
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: "unavailable",
+      code: "computer_read_cancelled",
+      reason: "image preview read cancelled",
+    });
+    expect(queuedRead).not.toHaveBeenCalled();
+    expect(resize).toHaveBeenCalledOnce();
+  } finally {
+    blocked.resolve(previewOutput);
+    expect((await active).status).toBe(200);
+  }
+});
+
 it("aborts an active provider and frees its slot without waiting for another response", async () => {
   let providerSignal: AbortSignal | undefined;
   let started = false;

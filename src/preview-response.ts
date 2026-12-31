@@ -1,5 +1,4 @@
-import * as Effect from "effect/Effect";
-import * as Semaphore from "effect/Semaphore";
+import type { computerFileReadReasonSchema } from "@fungi.computer/agar/computer-contracts";
 import { answerWithin } from "@fungi.computer/cairn/deadline";
 import * as z from "zod";
 import { computerImageResizeSchema } from "@fungi.computer/agar/computer";
@@ -120,6 +119,7 @@ const refusalHeaders = {
 };
 type PreviewRefusal = {
   error: "invalid" | "capacity" | "unavailable";
+  code?: z.output<typeof computerFileReadReasonSchema>;
   reason?: string;
 };
 const json = (body: PreviewRefusal, status: number) =>
@@ -147,13 +147,46 @@ const querySettings = z.lazy(() =>
 export function createFilePreview(
   resolveResizer: () => ImageResizer | undefined,
 ): FilePreview {
-  // Interrupting acquisition removes a queued caller, not just its HTTP wait.
-  const slot = Semaphore.makeUnsafe(1);
+  // Native Promise continuations keep queued I/O in its requesting HTTP context.
+  // Abandoned waiters leave immediately rather than occupying the 128 bound.
+  const waiting = new Set<() => void>();
+  let active = false;
   let occupied = 0;
   const release = () => {
     occupied--;
-    Effect.runSync(slot.release(1));
+    const next = waiting.values().next();
+    if (next.done) active = false;
+    else {
+      waiting.delete(next.value);
+      next.value();
+    }
   };
+  const acquire = (signal: AbortSignal, lease: { acquired: boolean }) =>
+    new Promise<void>((resolve, reject) => {
+      const grant = () => {
+        signal.removeEventListener("abort", cancel);
+        lease.acquired = true;
+        resolve();
+      };
+      const cancel = () => {
+        waiting.delete(grant);
+        signal.removeEventListener("abort", cancel);
+        reject(
+          signal.reason instanceof Error
+            ? signal.reason
+            : new Error("Image preview read cancelled", {
+                cause: signal.reason,
+              }),
+        );
+      };
+      signal.addEventListener("abort", cancel, { once: true });
+      if (signal.aborted) cancel();
+      else if (active) waiting.add(grant);
+      else {
+        active = true;
+        grant();
+      }
+    });
   const validatedPreviews = new Set<string>();
   return async (request, readBytes) => {
     const query = new URL(request.url).searchParams;
@@ -179,6 +212,7 @@ export function createFilePreview(
       return json(
         {
           error: "unavailable",
+          code: "image_preview_not_configured",
           reason: "Image previews are not configured on this host",
         },
         503,
@@ -197,8 +231,6 @@ export function createFilePreview(
     occupied++;
     const lease = { acquired: false, providerOwned: false };
     try {
-      await Effect.runPromise(slot.take(1), { signal });
-      lease.acquired = true;
       const read = async () => {
         try {
           signal.throwIfAborted();
@@ -273,26 +305,18 @@ export function createFilePreview(
           throw cause;
         }
       };
-      const result = await Effect.runPromise(
-        Effect.match(
-          Effect.tryPromise({
-            try: read,
-            catch: (cause) => cause,
-          }),
-          {
-            onSuccess: (value) => ({ value }),
-            onFailure: (cause) => ({ cause }),
-          },
-        ),
-        { signal },
+      return await answerWithin(
+        { service: "Image preview", ms: 30_000, signal },
+        () => acquire(signal, lease).then(read),
       );
-      if ("cause" in result) throw result.cause;
-      return result.value;
     } catch (cause) {
       if (signal.aborted)
         return json(
           {
             error: "unavailable" as const,
+            code: deadline.aborted
+              ? "computer_read_unavailable"
+              : "computer_read_cancelled",
             reason: deadline.aborted
               ? "image preview timed out"
               : "image preview read cancelled",

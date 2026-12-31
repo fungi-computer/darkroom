@@ -1,5 +1,17 @@
 # @fungi.computer/darkroom
 
+## 0.17.13
+
+### Patch Changes
+
+- Changes since 0.17.12:
+
+  - fix(darkroom): preserve request context for queued image previews
+  - fix(hub): preserve file refusal and cancellation causes
+
+- Updated dependencies
+  - @fungi.computer/agar@0.64.1
+
 ## 0.17.12
 
 ### Patch Changes
