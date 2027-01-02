@@ -47,24 +47,26 @@ export function mediaVideoInputSummary(
 ) {
   const model = getGatewayModel(settings.model);
   if (model?.kind !== "video") return undefined;
-  const roles = (settings.references ?? []).map(
-    (reference) => reference.role ?? "first-frame",
-  );
+  const roles = (settings.references ?? [])
+    .filter((reference) => reference.role !== "guide-video")
+    .map((reference) => reference.role ?? "first-frame");
   const encodedBytes = [...images, ...audio].reduce(
     (sum, asset) => sum + 4 * Math.ceil(asset.bytes.byteLength / 3) + 128,
     4096 + new TextEncoder().encode(JSON.stringify(settings.prompt)).byteLength,
   );
   return {
     model: model.id,
-    imageCount: images.length,
+    imageCount: images.filter((image) => image.format !== "mp4").length,
     roles,
-    images: images.map((image) => ({
-      width: pixelClass(image.width),
-      height: pixelClass(image.height),
-      aspect: aspectClass(image.width, image.height),
-      format: image.format,
-      bytes: bytesClass(image.bytes.byteLength),
-    })),
+    images: images
+      .filter((image) => image.format !== "mp4")
+      .map((image) => ({
+        width: pixelClass(image.width),
+        height: pixelClass(image.height),
+        aspect: aspectClass(image.width, image.height),
+        format: image.format,
+        bytes: bytesClass(image.bytes.byteLength),
+      })),
     duration: settings.durationSeconds,
     resolution: settings.resolution,
     aspect: settings.aspectRatio,

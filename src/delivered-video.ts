@@ -1,3 +1,4 @@
+import { videoBillingSchema } from "./guide-video.js";
 import { z } from "zod";
 import { resultUrl, GATEWAY_VIDEO_MAX_BYTES, isMp4 } from "./gateway-wire.js";
 import {
@@ -24,6 +25,8 @@ export const deliveredVideoSchema = z.strictObject({
   url: resultUrl,
   /** The completed video envelope's required output format. */
   format: z.literal("mp4"),
+  /** Guided supplier usage is checkpointed with its result before any download. */
+  videoBilling: videoBillingSchema.optional(),
 });
 /** A finished video location, not permission to generate another one. */
 export type DeliveredVideo = z.output<typeof deliveredVideoSchema>;
@@ -239,6 +242,8 @@ export class DeliveredVideoCheckpoint {
 
 /** Host-owned words for closed post-delivery failure codes. No supplier text. */
 export const videoOutputFailureMessage = {
+  VIDEO_BILLING_USAGE:
+    "Your video could not be accepted because its supplier usage could not be verified.",
   VIDEO_RESULT_ENVELOPE: "Your video's finished result could not be read.",
   VIDEO_RESULT_DOWNLOAD: "Your video could not be fetched.",
   VIDEO_RESULT_ADDRESS_UNAVAILABLE: "Your video could not be fetched.",

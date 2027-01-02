@@ -1,3 +1,8 @@
+export {
+  videoConditioningUsage,
+  type MediaVideoInputQuote,
+} from "./guide-video.js";
+export { readGuideVideoReference } from "./guide-video-file.js";
 import { videoOutputFailureMessage } from "./delivered-video.js";
 import {
   runMediaAssembly,

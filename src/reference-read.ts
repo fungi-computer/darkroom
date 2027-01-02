@@ -21,7 +21,7 @@ export async function readHostReference(
     reference: MediaReference;
     /** The host's admitted destination identity. */
     destinationId: string;
-    kind: "image" | "audio";
+    kind: "image" | "audio" | "video";
     /** Open the reference path in the host's store, or null when missing. */
     open: (path: string) => Promise<HostReferenceSource | null>;
   }>,
@@ -33,7 +33,7 @@ export async function readHostReference(
       "reference Computer is not selected",
     );
   const limit =
-    kind === "image" ? MAX_REFERENCE_BYTES : MAX_AUDIO_REFERENCE_BYTES;
+    kind === "audio" ? MAX_AUDIO_REFERENCE_BYTES : MAX_REFERENCE_BYTES;
   const source = await input.open(reference.path);
   if (source === null || source.size === 0 || source.size > limit)
     throw new MediaSettingsError(

@@ -73,6 +73,7 @@ const mediaFailureSchema: ZodObject<{
      SAFETY_FILTER_REFUSED: "SAFETY_FILTER_REFUSED";
   }>;
   outputCode: ZodOptional<ZodEnum<{
+     VIDEO_BILLING_USAGE: "VIDEO_BILLING_USAGE";
      VIDEO_RESULT_ENVELOPE: "VIDEO_RESULT_ENVELOPE";
      VIDEO_RESULT_DOWNLOAD: "VIDEO_RESULT_DOWNLOAD";
      VIDEO_RESULT_ADDRESS_UNAVAILABLE: "VIDEO_RESULT_ADDRESS_UNAVAILABLE";
@@ -97,12 +98,12 @@ const mediaFailureSchema: ZodObject<{
      | "cancelled"
      | "conflict"
      | "not_found"
+     | "disabled"
      | "command_access"
      | "authority_error"
      | "exec_isolation_required"
      | "execution_not_admitted"
      | "artifact_unavailable"
-     | "disabled"
      | "timed_out"
      | "permission_changed"
      | "read_only"
@@ -206,12 +207,12 @@ const mediaFailureSchema: ZodObject<{
      | "cancelled"
      | "conflict"
      | "not_found"
+     | "disabled"
      | "command_access"
      | "authority_error"
      | "exec_isolation_required"
      | "execution_not_admitted"
      | "artifact_unavailable"
-     | "disabled"
      | "timed_out"
      | "permission_changed"
      | "read_only"
@@ -343,6 +344,7 @@ function readMediaFailure(
     | "MEDIA_PROVIDER_FAILURE_UNCHARGED"
     | "SAFETY_FILTER_REFUSED";
   outputCode?:
+    | "VIDEO_BILLING_USAGE"
     | "VIDEO_RESULT_ENVELOPE"
     | "VIDEO_RESULT_DOWNLOAD"
     | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
@@ -366,12 +368,12 @@ function readMediaFailure(
     | "cancelled"
     | "conflict"
     | "not_found"
+    | "disabled"
     | "command_access"
     | "authority_error"
     | "exec_isolation_required"
     | "execution_not_admitted"
     | "artifact_unavailable"
-    | "disabled"
     | "timed_out"
     | "permission_changed"
     | "read_only"
@@ -486,18 +488,19 @@ Read and decode one Media host failure at the browser HTTP boundary.
 `"INVALID_ARGUMENT"` \| `"HOST_FAILURE"` \| `"CAPABILITY_DENIED"` \|
 `"DAILY_LIMIT_REACHED"` \| `"INSUFFICIENT_CREDIT"` \| `"MEDIA_PROVIDER_FAILURE"`
 \| `"MEDIA_PROVIDER_FAILURE_UNCHARGED"` \| `"SAFETY_FILTER_REFUSED"`;
-`outputCode?`: \| `"VIDEO_RESULT_ENVELOPE"` \| `"VIDEO_RESULT_DOWNLOAD"` \|
-`"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \| `"VIDEO_RESULT_TOO_LARGE"` \|
-`"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"` \| `"VIDEO_RESULT_STORE"` \|
-`"VIDEO_RESULT_COMMIT"` \| `"VIDEO_RESULT_POLICY_LIMIT"`; `retryable`:
-`boolean`; `provider?`: `MediaProviderDiagnostic`; `reason?`: \| `"unknown"` \|
-`"unavailable"` \| `"suspended"` \| `"timeout"` \| `"denied"` \|
-`"daily_limit_reached"` \| `"refused"` \| `"capacity"` \| `"cancelled"` \|
-`"conflict"` \| `"not_found"` \| `"command_access"` \| `"authority_error"` \|
+`outputCode?`: \| `"VIDEO_BILLING_USAGE"` \| `"VIDEO_RESULT_ENVELOPE"` \|
+`"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \|
+`"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"`
+\| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \|
+`"VIDEO_RESULT_POLICY_LIMIT"`; `retryable`: `boolean`; `provider?`:
+`MediaProviderDiagnostic`; `reason?`: \| `"unknown"` \| `"unavailable"` \|
+`"suspended"` \| `"timeout"` \| `"denied"` \| `"daily_limit_reached"` \|
+`"refused"` \| `"capacity"` \| `"cancelled"` \| `"conflict"` \| `"not_found"` \|
+`"disabled"` \| `"command_access"` \| `"authority_error"` \|
 `"exec_isolation_required"` \| `"execution_not_admitted"` \|
-`"artifact_unavailable"` \| `"disabled"` \| `"timed_out"` \|
-`"permission_changed"` \| `"read_only"` \| `"binding_reply_invalid"` \|
-`"backend_error"` \| `"free_storage_full"` \| `"restoring"` \| `"starting"` \|
+`"artifact_unavailable"` \| `"timed_out"` \| `"permission_changed"` \|
+`"read_only"` \| `"binding_reply_invalid"` \| `"backend_error"` \|
+`"free_storage_full"` \| `"restoring"` \| `"starting"` \|
 `"permissions_updating"` \| `"git_unavailable"` \| `"database_unavailable"` \|
 `"request_too_large"` \| `"not_offered"` \| `"internal"` \|
 `"invalid_principal"` \| `"wrong_team"` \| `"connection_lost"` \|

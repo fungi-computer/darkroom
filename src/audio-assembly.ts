@@ -15,6 +15,11 @@ import {
   Mp4OutputFormat,
   Output,
 } from "mediabunny";
+/**
+ * What a guide clip is read with. A dynamic import of the package itself would
+ * put all of it in a host's bundle; named here, only the used parts are.
+ */
+export { BufferSource, Input, MP4 };
 
 /** A known input or duration refusal from the maintained media parser/muxer. */
 export class MediaAssemblyError extends Error {

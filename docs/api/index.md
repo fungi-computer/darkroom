@@ -77,6 +77,7 @@ Unknown unless the execution owner confirmed zero-unit settlement.
 
 ```ts
 readonly outputCode:
+  | "VIDEO_BILLING_USAGE"
   | "VIDEO_RESULT_ENVELOPE"
   | "VIDEO_RESULT_DOWNLOAD"
   | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
@@ -189,6 +190,7 @@ Unknown unless the execution owner confirmed zero-unit settlement.
 
 ```ts
 readonly outputCode:
+  | "VIDEO_BILLING_USAGE"
   | "VIDEO_RESULT_ENVELOPE"
   | "VIDEO_RESULT_DOWNLOAD"
   | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
@@ -439,13 +441,44 @@ Which post-delivery operation failed.
 
 ---
 
+### MediaVideoInputQuote
+
+```ts
+type MediaVideoInputQuote = Readonly<{
+  seconds: number;
+  referenceImages: number;
+  inputSecondMilliunits: number;
+  referenceImageMilliunits: number;
+}>;
+```
+
+Native conditioning rates and conservative quantities, separate from output
+seconds.
+
+---
+
+### MediaVideoBilling
+
+```ts
+type MediaVideoBilling = Readonly<{
+  inputSeconds: number;
+  outputSeconds: number;
+  inputImageCount: number;
+}>;
+```
+
+Declaration-safe supplier usage; prices remain pinned in Billing's admission,
+not inferred from an invoice.
+
+---
+
 ### MediaReference
 
 ```ts
 type MediaReference = Readonly<{
   computerId: string;
   path: string;
-  role?: MediaVideoReferenceRole;
+  role?: MediaGuidedReferenceRole;
 }>;
 ```
 
@@ -484,10 +517,10 @@ model.
 
 ---
 
-### MediaReferenceBytes
+### MediaReferenceImageBytes
 
 ```ts
-type MediaReferenceBytes = Readonly<{
+type MediaReferenceImageBytes = Readonly<{
   bytes: Uint8Array;
   format: ImageFormat;
   width: number;
@@ -497,6 +530,19 @@ type MediaReferenceBytes = Readonly<{
 ```
 
 Decoded reference bytes and the dimensions sent to the provider.
+
+---
+
+### MediaReferenceBytes
+
+```ts
+type MediaReferenceBytes =
+  | MediaReferenceImageBytes
+  | Readonly<Omit<MediaReferenceImageBytes, "format"> & object>;
+```
+
+Authorized reference bytes; the actual encoding discriminates stills from guide
+videos.
 
 ---
 
@@ -535,6 +581,7 @@ type MediaProvider = (
   signal?,
   outputFormat?,
   audioReferences?,
+  execution?,
 ) => Promise<MediaProviderResult>;
 ```
 
@@ -550,6 +597,7 @@ durable owner to checkpoint before download. Never generate on recovery.
 | `signal?`          | `AbortSignal`                                                      |
 | `outputFormat?`    | `"png"` \| `"jpeg"` \| `"webp"`                                    |
 | `audioReferences?` | readonly [`MediaAudioReferenceBytes`](#mediaaudioreferencebytes)[] |
+| `execution?`       | `Readonly`\<\{ `executionId`: `string`; \}\>                       |
 
 #### Returns
 
@@ -560,7 +608,7 @@ durable owner to checkpoint before download. Never generate on recovery.
 ### FittedReferenceImage
 
 ```ts
-type FittedReferenceImage = Omit<MediaReferenceBytes, "filename">;
+type FittedReferenceImage = Omit<MediaReferenceImageBytes, "filename">;
 ```
 
 A decoded reference image, fitted for the selected model.
@@ -638,7 +686,7 @@ Generation settings with reference paths resolved by an admitting host.
 ### MediaVideoReference
 
 ```ts
-type MediaVideoReference = z.output<typeof mediaVideoReferenceSchema>;
+type MediaVideoReference = z.output<typeof mediaGuidedVideoReferenceSchema>;
 ```
 
 One path-only video reference.
@@ -660,7 +708,7 @@ One path-only audio reference.
 ### MediaVideoSelectionInput
 
 ```ts
-type MediaVideoSelectionInput = z.input<typeof mediaVideoSelectionSchema>;
+type MediaVideoSelectionInput = z.input<typeof mediaGuidedVideoSelectionSchema>;
 ```
 
 Caller video selection before defaults and model-specific refinements.
@@ -896,6 +944,16 @@ The role of a selected reference image in a video request.
 
 ---
 
+### MediaGuidedReferenceRole
+
+```ts
+type MediaGuidedReferenceRole = z.output<typeof mediaGuidedReferenceRoleSchema>;
+```
+
+A picture role, or the one guide video.
+
+---
+
 ### MediaVideoFormat
 
 ```ts
@@ -1064,6 +1122,24 @@ const deliveredVideoSchema: ZodObject<
   {
     url: ZodLazy<ZodURL>;
     format: ZodLiteral<"mp4">;
+    videoBilling: ZodOptional<
+      ZodType<
+        Readonly<{
+          inputSeconds: number;
+          outputSeconds: number;
+          inputImageCount: number;
+        }>,
+        unknown,
+        $ZodTypeInternals<
+          Readonly<{
+            inputSeconds: number;
+            outputSeconds: number;
+            inputImageCount: number;
+          }>,
+          unknown
+        >
+      >
+    >;
   },
   $strict
 >;
@@ -1100,6 +1176,7 @@ Public diagnostic labels only; never provider messages or request data.
 
 ```ts
 const mediaOutputFailureCodeSchema: ZodEnum<{
+  VIDEO_BILLING_USAGE: "VIDEO_BILLING_USAGE";
   VIDEO_RESULT_ENVELOPE: "VIDEO_RESULT_ENVELOPE";
   VIDEO_RESULT_DOWNLOAD: "VIDEO_RESULT_DOWNLOAD";
   VIDEO_RESULT_ADDRESS_UNAVAILABLE: "VIDEO_RESULT_ADDRESS_UNAVAILABLE";
@@ -1153,16 +1230,6 @@ const viewDimensionSchema: ZodLazy<ZodNumber>;
 ```
 
 Decode a viewer long-edge size within the supported pixel bounds.
-
----
-
-### MAX\_REFERENCE\_BYTES
-
-```ts
-const MAX_REFERENCE_BYTES: number;
-```
-
-Maximum decoded bytes per reference image.
 
 ---
 
@@ -1247,6 +1314,7 @@ const mediaGenerationSettingsSchema: ZodObject<
                 first: "first-frame";
                 last: "last-frame";
                 reference: "reference";
+                guide: "guide-video";
               }>
             >;
           },
@@ -1370,6 +1438,29 @@ Path-only video reference; the host supplies authority and reads its bytes.
 
 ---
 
+### mediaGuidedVideoReferenceSchema
+
+```ts
+const mediaGuidedVideoReferenceSchema: ZodLazy<
+  ZodObject<
+    {
+      path: ZodString;
+      role: ZodEnum<{
+        first: "first-frame";
+        last: "last-frame";
+        reference: "reference";
+        guide: "guide-video";
+      }>;
+    },
+    $strict
+  >
+>;
+```
+
+A picture, or the guide video only an App's own backend selects.
+
+---
+
 ### mediaAudioReferenceSelectionSchema
 
 ```ts
@@ -1463,6 +1554,86 @@ const mediaVideoSelectionSchema: ZodLazy<
 
 Neutral video selection; model-specific combinations are checked by
 validateMediaVideoSelection.
+
+---
+
+### mediaGuidedVideoSelectionSchema
+
+```ts
+const mediaGuidedVideoSelectionSchema: ZodLazy<
+  ZodObject<
+    {
+      model: ZodEnum<{
+        seedance25: "bytedance/seedance-2.5";
+        seedance: "bytedance/seedance-2.0";
+        seedanceFast: "bytedance/seedance-2.0-fast";
+        seedanceMini: "bytedance/seedance-2.0-mini";
+        veo: "google/veo-3.1";
+        veoFast: "google/veo-3.1-fast";
+        minimaxH3Max: "minimax/h3-max";
+      }>;
+      prompt: ZodString;
+      resolution: ZodOptional<
+        ZodEnum<{
+          p480: "480p";
+          p720: "720p";
+          p768: "768p";
+          p1080: "1080p";
+          p4k: "4k";
+        }>
+      >;
+      aspectRatio: ZodOptional<
+        ZodEnum<{
+          wide: "16:9";
+          landscape: "4:3";
+          square: "1:1";
+          portrait: "3:4";
+          tall: "9:16";
+          ultrawide: "21:9";
+          ultratall: "9:21";
+        }>
+      >;
+      durationSeconds: ZodOptional<ZodNumber>;
+      generateAudio: ZodOptional<ZodBoolean>;
+      useVirtualAvatar: ZodOptional<ZodBoolean>;
+      audioReferences: ZodOptional<
+        ZodArray<
+          ZodLazy<
+            ZodObject<
+              {
+                path: ZodString;
+              },
+              $strict
+            >
+          >
+        >
+      >;
+      references: ZodOptional<
+        ZodArray<
+          ZodLazy<
+            ZodObject<
+              {
+                path: ZodString;
+                role: ZodEnum<{
+                  first: "first-frame";
+                  last: "last-frame";
+                  reference: "reference";
+                  guide: "guide-video";
+                }>;
+              },
+              $strict
+            >
+          >
+        >
+      >;
+    },
+    $strict
+  >
+>;
+```
+
+The selection an App's own backend sends: the same choices, and beside up to
+four pictures one saved guide video.
 
 ---
 
@@ -1693,6 +1864,22 @@ const mediaVideoReferenceRoleSchema: ZodEnum<{
 ```
 
 Explicit reference meaning; frame mode and reference mode are exclusive.
+
+---
+
+### mediaGuidedReferenceRoleSchema
+
+```ts
+const mediaGuidedReferenceRoleSchema: ZodEnum<{
+  first: "first-frame";
+  last: "last-frame";
+  reference: "reference";
+  guide: "guide-video";
+}>;
+```
+
+The roles an App's own backend may send. A guide is never offered as a choice:
+the catalog and every public video input keep the picture roles above.
 
 ---
 
@@ -2467,6 +2654,16 @@ Published Workers AI image rate: $0.011 per 1,000 neurons.
 
 ---
 
+### MAX\_REFERENCE\_BYTES
+
+```ts
+const MAX_REFERENCE_BYTES: number;
+```
+
+Maximum bytes of one host-authorized reference file, before provider encoding.
+
+---
+
 ### mediaSettingsReasons
 
 ```ts
@@ -2669,7 +2866,7 @@ Validate selections without granting Computer authority.
 
 | Parameter               | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Default value | Description                                                                           |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------- |
-| `raw`                   | \{ `model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`; `steps?`: `number`; `guidance?`: `number`; `durationSeconds?`: `number`; `targetMegapixels?`: `number`; `voice?`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \} | `undefined`   | -                                                                                     |
+| `raw`                   | \{ `model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`; `steps?`: `number`; `guidance?`: `number`; `durationSeconds?`: `number`; `targetMegapixels?`: `number`; `voice?`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `audioReferences?`: `object`[]; `references?`: `object`[]; \} | `undefined`   | -                                                                                     |
 | `raw.model`             | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Provider catalog model identifier.                                                    |
 | `raw.prompt`            | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Generation prompt; each model's `maxPromptLength` is enforced on top of this ceiling. |
 | `raw.width?`            | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `...`         | Requested image width or nominal video selector; absent for audio.                    |
@@ -2683,8 +2880,8 @@ Validate selections without granting Computer authority.
 | `raw.aspectRatio?`      | `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`                                                                                                                                                                                                                                                                                                                                                                                                                                    | `...`         | Video aspect; must match the nominal width/height selector.                           |
 | `raw.generateAudio?`    | `boolean`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `...`         | Video audio selection.                                                                |
 | `raw.useVirtualAvatar?` | `boolean`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `...`         | Omitted legacy commands retain the provider's false default.                          |
-| `raw.references?`       | `object`[]                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `...`         | Host-authorized reference images.                                                     |
 | `raw.audioReferences?`  | `object`[]                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `...`         | Host-authorized reference audio clips.                                                |
+| `raw.references?`       | `object`[]                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `...`         | -                                                                                     |
 | `catalogue`             | [`MediaCatalogue`](#mediacatalogue)                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `mediaModels` | -                                                                                     |
 
 #### Returns
@@ -2728,15 +2925,15 @@ or billing admission.
 
 | Parameter               | Type                                                                                                                                                                                                                                                                                                                                                                      | Default value | Description                                                                                                                         |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `raw`                   | \{ `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; `model`: `string`; \} | `undefined`   | -                                                                                                                                   |
+| `raw`                   | \{ `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `audioReferences?`: `object`[]; `references?`: `object`[]; `model`: `string`; \} | `undefined`   | -                                                                                                                                   |
 | `raw.prompt`            | `string`                                                                                                                                                                                                                                                                                                                                                                  | `...`         | Trimmed prompt; the selected model's `maxPromptLength` is enforced on top of this ceiling.                                          |
 | `raw.resolution?`       | `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`                                                                                                                                                                                                                                                                                                                   | `...`         | Model-specific resolution, default 720p.                                                                                            |
 | `raw.aspectRatio?`      | `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`                                                                                                                                                                                                                                                                                             | `...`         | Model-specific aspect, default 16:9.                                                                                                |
 | `raw.durationSeconds?`  | `number`                                                                                                                                                                                                                                                                                                                                                                  | `...`         | Whole seconds; Seedance 2.0 4–12, Seedance 2.5 4–30, Veo exactly 4/6/8, MiniMax H3 Max 5–15.                                        |
 | `raw.generateAudio?`    | `boolean`                                                                                                                                                                                                                                                                                                                                                                 | `...`         | Veo defaults true; Seedance omits the provider option when unset; MiniMax H3 Max has no audio field and refuses an explicit choice. |
 | `raw.useVirtualAvatar?` | `boolean`                                                                                                                                                                                                                                                                                                                                                                 | `...`         | Seedance AI/virtual-character references; absent stays absent on replay.                                                            |
-| `raw.references?`       | `object`[]                                                                                                                                                                                                                                                                                                                                                                | `...`         | Up to four references, with provider-specific roles and mode limits.                                                                |
 | `raw.audioReferences?`  | `object`[]                                                                                                                                                                                                                                                                                                                                                                | `...`         | Reference audio clips, for a model declaring `audioReferences` (Seedance 2.5: 10 clips, 30 seconds).                                |
+| `raw.references?`       | `object`[]                                                                                                                                                                                                                                                                                                                                                                | `...`         | Up to four pictures and one guide.                                                                                                  |
 | `raw.model`             | `string`                                                                                                                                                                                                                                                                                                                                                                  | `...`         | -                                                                                                                                   |
 | `catalogue`             | [`MediaCatalogue`](#mediacatalogue)                                                                                                                                                                                                                                                                                                                                       | `mediaModels` | -                                                                                                                                   |
 
@@ -2753,15 +2950,7 @@ function resolveMediaReferences(
   settings,
   reader,
   catalogue?,
-): Promise<
-  readonly Readonly<{
-    bytes: Uint8Array;
-    format: ImageFormat;
-    width: number;
-    height: number;
-    filename?: string;
-  }>[]
->;
+): Promise<readonly MediaReferenceBytes[]>;
 ```
 
 Resolve only provider-accepted references through the caller's reader.
@@ -2776,9 +2965,7 @@ Resolve only provider-accepted references through the caller's reader.
 
 #### Returns
 
-`Promise`\<readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `format`:
-[`ImageFormat`](#imageformat); `width`: `number`; `height`: `number`;
-`filename?`: `string`; \}\>[]\>
+`Promise`\<readonly [`MediaReferenceBytes`](#mediareferencebytes)[]\>
 
 ---
 
@@ -2792,10 +2979,10 @@ Build the exact JSON or multipart payload required by a retained model.
 
 #### Parameters
 
-| Parameter    | Type                                                                                                                                                         | Default value |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| `settings`   | [`MediaGenerationSettings`](#mediagenerationsettings)                                                                                                        | `undefined`   |
-| `references` | readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `format`: [`ImageFormat`](#imageformat); `width`: `number`; `height`: `number`; `filename?`: `string`; \}\>[] | `[]`          |
+| Parameter    | Type                                                     | Default value |
+| ------------ | -------------------------------------------------------- | ------------- |
+| `settings`   | [`MediaGenerationSettings`](#mediagenerationsettings)    | `undefined`   |
+| `references` | readonly [`MediaReferenceBytes`](#mediareferencebytes)[] | `[]`          |
 
 #### Returns
 
@@ -2856,18 +3043,19 @@ Normalize all retained provider envelopes into bounded image bytes.
 ### estimateVideoMilliunits()
 
 ```ts
-function estimateVideoMilliunits(settings, catalogue?): number;
+function estimateVideoMilliunits(settings, catalogue?, references?): number;
 ```
 
-Provider video cost from `catalogue`, in milliunits (1 cent = 1,000).
-Video-input references are unsupported.
+Provider hold from the catalog: output seconds plus authorized guide seconds in
+the conservative case.
 
 #### Parameters
 
-| Parameter   | Type                                                  | Default value |
-| ----------- | ----------------------------------------------------- | ------------- |
-| `settings`  | [`MediaVideoQuoteSettings`](#mediavideoquotesettings) | `undefined`   |
-| `catalogue` | [`MediaCatalogue`](#mediacatalogue)                   | `mediaModels` |
+| Parameter    | Type                                                                              | Default value |
+| ------------ | --------------------------------------------------------------------------------- | ------------- |
+| `settings`   | [`MediaVideoQuoteSettings`](#mediavideoquotesettings)                             | `undefined`   |
+| `catalogue`  | [`MediaCatalogue`](#mediacatalogue)                                               | `mediaModels` |
+| `references` | readonly `Readonly`\<\{ `format?`: `string`; `durationSeconds?`: `number`; \}\>[] | `[]`          |
 
 #### Returns
 

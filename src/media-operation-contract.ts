@@ -1,3 +1,4 @@
+import type { MediaVideoBilling, MediaVideoInputQuote } from "./guide-video.js";
 import type { MediaAssemblyMetadata } from "./media-assembly-contract.js";
 import * as z from "zod";
 import type {
@@ -56,6 +57,8 @@ export type MediaMetering = Readonly<{
       units: number;
       /** Provider cost of all units together. */
       providerCostMilliunits: number;
+      /** Native conditioning prices and ceilings, separate from output units. */
+      videoInput?: MediaVideoInputQuote;
     }>,
   ) => Promise<
     Readonly<{
@@ -74,6 +77,8 @@ export type MediaMetering = Readonly<{
       operationId: string;
       /** Number of admitted or delivered units. */
       units: number;
+      /** Supplier-reported conditioning quantities at the admitted rates. */
+      videoInput?: Readonly<{ seconds: number; referenceImages: number }>;
       /** No video arrived: unknown supplier charge, or an attributable uncharged refusal/unsent call. */
       failedVideo?: "unknown" | "uncharged";
       /** The provider answered with something unusable: nothing is charged, but a host's own spending limit still counts the work. */
@@ -81,7 +86,13 @@ export type MediaMetering = Readonly<{
       /** A person stopped unfinished work; the host retains verified usage billing. */
       cancelled?: true;
     }>,
-  ) => Promise<"none" | "unknown">;
+  ) => Promise<
+    | "none"
+    | "unknown"
+    | Readonly<{
+        /** Actual customer amount recorded by the credit ledger. */ costMilliunits: number;
+      }>
+  >;
 }>;
 
 /** Local or RPC methods consumed by a replay-safe generation. */
@@ -170,6 +181,8 @@ export type MediaExecution = Readonly<{
             format: string;
             /** Actual local composition facts retained with these bytes. */
             assembly?: MediaAssemblyMetadata;
+            /** Guided supplier price evidence retained with the finished video. */
+            videoBilling?: MediaVideoBilling;
           }>
         >;
       }>

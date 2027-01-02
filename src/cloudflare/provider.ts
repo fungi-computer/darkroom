@@ -331,7 +331,14 @@ async function generateThroughGateway(
           outputCode: "VIDEO_RESULT_ENVELOPE",
         });
       }
-      return { url, format: "mp4" };
+      const videoBilling = videoProviderAdapters[
+        model.video.provider
+      ].decodeBilling?.(providerValue, settings, references);
+      return {
+        url,
+        format: "mp4",
+        ...(videoBilling !== undefined && { videoBilling }),
+      };
     }
     const parsed = gatewayOutputSchema.parse(providerValue);
     return await normalizeMediaProviderOutput(
@@ -525,10 +532,24 @@ export function withGatewayForms(
   keys: MediaGatewayKeys,
   send: typeof fetch = (input, init) => fetch(input, init),
 ): MediaProvider {
-  return (settings, references, signal, outputFormat, audioReferences) =>
+  return (
+    settings,
+    references,
+    signal,
+    outputFormat,
+    audioReferences,
+    execution,
+  ) =>
     getMediaModel(settings.model)?.input.transport === "multipart"
       ? generateForm(keys, settings, references, signal, send)
-      : others(settings, references, signal, outputFormat, audioReferences);
+      : others(
+          settings,
+          references,
+          signal,
+          outputFormat,
+          audioReferences,
+          execution,
+        );
 }
 
 /**
@@ -541,13 +562,24 @@ export function createWorkersAiMediaProvider(
   keys: MediaGatewayKeys,
 ): MediaProvider {
   return withGatewayForms(
-    (settings, references, signal, outputFormat, audioReferences) =>
+    (settings, references, signal, outputFormat, audioReferences, execution) =>
       generate(
         ai,
         settings,
         references,
         signal,
-        options,
+        execution === undefined || options?.gateway === undefined
+          ? options
+          : {
+              ...options,
+              gateway: {
+                ...options.gateway,
+                metadata: {
+                  ...options.gateway.metadata,
+                  fungi_execution_id: execution.executionId,
+                },
+              },
+            },
         undefined,
         outputFormat,
         audioReferences,

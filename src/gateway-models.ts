@@ -1,4 +1,8 @@
 import {
+  guideVideoInputQuote,
+  type MediaVideoInputQuote,
+} from "./guide-video.js";
+import {
   getGatewayModel,
   getMediaModel,
   mediaModels,
@@ -58,6 +62,8 @@ export type MediaUnits = Readonly<{
   unit: MediaBillingUnit;
   /** Number of delivered or admitted units. */
   units: number;
+  /** Separately priced conditioning; never added to output unit counts. */
+  videoInput?: MediaVideoInputQuote;
 }>;
 
 /** Re-run the settings grammar over already-normalized settings. */
@@ -70,6 +76,7 @@ const revalidate = (
 export function mediaUnits(
   settings: MediaGenerationSettings,
   catalogue: MediaCatalogue = mediaModels,
+  references?: readonly MediaReferenceBytes[],
 ): MediaUnits {
   const model = getMediaModel(settings.model, catalogue);
   if (model === undefined)
@@ -92,7 +99,15 @@ export function mediaUnits(
         ? "video settings need a duration"
         : "music settings need a length",
     );
-  return { unit, units: checked.durationSeconds };
+  const videoInput =
+    references === undefined
+      ? undefined
+      : guideVideoInputQuote(checked, references);
+  return {
+    unit,
+    units: checked.durationSeconds,
+    ...(videoInput !== undefined && { videoInput }),
+  };
 }
 
 /**
@@ -171,7 +186,12 @@ export function quoteNeedsReferences(id: string): boolean {
 /** Milliunits (1 cent = 1,000) of provider cost, rounded up. */
 export function estimateGatewayMilliunits(
   settings: MediaGenerationSettings,
-  references: readonly Readonly<{ width: number; height: number }>[],
+  references: readonly Readonly<{
+    width: number;
+    height: number;
+    format?: string;
+    durationSeconds?: number;
+  }>[],
 ): number {
   if (settings.model === "openai/gpt-image-2") {
     const output = gptImageOutputTokenCount(settings);
@@ -213,7 +233,8 @@ export function estimateGatewayMilliunits(
       );
     return price;
   }
-  if (model?.kind === "video") return estimateVideoMilliunits(settings);
+  if (model?.kind === "video")
+    return estimateVideoMilliunits(settings, mediaModels, references);
   if (model?.kind === "audio")
     return estimateElevenLabsMilliunits(revalidate(settings), model);
   throw new MediaSettingsError(

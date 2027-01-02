@@ -1,3 +1,4 @@
+import type { MediaVideoBilling } from "../guide-video.js";
 import type {
   MediaAiResult,
   MediaAudioReferenceBytes,
@@ -44,4 +45,10 @@ export type VideoProviderAdapter = {
   ): VideoProviderInput;
   /** Extract and validate the HTTPS result URL from the raw provider answer. */
   decodeResultUrl(providerValue: MediaAiResult): string;
+  /** Guided suppliers can report billable input and output units with the finished result. */
+  decodeBilling?(
+    providerValue: MediaAiResult,
+    settings: MediaGenerationSettings,
+    references: readonly MediaReferenceBytes[],
+  ): MediaVideoBilling | undefined;
 };

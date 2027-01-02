@@ -184,6 +184,24 @@ export const mediaVideoReferenceRoleSchema = /* @__PURE__ */ z.enum({
 export type MediaVideoReferenceRole = z.output<
   typeof mediaVideoReferenceRoleSchema
 >;
+/**
+ * The roles an App's own backend may send. A guide is never offered as a choice:
+ * the catalog and every public video input keep the picture roles above.
+ */
+export const mediaGuidedReferenceRoleSchema = /* @__PURE__ */ z.enum({
+  /** First frame; required when a last frame is supplied. */
+  first: "first-frame",
+  /** Last frame, where the model takes one. */
+  last: "last-frame",
+  /** One picture in reference-image mode. */
+  reference: "reference",
+  /** One saved MP4 guiding the motion, separate from the picture slots. */
+  guide: "guide-video",
+});
+/** A picture role, or the one guide video. */
+export type MediaGuidedReferenceRole = z.output<
+  typeof mediaGuidedReferenceRoleSchema
+>;
 
 /** One nominal size used to select provider resolution and aspect. */
 export const mediaVideoFormatSchema = /* @__PURE__ */ z.lazy(() =>

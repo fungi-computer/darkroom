@@ -24,18 +24,21 @@ export type MediaQuote = Readonly<
  * units a generation uses at admission, run without dispatching anything. The
  * reference pictures are read only when the quote depends on them; making the
  * media reads and checks them all. A host applies its billing policy to this
- * per unit, the way its metering does, so the number matches the charge.
+ * per output unit plus separately priced conditioning, the way its metering
+ * does, so the quote and admission hold match for the same authorized files.
  */
 export async function quoteMediaGeneration(
   raw: MediaGenerationSettingsInput,
   references: MediaReferenceReader,
 ): Promise<MediaQuote> {
   const settings = validateMediaGenerationSettings(raw);
-  const resolved = quoteNeedsReferences(settings.model)
-    ? await resolveMediaReferences(settings, references)
-    : [];
+  const resolved =
+    quoteNeedsReferences(settings.model) ||
+    settings.references?.some((reference) => reference.role === "guide-video")
+      ? await resolveMediaReferences(settings, references)
+      : [];
   return {
-    ...mediaUnits(settings),
+    ...mediaUnits(settings, undefined, resolved),
     providerCostMilliunits: estimate(settings, resolved),
   };
 }

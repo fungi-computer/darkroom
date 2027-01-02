@@ -1,3 +1,5 @@
+import type { MediaVideoBilling } from "./guide-video.js";
+import { videoConditioningUsage } from "./guide-video.js";
 import type { MediaAssemblyMetadata } from "./media-assembly-contract.js";
 import {
   MediaExecutionError,
@@ -28,6 +30,8 @@ type GeneratedMedia = Readonly<{
   format: string;
   /** Local composition metadata; provider generations omit it. */
   assembly?: MediaAssemblyMetadata | undefined;
+  /** Guided supplier usage captured with the retained result. */
+  videoBilling?: MediaVideoBilling | undefined;
 }>;
 
 import {
@@ -209,7 +213,10 @@ export function executeMediaOperation(input: MediaExecution) {
         kind: "succeeded" as const,
         bytes: claim.operation.image.bytes,
         format: claim.operation.image.format,
-        costMilliunits: claim.operation.estimatedCostMilliunits,
+        // Written-only receivers have no settlement yet; completed requests replay the actual charge.
+        costMilliunits:
+          claim.operation.result?.costMilliunits ??
+          claim.operation.estimatedCostMilliunits,
         assembly: claim.operation.image.assembly,
       };
     if (claim.kind === "interrupted" && claim.operation.spentFailure !== null)
@@ -271,6 +278,7 @@ export function executeMediaOperation(input: MediaExecution) {
           ),
           format: claim.operation.image.format,
           assembly: claim.operation.image.assembly,
+          videoBilling: claim.operation.image.videoBilling,
         };
         costMilliunits = claim.operation.estimatedCostMilliunits;
       } else {
@@ -293,8 +301,13 @@ export function executeMediaOperation(input: MediaExecution) {
                   billing.meter.admit({
                     operationId,
                     model: billing.model,
-                    unit: billing.unit,
-                    units: billing.units,
+                    ...(settings === null
+                      ? { unit: billing.unit, units: billing.units }
+                      : mediaUnits(
+                          settings,
+                          input.catalogue,
+                          prepared.references,
+                        )),
                     providerCostMilliunits: prepared.costMilliunits,
                   }),
                 "billing",
@@ -529,6 +542,8 @@ export function executeMediaOperation(input: MediaExecution) {
         format: output.format,
       };
       if (output.assembly !== undefined) image.assembly = output.assembly;
+      if (output.videoBilling !== undefined)
+        image.videoBilling = output.videoBilling;
       // The write landed. If erasure won the race the operation can no longer
       // record it, and nothing else points at the file: delete what landed.
       const deleteIfErased = <E>(error: E) =>
@@ -569,10 +584,25 @@ export function executeMediaOperation(input: MediaExecution) {
       ).pipe(Effect.catch(deleteIfErased));
     }
     if (billing === null) return { kind: "unavailable" as const };
-    yield* call(
-      () => billing.meter.settle({ operationId, units: billing.units }),
+    const evidence = image.videoBilling;
+    const settled = yield* call(
+      () =>
+        billing.meter.settle({
+          operationId,
+          units: evidence?.outputSeconds ?? billing.units,
+          ...(evidence !== undefined && {
+            videoInput: videoConditioningUsage(evidence),
+          }),
+        }),
       "billing",
     );
+    if (evidence !== undefined) {
+      if (settled === "unknown")
+        return yield* Effect.fail(new MediaExecutionError("billing"));
+      // Spend-limit hosts do not bill customer credit; they deliberately retain
+      // their conservative admitted provider estimate against the daily limit.
+      if (settled !== "none") costMilliunits = settled.costMilliunits;
+    }
     yield* call(
       () =>
         input.operation.recordSucceeded(leaseId, {

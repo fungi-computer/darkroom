@@ -1,5 +1,33 @@
 # @fungi.computer/darkroom
 
+## 0.18.0
+
+### Minor Changes
+
+- Changes since 0.17.25:
+
+  - fix(darkroom): read guide clips without the whole media library in the Hub
+  - fix(prints): keep the refused price typed, and document the press a
+    generation names
+  - fix(prints): count a whole press against its ceiling, and tell the true wait
+  - fix(prints): let no claim, replay or second door pay twice for a 3D shot
+  - fix(darkroom): keep the MP4 reader out of every App's backend
+  - fix(prints): close 3D shots until a deployment opens them, and hold each
+    press to its price
+  - fix(prints): fill the stage, and give a phone the scene's own moments
+  - fix(prints): keep a broken-off wait going, and prove the 3D shot in the
+    browser
+  - feat(prints): give the 3D shot its own methods, takes and prices
+  - fix(media): reconcile guide usage without refusing supplier bills
+  - feat(darkroom): add priced path-only guide videos
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/puffball@0.31.3
+  - @fungi.computer/agar@0.69.4
+  - @fungi.computer/veil@0.18.13
+
 ## 0.17.25
 
 ### Patch Changes

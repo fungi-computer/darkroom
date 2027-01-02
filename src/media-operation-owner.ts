@@ -1,4 +1,9 @@
 import {
+  assertGuideVideoReference,
+  videoBillingSchema,
+  type MediaVideoBilling,
+} from "./guide-video.js";
+import {
   DeliveredVideoCheckpoint,
   deliveredVideoSchema,
   downloadDeliveredVideo,
@@ -78,7 +83,8 @@ const text = z.lazy(() => z.string().min(1).max(256));
 const path = z.lazy(() => z.string().min(1).max(1_024));
 const referenceMetadataSchema = z.lazy(() =>
   z.object({
-    format: z.enum(["png", "jpeg", "gif", "webp"]),
+    format: z.enum(["png", "jpeg", "gif", "webp", "mp4"]),
+    durationSeconds: z.coerce.number().positive().optional(),
     width: z.coerce.number().int().positive(),
     height: z.coerce.number().int().positive(),
   }),
@@ -209,6 +215,8 @@ export const mediaImageSchema = z.lazy(() =>
     format: text,
     /** Facts from a local composition, captured with its retained bytes. */
     assembly: mediaAssemblyMetadataSchema.optional(),
+    /** Guided supplier billing facts captured with these exact bytes. */
+    videoBilling: videoBillingSchema.optional(),
   }),
 );
 /** Byte length and encoding of generated or saved output. */
@@ -451,6 +459,8 @@ export type MediaRetained = Readonly<{
   requestId: string;
   /** Current lifecycle state. */
   state: MediaOperationState;
+  /** What it cost, or is held for while it runs; null while it has no price. */
+  costMilliunits: number | null;
   /** The host destination path the generation writes, or may already have written. */
   destinationPath: string;
   /** The admitted Computer; a source reference grants no read authority by itself. */
@@ -469,6 +479,8 @@ export type MediaRetained = Readonly<{
     height?: number | undefined;
     /** Requested duration, where applicable. */
     durationSeconds?: number | undefined;
+    /** The result needs guided supplier billing evidence, not output-only estimation. */
+    guideVideo?: true;
     /** Opaque saved voice reference; provider routing identities are omitted. */
     voice?: string | undefined;
   }> | null;
@@ -485,6 +497,8 @@ export type MediaRetained = Readonly<{
     format: string;
     /** Media type of the retained bytes. */
     contentType: string;
+    /** Pinned guided price evidence, when this result came from a guide. */
+    videoBilling?: MediaVideoBilling;
   }> | null;
 }>;
 
@@ -1223,9 +1237,14 @@ export class MediaOperationOwner {
     if (record === null) return null;
     const output = await this.retainedOutput(record);
     if (this.erased) return null;
+    const videoBilling =
+      record.image?.videoBilling ??
+      (output === null ? undefined : this.delivered.read()?.videoBilling);
     return Object.freeze({
       requestId: record.requestId,
       state: record.state,
+      costMilliunits:
+        record.result?.costMilliunits ?? record.estimatedCostMilliunits,
       destinationPath: record.input.path,
       computerId: record.input.computerId,
       owner: record.owner,
@@ -1238,6 +1257,9 @@ export class MediaOperationOwner {
               width: record.input.width,
               height: record.input.height,
               durationSeconds: record.input.durationSeconds,
+              ...(record.input.references?.some(
+                (reference) => reference.role === "guide-video",
+              ) && { guideVideo: true as const }),
               voice: voiceRefSchema.safeParse(record.input.voice).success
                 ? record.input.voice
                 : undefined,
@@ -1250,6 +1272,7 @@ export class MediaOperationOwner {
               bytes: output.bytes,
               format: output.format,
               contentType: outputMime(output.format),
+              ...(videoBilling !== undefined && { videoBilling }),
             }),
     });
   }
@@ -1654,6 +1677,9 @@ export class MediaOperationOwner {
               format: reference.format,
               width: String(reference.width),
               height: String(reference.height),
+              ...(reference.format === "mp4" && {
+                durationSeconds: String(reference.durationSeconds),
+              }),
             },
           },
         );
@@ -1772,12 +1798,22 @@ export class MediaOperationOwner {
           if (object === null)
             throw new Error("Media reference is unavailable");
           const metadata = referenceMetadataSchema.parse(object.customMetadata);
-          return {
-            ...metadata,
-            bytes: new Uint8Array(
-              await this.readArtifact(() => object.arrayBuffer()),
-            ),
-          };
+          const bytes = new Uint8Array(
+            await this.readArtifact(() => object.arrayBuffer()),
+          );
+          if (metadata.format === "mp4") {
+            if (metadata.durationSeconds === undefined)
+              throw new MediaOperationError("invalid_input");
+            const guide = {
+              ...metadata,
+              format: "mp4" as const,
+              durationSeconds: metadata.durationSeconds,
+              bytes,
+            };
+            assertGuideVideoReference(guide);
+            return guide;
+          }
+          return { ...metadata, format: metadata.format, bytes };
         }),
       );
       const audioReferences = await Promise.all(
@@ -1847,6 +1883,11 @@ export class MediaOperationOwner {
             controller.signal,
             record.input.outputFormat,
             audioReferences,
+            settings.references?.some(
+              (reference) => reference.role === "guide-video",
+            )
+              ? { executionId: record.operationId }
+              : undefined,
           ),
           timedOut,
         ]);
@@ -1972,7 +2013,13 @@ export class MediaOperationOwner {
         this.retentionStep = "commit";
         this.transition(leaseId, "generating", "writing", {
           estimatedCostMilliunits: record.estimatedCostMilliunits,
-          image: { bytes: kept.size, format: "mp4" },
+          image: {
+            bytes: kept.size,
+            format: "mp4",
+            ...(result.videoBilling !== undefined && {
+              videoBilling: result.videoBilling,
+            }),
+          },
           output: {
             key,
             version: kept.version,
@@ -2000,6 +2047,7 @@ export class MediaOperationOwner {
           result.format,
           undefined,
           signal,
+          result.videoBilling,
         );
       }
       signal.throwIfAborted();
@@ -2116,6 +2164,7 @@ export class MediaOperationOwner {
     formatInput: string,
     assembly?: MediaAssemblyMetadata,
     signal?: AbortSignal,
+    videoBilling?: MediaVideoBilling,
   ): Promise<MediaRetentionResult> {
     signal?.throwIfAborted();
     this.retentionStep = "validate";
@@ -2124,6 +2173,7 @@ export class MediaOperationOwner {
       format: formatInput,
     };
     if (assembly !== undefined) generated.assembly = assembly;
+    if (videoBilling !== undefined) generated.videoBilling = videoBilling;
     const image = mediaImageSchema.safeParse(generated);
     if (!image.success) throw new MediaOperationError("invalid_input");
     const record = this.requireRecord();
@@ -2381,7 +2431,9 @@ export class MediaOperationOwner {
       result.data.generationId !== record.operationId ||
       result.data.bytes !== record.image.bytes ||
       result.data.format !== record.image.format ||
-      result.data.costMilliunits !== record.estimatedCostMilliunits
+      (record.image.videoBilling === undefined
+        ? result.data.costMilliunits !== record.estimatedCostMilliunits
+        : result.data.costMilliunits > record.estimatedCostMilliunits)
     )
       throw new MediaOperationError("conflict");
     return this.transition(leaseId, "charging", "succeeded", {

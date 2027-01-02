@@ -529,6 +529,7 @@ describe("recovering and erasing by operation id", () => {
       expect(await retainedMedia(h, "request-a")).toEqual({
         requestId: "request-a",
         state: "generating",
+        costMilliunits: 125,
         destinationPath: request.path,
         computerId: "computer-a",
         owner: "installation-a",

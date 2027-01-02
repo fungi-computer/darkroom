@@ -14,7 +14,7 @@ import {
   mediaAudioSelectionSchema,
   mediaGenerationSelectionSchema,
   mediaRequestedImageFormatSchema,
-  mediaVideoSelectionSchema,
+  mediaGuidedVideoSelectionSchema,
   validateMediaGenerationSelection,
   validateMediaGenerationSettings,
   validateMediaVideoSelection,
@@ -96,7 +96,7 @@ export const mediaVideoBindingInputSchema = /* @__PURE__ */ z.strictObject({
   /** App-owned absolute folder; the host supplies Computer authority. */
   libraryPath: mediaBindingLibraryPathSchema,
   /** Catalog-backed video model, size, duration and references. */
-  settings: mediaVideoSelectionSchema,
+  settings: mediaGuidedVideoSelectionSchema,
 });
 /** Speech or music settings crossing the same scoped binding; audio takes no references. */
 export const mediaAudioBindingInputSchema = /* @__PURE__ */ z.strictObject({
@@ -114,6 +114,36 @@ export const mediaBindingGenerationSchema = /* @__PURE__ */ (() =>
   z.discriminatedUnion("kind", [
     mediaImageBindingInputSchema,
     mediaVideoBindingInputSchema,
+    mediaAudioBindingInputSchema,
+  ]))();
+/**
+ * The price a person accepted for one generation, in milliunits. The host
+ * compares it with its own price before it holds anything: dearer is refused.
+ */
+const acceptedPrice = /* @__PURE__ */ (() =>
+  z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional())();
+/**
+ * Every generation of the press this one belongs to, itself included. A host
+ * that holds the whole call to one ceiling reads what the others already cost
+ * before it admits any, so the order in which they arrive does not matter.
+ */
+const batchIds = /* @__PURE__ */ (() =>
+  z.array(mediaRequestIdSchema).max(8).optional())();
+/** A generation as an App's backend sends it, with the price it may not pass. */
+export const mediaBindingSendSchema = /* @__PURE__ */ (() =>
+  z.discriminatedUnion("kind", [
+    mediaImageBindingInputSchema.extend({
+      /** The most this generation may cost; a dearer one is never sent. */
+      spendLimitMilliunits: acceptedPrice,
+      /** Every generation of the same press, for the ceiling of the whole call. */
+      batchRequestIds: batchIds,
+    }),
+    mediaVideoBindingInputSchema.extend({
+      /** The most this generation may cost; a dearer one is never sent. */
+      spendLimitMilliunits: acceptedPrice,
+      /** Every generation of the same press, for the ceiling of the whole call. */
+      batchRequestIds: batchIds,
+    }),
     mediaAudioBindingInputSchema,
   ]))();
 /** Parsed generation command consumed by either host. */
@@ -148,8 +178,8 @@ export const mediaBindingCallSchema = /* @__PURE__ */ (() =>
     /* @__PURE__ */ z.strictObject({
       /** Execute or poll one admitted generation identity. */
       operation: /* @__PURE__ */ z.literal("generate"),
-      /** The App's captured generation selection and library folder. */
-      input: mediaBindingGenerationSchema,
+      /** The App's captured generation selection, library folder and ceiling. */
+      input: mediaBindingSendSchema,
     }),
     z.strictObject({
       /** Compose retained speech or video on the admitted Computer. */

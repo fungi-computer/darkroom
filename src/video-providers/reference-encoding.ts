@@ -27,6 +27,15 @@ export function audioDataUri(clip: MediaAudioReferenceBytes): string {
 }
 
 export function imageDataUri(image: MediaReferenceBytes): string {
+  if (image.format === "mp4")
+    throw new Error("An MP4 is not an image reference");
   const mime = image.format === "jpeg" ? "image/jpeg" : `image/${image.format}`;
   return `data:${mime};base64,${imageBase64(image)}`;
+}
+
+/** MiniMax takes the admitted saved MP4 inline, never a public storage URL. */
+export function videoDataUri(
+  video: Extract<MediaReferenceBytes, { format: "mp4" }>,
+): string {
+  return "data:video/mp4;base64," + base64(video.bytes);
 }

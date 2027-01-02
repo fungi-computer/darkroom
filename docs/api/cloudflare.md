@@ -202,7 +202,8 @@ read(...input):
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
-     outputCode?:   | "VIDEO_RESULT_ENVELOPE"
+     outputCode?:   | "VIDEO_BILLING_USAGE"
+        | "VIDEO_RESULT_ENVELOPE"
         | "VIDEO_RESULT_DOWNLOAD"
         | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
         | "VIDEO_RESULT_TOO_LARGE"
@@ -238,6 +239,11 @@ read(...input):
            height: number;
         };
       };
+     videoBilling?: Readonly<{
+        inputSeconds: number;
+        outputSeconds: number;
+        inputImageCount: number;
+     }>;
    }
      | null;
   result:   | {
@@ -270,21 +276,22 @@ erasure.
 \| `"succeeded"`; `providerDispatched`: `boolean`; `delivery?`:
 `"bringing-home"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
 `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
-`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_RESULT_ENVELOPE"` \|
-`"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \|
-`"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"`
-\| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \|
-`"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`: `true`; `provider?`:
-`MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string` \| `null`;
-`estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`: `number`;
-`format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{
-`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_BILLING_USAGE"` \|
+`"VIDEO_RESULT_ENVELOPE"` \| `"VIDEO_RESULT_DOWNLOAD"` \|
+`"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \| `"VIDEO_RESULT_TOO_LARGE"` \|
+`"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"` \| `"VIDEO_RESULT_STORE"` \|
+`"VIDEO_RESULT_COMMIT"` \| `"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`:
+`true`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`:
+`string` \| `null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \|
+\{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`:
+`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
+\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
 `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
-`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
-`generationId`: `string`; `bytes`: `number`; `format`: `string`;
-`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
-`number`; \}\> \| `null`
+`width`: `number`; `height`: `number`; \}; \}; `videoBilling?`: `Readonly`\<\{
+`inputSeconds`: `number`; `outputSeconds`: `number`; `inputImageCount`:
+`number`; \}\>; \} \| `null`; `result`: \| \{ `generationId`: `string`; `bytes`:
+`number`; `format`: `string`; `costMilliunits`: `number`; \} \| `null`;
+`createdAt`: `number`; `updatedAt`: `number`; \}\> \| `null`
 
 ##### readShare()
 
@@ -456,6 +463,7 @@ retained(...input): Promise<
      | "charging"
      | "written"
      | "succeeded";
+  costMilliunits: number | null;
   destinationPath: string;
   computerId: string;
   owner: string;
@@ -465,6 +473,7 @@ retained(...input): Promise<
      width?: number;
      height?: number;
      durationSeconds?: number;
+     guideVideo?: true;
      voice?: string;
    }>
      | null;
@@ -491,6 +500,11 @@ retained(...input): Promise<
      bytes: number;
      format: string;
      contentType: string;
+     videoBilling?: Readonly<{
+        inputSeconds: number;
+        outputSeconds: number;
+        inputImageCount: number;
+     }>;
    }>
      | null;
 }>
@@ -509,16 +523,18 @@ List retained metadata; terminal failure never exposes output. Null once erased.
 
 `Promise`\< \| `Readonly`\<\{ `requestId`: `string`; `state`: \| `"interrupted"`
 \| `"admitted"` \| `"estimating"` \| `"generating"` \| `"writing"` \|
-`"charging"` \| `"written"` \| `"succeeded"`; `destinationPath`: `string`;
-`computerId`: `string`; `owner`: `string`; `generation`: \| `Readonly`\<\{
-`model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`;
-`durationSeconds?`: `number`; `voice?`: `string`; \}\> \| `null`; `assembly`: \|
-\{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
-`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
-`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \} \|
-`null`; `output`: \| `Readonly`\<\{ `bytes`: `number`; `format`: `string`;
-`contentType`: `string`; \}\> \| `null`; \}\> \| `null`\>
+`"charging"` \| `"written"` \| `"succeeded"`; `costMilliunits`: `number` \|
+`null`; `destinationPath`: `string`; `computerId`: `string`; `owner`: `string`;
+`generation`: \| `Readonly`\<\{ `model`: `string`; `prompt`: `string`; `width?`:
+`number`; `height?`: `number`; `durationSeconds?`: `number`; `guideVideo?`:
+`true`; `voice?`: `string`; \}\> \| `null`; `assembly`: \| \{ `durationSeconds`:
+`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
+\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
+`width`: `number`; `height`: `number`; \}; \} \| `null`; `output`: \|
+`Readonly`\<\{ `bytes`: `number`; `format`: `string`; `contentType`: `string`;
+`videoBilling?`: `Readonly`\<\{ `inputSeconds`: `number`; `outputSeconds`:
+`number`; `inputImageCount`: `number`; \}\>; \}\> \| `null`; \}\> \| `null`\>
 
 ##### readRetained()
 
@@ -675,7 +691,8 @@ dispatchInBackground(...input): Promise<Readonly<{
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
-     outputCode?:   | "VIDEO_RESULT_ENVELOPE"
+     outputCode?:   | "VIDEO_BILLING_USAGE"
+        | "VIDEO_RESULT_ENVELOPE"
         | "VIDEO_RESULT_DOWNLOAD"
         | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
         | "VIDEO_RESULT_TOO_LARGE"
@@ -711,6 +728,11 @@ dispatchInBackground(...input): Promise<Readonly<{
            height: number;
         };
       };
+     videoBilling?: Readonly<{
+        inputSeconds: number;
+        outputSeconds: number;
+        inputImageCount: number;
+     }>;
    }
      | null;
   result:   | {
@@ -731,9 +753,9 @@ output, and releases the lease so a later retry saves and charges it.
 
 ###### Parameters
 
-| Parameter  | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Description |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
-| ...`input` | \[`string`, readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `format`: [`ImageFormat`](index.md#imageformat); `width`: `number`; `height`: `number`; `filename?`: `string`; \}\>[], readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `mimeType`: [`AudioReferenceMimeType`](index.md#audioreferencemimetype); `durationSeconds`: `number`; `filename?`: `string`; \}\>[], `Readonly`\<\{ `model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`; `steps?`: `number`; `guidance?`: `number`; `durationSeconds?`: `number`; `targetMegapixels?`: `number`; `voice?`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: readonly `Readonly`\<\{ `computerId`: `string`; `path`: `string`; `role?`: `"first-frame"` \| `"last-frame"` \| `"reference"`; \}\>[]; `audioReferences?`: readonly `Readonly`\<\{ `computerId`: `string`; `path`: `string`; `role?`: `"first-frame"` \| `"last-frame"` \| `"reference"`; \}\>[]; \}\>\] | -           |
+| Parameter  | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Description |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| ...`input` | \[`string`, readonly [`MediaReferenceBytes`](index.md#mediareferencebytes)[], readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `mimeType`: [`AudioReferenceMimeType`](index.md#audioreferencemimetype); `durationSeconds`: `number`; `filename?`: `string`; \}\>[], `Readonly`\<\{ `model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`; `steps?`: `number`; `guidance?`: `number`; `durationSeconds?`: `number`; `targetMegapixels?`: `number`; `voice?`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: readonly `Readonly`\<\{ `computerId`: `string`; `path`: `string`; `role?`: `"first-frame"` \| `"last-frame"` \| `"reference"` \| `"guide-video"`; \}\>[]; `audioReferences?`: readonly `Readonly`\<\{ `computerId`: `string`; `path`: `string`; `role?`: `"first-frame"` \| `"last-frame"` \| `"reference"` \| `"guide-video"`; \}\>[]; \}\>\] | -           |
 
 ###### Returns
 
@@ -743,21 +765,22 @@ output, and releases the lease so a later retry saves and charges it.
 \| `"written"` \| `"succeeded"`; `providerDispatched`: `boolean`; `delivery?`:
 `"bringing-home"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
 `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
-`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_RESULT_ENVELOPE"` \|
-`"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \|
-`"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"`
-\| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \|
-`"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`: `true`; `provider?`:
-`MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string` \| `null`;
-`estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`: `number`;
-`format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{
-`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_BILLING_USAGE"` \|
+`"VIDEO_RESULT_ENVELOPE"` \| `"VIDEO_RESULT_DOWNLOAD"` \|
+`"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \| `"VIDEO_RESULT_TOO_LARGE"` \|
+`"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"` \| `"VIDEO_RESULT_STORE"` \|
+`"VIDEO_RESULT_COMMIT"` \| `"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`:
+`true`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`:
+`string` \| `null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \|
+\{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`:
+`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
+\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
 `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
-`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
-`generationId`: `string`; `bytes`: `number`; `format`: `string`;
-`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
-`number`; \}\>\>
+`width`: `number`; `height`: `number`; \}; \}; `videoBilling?`: `Readonly`\<\{
+`inputSeconds`: `number`; `outputSeconds`: `number`; `inputImageCount`:
+`number`; \}\>; \} \| `null`; `result`: \| \{ `generationId`: `string`; `bytes`:
+`number`; `format`: `string`; `costMilliunits`: `number`; \} \| `null`;
+`createdAt`: `number`; `updatedAt`: `number`; \}\>\>
 
 ##### alarm()
 
@@ -788,9 +811,9 @@ An aborted in-flight provider call is terminal for this request ID.
 
 ###### Parameters
 
-| Parameter  | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Description |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| ...`input` | \[`string`, `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_RESULT_ENVELOPE"` \| `"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \| `"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"` \| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \| `"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\>, `string`\] | -           |
+| Parameter  | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Description |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| ...`input` | \[`string`, `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_BILLING_USAGE"` \| `"VIDEO_RESULT_ENVELOPE"` \| `"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \| `"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"` \| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \| `"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\>, `string`\] | -           |
 
 ###### Returns
 

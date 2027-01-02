@@ -1,3 +1,9 @@
+import { MAX_REFERENCE_BYTES } from "./reference-limits.js";
+export type { MediaVideoBilling, MediaVideoInputQuote } from "./guide-video.js";
+import {
+  assertGuideVideoReference,
+  guideVideoInputQuote,
+} from "./guide-video.js";
 export { backgroundProviderTimeoutMs } from "./media-run-lifetime.js";
 export { GATEWAY_VIDEO_MAX_BYTES } from "./gateway-wire.js";
 import { readResponseBytes } from "./preview-response.js";
@@ -20,13 +26,14 @@ import {
   mediaVideoResolutionSchema,
   mediaVideoAspectRatioSchema,
   mediaVideoReferenceRoleSchema,
+  mediaGuidedReferenceRoleSchema,
   MAX_MEDIA_PROMPT_LENGTH,
   transformMilliunits,
   type MediaAudioModel,
   type MediaCatalogueModel,
   type MediaModel,
   type MediaTransform,
-  type MediaVideoReferenceRole,
+  type MediaGuidedReferenceRole,
   type MediaCatalogue,
   type MediaVideoResolution,
   type MediaVideoAspectRatio,
@@ -66,6 +73,7 @@ export {
   mediaVideoResolutionSchema,
   mediaVideoAspectRatioSchema,
   mediaVideoReferenceRoleSchema,
+  mediaGuidedReferenceRoleSchema,
   mediaVideoFormatSchema,
   mediaVideoSchema,
   mediaAudioModelIdSchema,
@@ -95,6 +103,7 @@ export type {
   MediaVideoResolution,
   MediaVideoAspectRatio,
   MediaVideoReferenceRole,
+  MediaGuidedReferenceRole,
   MediaVideoModel,
   MediaVideoFormat,
   MediaAudioModelId,
@@ -109,7 +118,7 @@ export type MediaReference = Readonly<{
   /** Fixed destination or reference file path. */
   path: string;
   /** Video reference role; a single untagged host reference means first frame. */
-  role?: MediaVideoReferenceRole;
+  role?: MediaGuidedReferenceRole;
 }>;
 /** Supported still-image encodings. */
 export type ImageFormat = "png" | "jpeg" | "gif" | "webp";
@@ -118,7 +127,7 @@ export type ImageMimeType = `image/${ImageFormat}`;
 /** A saved generation: an image, an MP4 from a video model, or an MP3 from an audio model. */
 export type MediaOutputFormat = ImageFormat | "mp4" | "mp3";
 /** Decoded reference bytes and the dimensions sent to the provider. */
-export type MediaReferenceBytes = Readonly<{
+export type MediaReferenceImageBytes = Readonly<{
   /** Decoded reference image bytes. */
   bytes: Uint8Array;
   /** Actual reference image encoding. */
@@ -130,6 +139,17 @@ export type MediaReferenceBytes = Readonly<{
   /** Optional filename sent with multipart input. */
   filename?: string;
 }>;
+/** Authorized reference bytes; the actual encoding discriminates stills from guide videos. */
+export type MediaReferenceBytes =
+  | MediaReferenceImageBytes
+  | Readonly<
+      Omit<MediaReferenceImageBytes, "format"> & {
+        /** Parsed saved MP4, never an image data URI. */
+        format: "mp4";
+        /** Duration measured from the saved video track. */
+        durationSeconds: number;
+      }
+    >;
 /** Normalized model settings, including bounded host-selected references. */
 export type MediaGenerationSettings = Readonly<{
   /** Catalog model identifier. */
@@ -181,10 +201,14 @@ export type MediaProvider = (
   signal?: AbortSignal,
   outputFormat?: "png" | "jpeg" | "webp",
   audioReferences?: readonly MediaAudioReferenceBytes[],
+  /** Trusted owner execution identity for attributable supplier logs, never caller settings. */
+  execution?: Readonly<{
+    /** Existing Billing execution authorizing this dispatch. */ executionId: string;
+  }>,
 ) => Promise<MediaProviderResult>;
 
 /** A decoded reference image, fitted for the selected model. */
-export type FittedReferenceImage = Omit<MediaReferenceBytes, "filename">;
+export type FittedReferenceImage = Omit<MediaReferenceImageBytes, "filename">;
 /** Decode and fit a reference: image long edge within the model's catalog dimension, video short edge ≥320. */
 export type ReferenceImageFitter = (
   bytes: Uint8Array,
@@ -212,7 +236,7 @@ export type ImageViewFitter = (
 /** Reference images in one video request: every verified video model's catalog value. */
 const MAX_VIDEO_REFERENCE_COUNT = 4;
 /** Maximum decoded bytes per reference image. */
-export const MAX_REFERENCE_BYTES = 20 * 1024 * 1024;
+export { MAX_REFERENCE_BYTES } from "./reference-limits.js";
 /**
  * Maximum decoded bytes across every reference of one request. Base64 adds a
  * third, so 35 MiB becomes 49 MB on the wire, just under OpenAI's 50 MB cap
@@ -248,7 +272,7 @@ const boundedInteger = (
 const normalizeReference = (value: {
   computerId: string;
   path: string;
-  role?: MediaVideoReferenceRole | undefined;
+  role?: MediaGuidedReferenceRole | undefined;
 }): MediaReference => {
   const reference = {
     computerId: requiredString(value.computerId, "reference computerId"),
@@ -300,7 +324,7 @@ export const mediaGenerationSettingsSchema = /* @__PURE__ */ z
             /** Fixed destination or reference file path. */
             path: /* @__PURE__ */ z.string().min(1).max(4_096),
             /** Video-only reference role. */
-            role: /* @__PURE__ */ mediaVideoReferenceRoleSchema.optional(),
+            role: /* @__PURE__ */ mediaGuidedReferenceRoleSchema.optional(),
           })
           .strict(),
       )
@@ -360,6 +384,21 @@ export const mediaGenerationSelectionSchema =
       .max(MAX_AUDIO_REFERENCE_COUNT)
       .optional(),
   });
+/** The selection a host validates: an App's own backend may add one guide video. */
+const mediaHostSelectionSchema = /* @__PURE__ */ z.lazy(() =>
+  mediaGenerationSelectionSchema.extend({
+    references: z
+      .array(
+        z.strictObject({
+          computerId: z.string().min(1).max(256).optional(),
+          path: z.string().min(1).max(4_096),
+          role: mediaGuidedReferenceRoleSchema.optional(),
+        }),
+      )
+      .max(MAX_REFERENCE_COUNT)
+      .optional(),
+  }),
+);
 /** Generation settings with reference paths resolved by an admitting host. */
 export type MediaGenerationSelection = z.output<
   typeof mediaGenerationSelectionSchema
@@ -421,7 +460,7 @@ export const validateMediaGenerationSettings = (
 
 /** Validate selections without granting Computer authority. */
 export const validateMediaGenerationSelection = (
-  raw: z.input<typeof mediaGenerationSelectionSchema>,
+  raw: z.input<typeof mediaHostSelectionSchema>,
   catalogue: MediaCatalogue = mediaModels,
 ): Readonly<
   Omit<MediaGenerationSettings, "references" | "audioReferences"> & {
@@ -432,7 +471,7 @@ export const validateMediaGenerationSelection = (
       /** Optional reference Computer; authorization remains host-owned. */
       computerId?: string;
       /** Video-only reference role. */
-      role?: MediaVideoReferenceRole;
+      role?: MediaGuidedReferenceRole;
     }>[];
     /** Host-authorized reference audio clips. */
     audioReferences?: readonly Readonly<{
@@ -443,7 +482,7 @@ export const validateMediaGenerationSelection = (
     }>[];
   }
 > => {
-  const parsed = mediaGenerationSelectionSchema.safeParse(raw);
+  const parsed = mediaHostSelectionSchema.safeParse(raw);
   if (!parsed.success)
     throw new MediaSettingsError(
       "invalid_settings",
@@ -454,7 +493,7 @@ export const validateMediaGenerationSelection = (
     (reference: {
       path: string;
       computerId?: string | undefined;
-      role?: MediaVideoReferenceRole | undefined;
+      role?: MediaGuidedReferenceRole | undefined;
     }) => {
       const path = requiredString(reference.path, "reference path");
       const selection =
@@ -471,9 +510,9 @@ export const validateMediaGenerationSelection = (
 function normalizeGenerationSettings<
   InputReference extends {
     path: string;
-    role?: MediaVideoReferenceRole | undefined;
+    role?: MediaGuidedReferenceRole | undefined;
   },
-  Reference extends { path: string; role?: MediaVideoReferenceRole },
+  Reference extends { path: string; role?: MediaGuidedReferenceRole },
 >(
   input: Omit<
     z.output<typeof mediaGenerationSettingsSchema>,
@@ -641,7 +680,34 @@ function normalizeGenerationSettings<
 
   let references: readonly Reference[] | undefined;
   if (input.references !== undefined) {
-    if (input.references.length > model.input.maxReferences)
+    const guides = input.references.filter(
+      (reference) => reference.role === "guide-video",
+    );
+    if (guides.length > 0 && model.id !== "minimax/h3-max")
+      throw new MediaSettingsError(
+        "invalid_settings",
+        model.label + " does not take guide-video references",
+      );
+    if (guides.length > 1)
+      throw new MediaSettingsError(
+        "invalid_settings",
+        "MiniMax H3 Max takes one guide video.",
+      );
+    if (
+      guides.length > 0 &&
+      (input.durationSeconds !== 5 ||
+        (input.resolution !== "480p" && input.resolution !== "768p") ||
+        input.aspectRatio !== "16:9" ||
+        input.references.some(
+          (reference) =>
+            reference.role !== "guide-video" && reference.role !== "reference",
+        ))
+    )
+      throw new MediaSettingsError(
+        "invalid_settings",
+        "A guide video takes five seconds, 480p or 768p, 16:9, with reference pictures only.",
+      );
+    if (input.references.length - guides.length > model.input.maxReferences)
       throw new MediaSettingsError(
         "invalid_settings",
         `${model.id} accepts at most ${String(model.input.maxReferences)} reference images`,
@@ -692,7 +758,10 @@ function normalizeGenerationSettings<
       }));
       const roles = references.map((reference) => reference.role);
       const refused = roles.find(
-        (role) => role === undefined || !video.referenceRoles.includes(role),
+        // The guide was admitted for its own model above; it is never listed.
+        (role) =>
+          role === undefined ||
+          (role !== "guide-video" && !video.referenceRoles.includes(role)),
       );
       if (refused !== undefined || roles.includes(undefined))
         throw new MediaSettingsError(
@@ -817,8 +886,17 @@ export const mediaVideoReferenceSchema = /* @__PURE__ */ z.lazy(() =>
     role: mediaVideoReferenceRoleSchema,
   }),
 );
+/** A picture, or the guide video only an App's own backend selects. */
+export const mediaGuidedVideoReferenceSchema = /* @__PURE__ */ z.lazy(() =>
+  mediaVideoReferenceSchema.unwrap().extend({
+    /** A picture's role, or the one of the guide video to follow. */
+    role: mediaGuidedReferenceRoleSchema,
+  }),
+);
 /** One path-only video reference. */
-export type MediaVideoReference = z.output<typeof mediaVideoReferenceSchema>;
+export type MediaVideoReference = z.output<
+  typeof mediaGuidedVideoReferenceSchema
+>;
 /** Path-only audio reference; the host supplies authority and reads its bytes. */
 export const mediaAudioReferenceSelectionSchema = /* @__PURE__ */ z.lazy(() =>
   z.strictObject({
@@ -861,18 +939,31 @@ export const mediaVideoSelectionSchema = /* @__PURE__ */ z.lazy(() =>
   }),
 );
 /**
+ * The selection an App's own backend sends: the same choices, and beside up to
+ * four pictures one saved guide video.
+ */
+export const mediaGuidedVideoSelectionSchema = /* @__PURE__ */ z.lazy(() =>
+  mediaVideoSelectionSchema.unwrap().extend({
+    /** Up to four pictures and one guide. */
+    references: z
+      .array(mediaGuidedVideoReferenceSchema)
+      .max(MAX_VIDEO_REFERENCE_COUNT + 1)
+      .optional(),
+  }),
+);
+/**
  * The same selection for a host's own catalogue: the model is any id that
  * catalogue lists, checked by `validateMediaVideoSelection`. Keep this
  * derivative lazy too: unwrapping at import time builds the video graph.
  */
 const catalogueVideoSelectionSchema = /* @__PURE__ */ z.lazy(() =>
-  mediaVideoSelectionSchema
+  mediaGuidedVideoSelectionSchema
     .unwrap()
     .extend({ model: z.string().min(1).max(256) }),
 );
 /** Caller video selection before defaults and model-specific refinements. */
 export type MediaVideoSelectionInput = z.input<
-  typeof mediaVideoSelectionSchema
+  typeof mediaGuidedVideoSelectionSchema
 >;
 /** Normalized path-only video settings, ready for host-authorized reference hydration. */
 export type MediaVideoSelection = Readonly<{
@@ -969,7 +1060,7 @@ export function validateMediaVideoSelection(
   if (normalized.references !== undefined)
     selection.references = Object.freeze(
       normalized.references.map((reference) =>
-        Object.freeze(mediaVideoReferenceSchema.parse(reference)),
+        Object.freeze(mediaGuidedVideoReferenceSchema.parse(reference)),
       ),
     );
   if (normalized.audioReferences !== undefined)
@@ -989,9 +1080,9 @@ export function validateMediaVideoSelection(
 function normalizeTransformSettings<
   InputReference extends {
     path: string;
-    role?: MediaVideoReferenceRole | undefined;
+    role?: MediaGuidedReferenceRole | undefined;
   },
-  Reference extends { path: string; role?: MediaVideoReferenceRole },
+  Reference extends { path: string; role?: MediaGuidedReferenceRole },
 >(
   model: MediaCatalogueModel,
   transform: MediaTransform,
@@ -1132,7 +1223,10 @@ export const resolveMediaReferences = async (
   if (model === undefined)
     throw new MediaSettingsError("unknown_model", "unknown Media model");
   const references = settings.references ?? [];
-  if (references.length > model.input.maxReferences)
+  if (
+    references.filter((reference) => reference.role !== "guide-video").length >
+    model.input.maxReferences
+  )
     throw new MediaSettingsError(
       "invalid_settings",
       `${model.id} accepts at most ${String(model.input.maxReferences)} reference images`,
@@ -1140,7 +1234,14 @@ export const resolveMediaReferences = async (
   let totalBytes = 0;
   const resolve = async (reference: (typeof references)[number]) => {
     const image = await reader.read(reference, settings.model);
-    if (
+    if (reference.role === "guide-video") {
+      assertGuideVideoReference(image);
+    } else if (image.format === "mp4") {
+      throw new MediaSettingsError(
+        "unsupported_type",
+        "An MP4 needs the guide-video role.",
+      );
+    } else if (
       !imageFormats.has(image.format) ||
       !Number.isSafeInteger(image.width) ||
       !Number.isSafeInteger(image.height) ||
@@ -1280,6 +1381,11 @@ export const buildProviderInput = (
   if (settings.steps !== undefined && model.input.steps === "steps")
     body.append("steps", String(settings.steps));
   references.forEach((reference, index) => {
+    if (reference.format === "mp4")
+      throw new MediaSettingsError(
+        "unsupported_type",
+        "This image model does not take guide videos.",
+      );
     body.append(
       `${model.input.referenceField ?? "input_image_"}${String(index)}`,
       new Blob([new Uint8Array(reference.bytes).buffer], {
@@ -1551,10 +1657,14 @@ export type MediaVideoQuoteSettings = ReturnType<
   typeof validateMediaGenerationSelection
 >;
 
-/** Provider video cost from `catalogue`, in milliunits (1 cent = 1,000). Video-input references are unsupported. */
+/** Provider hold from the catalog: output seconds plus authorized guide seconds in the conservative case. */
 export function estimateVideoMilliunits(
   settings: MediaVideoQuoteSettings,
   catalogue: MediaCatalogue = mediaModels,
+  references: readonly Readonly<{
+    format?: string;
+    durationSeconds?: number;
+  }>[] = [],
 ): number {
   const checked = validateMediaGenerationSelection(
     {
@@ -1587,7 +1697,14 @@ export function estimateVideoMilliunits(
     checked.generateAudio === true
       ? price.audioMilliunitsPerSecond
       : price.silentMilliunitsPerSecond;
-  return rate * checked.durationSeconds;
+  const input = guideVideoInputQuote(checked, references);
+  return (
+    rate * checked.durationSeconds +
+    (input === undefined
+      ? 0
+      : input.seconds * input.inputSecondMilliunits +
+        input.referenceImages * input.referenceImageMilliunits)
+  );
 }
 
 export { readResponseBytes } from "./preview-response.js";

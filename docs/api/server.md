@@ -187,7 +187,8 @@ read():
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
-     outputCode?:   | "VIDEO_RESULT_ENVELOPE"
+     outputCode?:   | "VIDEO_BILLING_USAGE"
+        | "VIDEO_RESULT_ENVELOPE"
         | "VIDEO_RESULT_DOWNLOAD"
         | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
         | "VIDEO_RESULT_TOO_LARGE"
@@ -223,6 +224,11 @@ read():
            height: number;
         };
       };
+     videoBilling?: Readonly<{
+        inputSeconds: number;
+        outputSeconds: number;
+        inputImageCount: number;
+     }>;
    }
      | null;
   result:   | {
@@ -249,21 +255,22 @@ erasure.
 \| `"succeeded"`; `providerDispatched`: `boolean`; `delivery?`:
 `"bringing-home"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
 `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
-`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_RESULT_ENVELOPE"` \|
-`"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \|
-`"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"`
-\| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \|
-`"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`: `true`; `provider?`:
-`MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string` \| `null`;
-`estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`: `number`;
-`format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{
-`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_BILLING_USAGE"` \|
+`"VIDEO_RESULT_ENVELOPE"` \| `"VIDEO_RESULT_DOWNLOAD"` \|
+`"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \| `"VIDEO_RESULT_TOO_LARGE"` \|
+`"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"` \| `"VIDEO_RESULT_STORE"` \|
+`"VIDEO_RESULT_COMMIT"` \| `"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`:
+`true`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`:
+`string` \| `null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \|
+\{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`:
+`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
+\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
 `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
-`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
-`generationId`: `string`; `bytes`: `number`; `format`: `string`;
-`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
-`number`; \}\> \| `null`
+`width`: `number`; `height`: `number`; \}; \}; `videoBilling?`: `Readonly`\<\{
+`inputSeconds`: `number`; `outputSeconds`: `number`; `inputImageCount`:
+`number`; \}\>; \} \| `null`; `result`: \| \{ `generationId`: `string`; `bytes`:
+`number`; `format`: `string`; `costMilliunits`: `number`; \} \| `null`;
+`createdAt`: `number`; `updatedAt`: `number`; \}\> \| `null`
 
 ##### isErased()
 
@@ -448,6 +455,7 @@ retained(namespace, requestId): Promise<
      | "charging"
      | "written"
      | "succeeded";
+  costMilliunits: number | null;
   destinationPath: string;
   computerId: string;
   owner: string;
@@ -457,6 +465,7 @@ retained(namespace, requestId): Promise<
      width?: number;
      height?: number;
      durationSeconds?: number;
+     guideVideo?: true;
      voice?: string;
    }>
      | null;
@@ -483,6 +492,11 @@ retained(namespace, requestId): Promise<
      bytes: number;
      format: string;
      contentType: string;
+     videoBilling?: Readonly<{
+        inputSeconds: number;
+        outputSeconds: number;
+        inputImageCount: number;
+     }>;
    }>
      | null;
 }>
@@ -502,16 +516,18 @@ List retained metadata; terminal failure never exposes output. Null once erased.
 
 `Promise`\< \| `Readonly`\<\{ `requestId`: `string`; `state`: \| `"interrupted"`
 \| `"admitted"` \| `"estimating"` \| `"generating"` \| `"writing"` \|
-`"charging"` \| `"written"` \| `"succeeded"`; `destinationPath`: `string`;
-`computerId`: `string`; `owner`: `string`; `generation`: \| `Readonly`\<\{
-`model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`;
-`durationSeconds?`: `number`; `voice?`: `string`; \}\> \| `null`; `assembly`: \|
-\{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
-`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
-`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \} \|
-`null`; `output`: \| `Readonly`\<\{ `bytes`: `number`; `format`: `string`;
-`contentType`: `string`; \}\> \| `null`; \}\> \| `null`\>
+`"charging"` \| `"written"` \| `"succeeded"`; `costMilliunits`: `number` \|
+`null`; `destinationPath`: `string`; `computerId`: `string`; `owner`: `string`;
+`generation`: \| `Readonly`\<\{ `model`: `string`; `prompt`: `string`; `width?`:
+`number`; `height?`: `number`; `durationSeconds?`: `number`; `guideVideo?`:
+`true`; `voice?`: `string`; \}\> \| `null`; `assembly`: \| \{ `durationSeconds`:
+`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
+\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
+`width`: `number`; `height`: `number`; \}; \} \| `null`; `output`: \|
+`Readonly`\<\{ `bytes`: `number`; `format`: `string`; `contentType`: `string`;
+`videoBilling?`: `Readonly`\<\{ `inputSeconds`: `number`; `outputSeconds`:
+`number`; `inputImageCount`: `number`; \}\>; \}\> \| `null`; \}\> \| `null`\>
 
 ##### readRetained()
 
@@ -635,7 +651,8 @@ recordEstimate(leaseId, costMilliunits): Readonly<{
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
-     outputCode?:   | "VIDEO_RESULT_ENVELOPE"
+     outputCode?:   | "VIDEO_BILLING_USAGE"
+        | "VIDEO_RESULT_ENVELOPE"
         | "VIDEO_RESULT_DOWNLOAD"
         | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
         | "VIDEO_RESULT_TOO_LARGE"
@@ -671,6 +688,11 @@ recordEstimate(leaseId, costMilliunits): Readonly<{
            height: number;
         };
       };
+     videoBilling?: Readonly<{
+        inputSeconds: number;
+        outputSeconds: number;
+        inputImageCount: number;
+     }>;
    }
      | null;
   result:   | {
@@ -702,21 +724,22 @@ Pin the admitted price and begin the generation lease.
 \| `"succeeded"`; `providerDispatched`: `boolean`; `delivery?`:
 `"bringing-home"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
 `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
-`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_RESULT_ENVELOPE"` \|
-`"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \|
-`"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"`
-\| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \|
-`"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`: `true`; `provider?`:
-`MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string` \| `null`;
-`estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`: `number`;
-`format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{
-`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_BILLING_USAGE"` \|
+`"VIDEO_RESULT_ENVELOPE"` \| `"VIDEO_RESULT_DOWNLOAD"` \|
+`"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \| `"VIDEO_RESULT_TOO_LARGE"` \|
+`"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"` \| `"VIDEO_RESULT_STORE"` \|
+`"VIDEO_RESULT_COMMIT"` \| `"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`:
+`true`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`:
+`string` \| `null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \|
+\{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`:
+`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
+\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
 `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
-`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
-`generationId`: `string`; `bytes`: `number`; `format`: `string`;
-`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
-`number`; \}\>
+`width`: `number`; `height`: `number`; \}; \}; `videoBilling?`: `Readonly`\<\{
+`inputSeconds`: `number`; `outputSeconds`: `number`; `inputImageCount`:
+`number`; \}\>; \} \| `null`; `result`: \| \{ `generationId`: `string`; `bytes`:
+`number`; `format`: `string`; `costMilliunits`: `number`; \} \| `null`;
+`createdAt`: `number`; `updatedAt`: `number`; \}\>
 
 ##### dispatchInBackground()
 
@@ -745,7 +768,8 @@ dispatchInBackground(
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
-     outputCode?:   | "VIDEO_RESULT_ENVELOPE"
+     outputCode?:   | "VIDEO_BILLING_USAGE"
+        | "VIDEO_RESULT_ENVELOPE"
         | "VIDEO_RESULT_DOWNLOAD"
         | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
         | "VIDEO_RESULT_TOO_LARGE"
@@ -781,6 +805,11 @@ dispatchInBackground(
            height: number;
         };
       };
+     videoBilling?: Readonly<{
+        inputSeconds: number;
+        outputSeconds: number;
+        inputImageCount: number;
+     }>;
    }
      | null;
   result:   | {
@@ -804,7 +833,7 @@ output, and releases the lease so a later retry saves and charges it.
 | Parameter         | Type                                                                                                                                                                               |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `leaseId`         | `string`                                                                                                                                                                           |
-| `references`      | readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `format`: [`ImageFormat`](index.md#imageformat); `width`: `number`; `height`: `number`; `filename?`: `string`; \}\>[]               |
+| `references`      | readonly [`MediaReferenceBytes`](index.md#mediareferencebytes)[]                                                                                                                   |
 | `audioReferences` | readonly `Readonly`\<\{ `bytes`: `Uint8Array`; `mimeType`: [`AudioReferenceMimeType`](index.md#audioreferencemimetype); `durationSeconds`: `number`; `filename?`: `string`; \}\>[] |
 | `settings`        | [`MediaGenerationSettings`](index.md#mediagenerationsettings)                                                                                                                      |
 
@@ -816,21 +845,22 @@ output, and releases the lease so a later retry saves and charges it.
 \| `"written"` \| `"succeeded"`; `providerDispatched`: `boolean`; `delivery?`:
 `"bringing-home"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
 `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
-`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_RESULT_ENVELOPE"` \|
-`"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \|
-`"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"`
-\| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \|
-`"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`: `true`; `provider?`:
-`MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string` \| `null`;
-`estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`: `number`;
-`format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{
-`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_BILLING_USAGE"` \|
+`"VIDEO_RESULT_ENVELOPE"` \| `"VIDEO_RESULT_DOWNLOAD"` \|
+`"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \| `"VIDEO_RESULT_TOO_LARGE"` \|
+`"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"` \| `"VIDEO_RESULT_STORE"` \|
+`"VIDEO_RESULT_COMMIT"` \| `"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`:
+`true`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`:
+`string` \| `null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \|
+\{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`:
+`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
+\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
 `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
-`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
-`generationId`: `string`; `bytes`: `number`; `format`: `string`;
-`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
-`number`; \}\>\>
+`width`: `number`; `height`: `number`; \}; \}; `videoBilling?`: `Readonly`\<\{
+`inputSeconds`: `number`; `outputSeconds`: `number`; `inputImageCount`:
+`number`; \}\>; \} \| `null`; `result`: \| \{ `generationId`: `string`; `bytes`:
+`number`; `format`: `string`; `costMilliunits`: `number`; \} \| `null`;
+`createdAt`: `number`; `updatedAt`: `number`; \}\>\>
 
 ##### nextBackgroundWake()
 
@@ -870,11 +900,11 @@ An aborted in-flight provider call is terminal for this request ID.
 
 ###### Parameters
 
-| Parameter            | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `leaseId`            | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `failureInput?`      | `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_RESULT_ENVELOPE"` \| `"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \| `"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"` \| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \| `"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\> |
-| `localRefusalInput?` | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Parameter            | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `leaseId`            | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `failureInput?`      | `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`; `safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_BILLING_USAGE"` \| `"VIDEO_RESULT_ENVELOPE"` \| `"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \| `"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"` \| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \| `"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`: `true`; `provider?`: `MediaProviderDiagnostic`; \}\> |
+| `localRefusalInput?` | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 ###### Returns
 
@@ -990,7 +1020,8 @@ recordWritten(
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
-     outputCode?:   | "VIDEO_RESULT_ENVELOPE"
+     outputCode?:   | "VIDEO_BILLING_USAGE"
+        | "VIDEO_RESULT_ENVELOPE"
         | "VIDEO_RESULT_DOWNLOAD"
         | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
         | "VIDEO_RESULT_TOO_LARGE"
@@ -1026,6 +1057,11 @@ recordWritten(
            height: number;
         };
       };
+     videoBilling?: Readonly<{
+        inputSeconds: number;
+        outputSeconds: number;
+        inputImageCount: number;
+     }>;
    }
      | null;
   result:   | {
@@ -1044,14 +1080,15 @@ Record a destination write and move to idempotent settlement.
 
 ###### Parameters
 
-| Parameter           | Type                                                                                                                                                                                                                                                                                                                                                                          | Description                                                       |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `leaseId`           | `string`                                                                                                                                                                                                                                                                                                                                                                      | -                                                                 |
-| `receipt`           | `string`                                                                                                                                                                                                                                                                                                                                                                      | -                                                                 |
-| `written`           | \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \} | -                                                                 |
-| `written.bytes`     | `number`                                                                                                                                                                                                                                                                                                                                                                      | Output byte length.                                               |
-| `written.format`    | `string`                                                                                                                                                                                                                                                                                                                                                                      | Actual output encoding.                                           |
-| `written.assembly?` | \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}                                                            | Facts from a local composition, captured with its retained bytes. |
+| Parameter               | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Description                                                       |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `leaseId`               | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | -                                                                 |
+| `receipt`               | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | -                                                                 |
+| `written`               | \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; `videoBilling?`: `Readonly`\<\{ `inputSeconds`: `number`; `outputSeconds`: `number`; `inputImageCount`: `number`; \}\>; \} | -                                                                 |
+| `written.bytes`         | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Output byte length.                                               |
+| `written.format`        | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Actual output encoding.                                           |
+| `written.assembly?`     | \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}                                                                                                                                                                                    | Facts from a local composition, captured with its retained bytes. |
+| `written.videoBilling?` | `Readonly`\<\{ `inputSeconds`: `number`; `outputSeconds`: `number`; `inputImageCount`: `number`; \}\>                                                                                                                                                                                                                                                                                                                                                                                                 | Guided supplier billing facts captured with these exact bytes.    |
 
 ###### Returns
 
@@ -1061,21 +1098,22 @@ Record a destination write and move to idempotent settlement.
 \| `"succeeded"`; `providerDispatched`: `boolean`; `delivery?`:
 `"bringing-home"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
 `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
-`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_RESULT_ENVELOPE"` \|
-`"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \|
-`"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"`
-\| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \|
-`"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`: `true`; `provider?`:
-`MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string` \| `null`;
-`estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`: `number`;
-`format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{
-`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_BILLING_USAGE"` \|
+`"VIDEO_RESULT_ENVELOPE"` \| `"VIDEO_RESULT_DOWNLOAD"` \|
+`"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \| `"VIDEO_RESULT_TOO_LARGE"` \|
+`"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"` \| `"VIDEO_RESULT_STORE"` \|
+`"VIDEO_RESULT_COMMIT"` \| `"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`:
+`true`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`:
+`string` \| `null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \|
+\{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`:
+`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
+\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
 `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
-`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
-`generationId`: `string`; `bytes`: `number`; `format`: `string`;
-`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
-`number`; \}\>
+`width`: `number`; `height`: `number`; \}; \}; `videoBilling?`: `Readonly`\<\{
+`inputSeconds`: `number`; `outputSeconds`: `number`; `inputImageCount`:
+`number`; \}\>; \} \| `null`; `result`: \| \{ `generationId`: `string`; `bytes`:
+`number`; `format`: `string`; `costMilliunits`: `number`; \} \| `null`;
+`createdAt`: `number`; `updatedAt`: `number`; \}\>
 
 ##### recordWrittenWithoutSettlement()
 
@@ -1103,7 +1141,8 @@ recordWrittenWithoutSettlement(
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
-     outputCode?:   | "VIDEO_RESULT_ENVELOPE"
+     outputCode?:   | "VIDEO_BILLING_USAGE"
+        | "VIDEO_RESULT_ENVELOPE"
         | "VIDEO_RESULT_DOWNLOAD"
         | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
         | "VIDEO_RESULT_TOO_LARGE"
@@ -1139,6 +1178,11 @@ recordWrittenWithoutSettlement(
            height: number;
         };
       };
+     videoBilling?: Readonly<{
+        inputSeconds: number;
+        outputSeconds: number;
+        inputImageCount: number;
+     }>;
    }
      | null;
   result:   | {
@@ -1159,14 +1203,15 @@ repeats provider generation.
 
 ###### Parameters
 
-| Parameter           | Type                                                                                                                                                                                                                                                                                                                                                                          | Description                                                       |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `leaseId`           | `string`                                                                                                                                                                                                                                                                                                                                                                      | -                                                                 |
-| `receipt`           | `string`                                                                                                                                                                                                                                                                                                                                                                      | -                                                                 |
-| `written`           | \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; \} | -                                                                 |
-| `written.bytes`     | `number`                                                                                                                                                                                                                                                                                                                                                                      | Output byte length.                                               |
-| `written.format`    | `string`                                                                                                                                                                                                                                                                                                                                                                      | Actual output encoding.                                           |
-| `written.assembly?` | \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}                                                            | Facts from a local composition, captured with its retained bytes. |
+| Parameter               | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Description                                                       |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `leaseId`               | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | -                                                                 |
+| `receipt`               | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | -                                                                 |
+| `written`               | \{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}; `videoBilling?`: `Readonly`\<\{ `inputSeconds`: `number`; `outputSeconds`: `number`; `inputImageCount`: `number`; \}\>; \} | -                                                                 |
+| `written.bytes`         | `number`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Output byte length.                                               |
+| `written.format`        | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Actual output encoding.                                           |
+| `written.assembly?`     | \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \}                                                                                                                                                                                    | Facts from a local composition, captured with its retained bytes. |
+| `written.videoBilling?` | `Readonly`\<\{ `inputSeconds`: `number`; `outputSeconds`: `number`; `inputImageCount`: `number`; \}\>                                                                                                                                                                                                                                                                                                                                                                                                 | Guided supplier billing facts captured with these exact bytes.    |
 
 ###### Returns
 
@@ -1176,21 +1221,22 @@ repeats provider generation.
 \| `"succeeded"`; `providerDispatched`: `boolean`; `delivery?`:
 `"bringing-home"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
 `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
-`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_RESULT_ENVELOPE"` \|
-`"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \|
-`"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"`
-\| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \|
-`"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`: `true`; `provider?`:
-`MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string` \| `null`;
-`estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`: `number`;
-`format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{
-`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_BILLING_USAGE"` \|
+`"VIDEO_RESULT_ENVELOPE"` \| `"VIDEO_RESULT_DOWNLOAD"` \|
+`"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \| `"VIDEO_RESULT_TOO_LARGE"` \|
+`"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"` \| `"VIDEO_RESULT_STORE"` \|
+`"VIDEO_RESULT_COMMIT"` \| `"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`:
+`true`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`:
+`string` \| `null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \|
+\{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`:
+`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
+\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
 `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
-`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
-`generationId`: `string`; `bytes`: `number`; `format`: `string`;
-`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
-`number`; \}\>
+`width`: `number`; `height`: `number`; \}; \}; `videoBilling?`: `Readonly`\<\{
+`inputSeconds`: `number`; `outputSeconds`: `number`; `inputImageCount`:
+`number`; \}\>; \} \| `null`; `result`: \| \{ `generationId`: `string`; `bytes`:
+`number`; `format`: `string`; `costMilliunits`: `number`; \} \| `null`;
+`createdAt`: `number`; `updatedAt`: `number`; \}\>
 
 ##### recordSucceeded()
 
@@ -1214,7 +1260,8 @@ recordSucceeded(leaseId, resultInput): Readonly<{
   providerFailure:   | Readonly<{
      stage: "provider" | "normalization";
      safetyRefused: boolean;
-     outputCode?:   | "VIDEO_RESULT_ENVELOPE"
+     outputCode?:   | "VIDEO_BILLING_USAGE"
+        | "VIDEO_RESULT_ENVELOPE"
         | "VIDEO_RESULT_DOWNLOAD"
         | "VIDEO_RESULT_ADDRESS_UNAVAILABLE"
         | "VIDEO_RESULT_TOO_LARGE"
@@ -1250,6 +1297,11 @@ recordSucceeded(leaseId, resultInput): Readonly<{
            height: number;
         };
       };
+     videoBilling?: Readonly<{
+        inputSeconds: number;
+        outputSeconds: number;
+        inputImageCount: number;
+     }>;
    }
      | null;
   result:   | {
@@ -1285,21 +1337,22 @@ Commit the settled receipt after verifying the saved output and admitted price.
 \| `"succeeded"`; `providerDispatched`: `boolean`; `delivery?`:
 `"bringing-home"`; `spentFailure`: `"output_format_mismatch"` \| `null`;
 `providerFailure`: \| `Readonly`\<\{ `stage`: `"provider"` \| `"normalization"`;
-`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_RESULT_ENVELOPE"` \|
-`"VIDEO_RESULT_DOWNLOAD"` \| `"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \|
-`"VIDEO_RESULT_TOO_LARGE"` \| `"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"`
-\| `"VIDEO_RESULT_STORE"` \| `"VIDEO_RESULT_COMMIT"` \|
-`"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`: `true`; `provider?`:
-`MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`: `string` \| `null`;
-`estimatedCostMilliunits`: `number` \| `null`; `image`: \| \{ `bytes`: `number`;
-`format`: `string`; `assembly?`: \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \} \| \{
-`durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`safetyRefused`: `boolean`; `outputCode?`: \| `"VIDEO_BILLING_USAGE"` \|
+`"VIDEO_RESULT_ENVELOPE"` \| `"VIDEO_RESULT_DOWNLOAD"` \|
+`"VIDEO_RESULT_ADDRESS_UNAVAILABLE"` \| `"VIDEO_RESULT_TOO_LARGE"` \|
+`"VIDEO_RESULT_TYPE"` \| `"VIDEO_RESULT_TIMEOUT"` \| `"VIDEO_RESULT_STORE"` \|
+`"VIDEO_RESULT_COMMIT"` \| `"VIDEO_RESULT_POLICY_LIMIT"`; `inputRefused?`:
+`true`; `provider?`: `MediaProviderDiagnostic`; \}\> \| `null`; `localRefusal`:
+`string` \| `null`; `estimatedCostMilliunits`: `number` \| `null`; `image`: \|
+\{ `bytes`: `number`; `format`: `string`; `assembly?`: \| \{ `durationSeconds`:
+`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
+\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
 `kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
-`width`: `number`; `height`: `number`; \}; \}; \} \| `null`; `result`: \| \{
-`generationId`: `string`; `bytes`: `number`; `format`: `string`;
-`costMilliunits`: `number`; \} \| `null`; `createdAt`: `number`; `updatedAt`:
-`number`; \}\>
+`width`: `number`; `height`: `number`; \}; \}; `videoBilling?`: `Readonly`\<\{
+`inputSeconds`: `number`; `outputSeconds`: `number`; `inputImageCount`:
+`number`; \}\>; \} \| `null`; `result`: \| \{ `generationId`: `string`; `bytes`:
+`number`; `format`: `string`; `costMilliunits`: `number`; \} \| `null`;
+`createdAt`: `number`; `updatedAt`: `number`; \}\>
 
 ##### releaseEstimate()
 
@@ -1533,6 +1586,7 @@ Why the host's billing owner refused to admit a new generation.
 type MediaUnits = Readonly<{
   unit: MediaBillingUnit;
   units: number;
+  videoInput?: MediaVideoInputQuote;
 }>;
 ```
 
@@ -1651,7 +1705,13 @@ type MediaMetering = Readonly<{
       priceMilliunits: number;
     }>
   >;
-  settle: (input) => Promise<"none" | "unknown">;
+  settle: (input) => Promise<
+    | "none"
+    | "unknown"
+    | Readonly<{
+        costMilliunits: number;
+      }>
+  >;
 }>;
 ```
 
@@ -1911,6 +1971,7 @@ Exact provider bytes an operation retained, before any provenance.
 type MediaRetained = Readonly<{
   requestId: string;
   state: MediaOperationState;
+  costMilliunits: number | null;
   destinationPath: string;
   computerId: string;
   owner: string;
@@ -1920,6 +1981,7 @@ type MediaRetained = Readonly<{
     width?: number;
     height?: number;
     durationSeconds?: number;
+    guideVideo?: true;
     voice?: string;
   }> | null;
   assembly: MediaAssemblyMetadata | null;
@@ -1927,6 +1989,7 @@ type MediaRetained = Readonly<{
     bytes: number;
     format: string;
     contentType: string;
+    videoBilling?: MediaVideoBilling;
   }> | null;
 }>;
 ```
@@ -2866,12 +2929,12 @@ const mediaVideoBindingInputSchema: ZodObject<{
      durationSeconds: ZodOptional<ZodNumber>;
      generateAudio: ZodOptional<ZodBoolean>;
      useVirtualAvatar: ZodOptional<ZodBoolean>;
+     audioReferences: ZodOptional<ZodArray<ZodLazy<ZodObject<{
+        path: ZodString;
+     }, $strict>>>>;
      references: ZodOptional<ZodArray<ZodLazy<ZodObject<{
         path: ZodString;
         role: ZodEnum<...>;
-     }, $strict>>>>;
-     audioReferences: ZodOptional<ZodArray<ZodLazy<ZodObject<{
-        path: ZodString;
      }, $strict>>>>;
   }, $strict>>;
 }, $strict>;
@@ -2959,8 +3022,8 @@ const mediaBindingGenerationSchema: ZodDiscriminatedUnion<[ZodObject<{
      durationSeconds: ZodOptional<ZodNumber>;
      generateAudio: ZodOptional<ZodBoolean>;
      useVirtualAvatar: ZodOptional<ZodBoolean>;
-     references: ZodOptional<ZodArray<ZodLazy<ZodObject<..., ...>>>>;
      audioReferences: ZodOptional<ZodArray<ZodLazy<ZodObject<..., ...>>>>;
+     references: ZodOptional<ZodArray<ZodLazy<ZodObject<..., ...>>>>;
   }, $strict>>;
 }, $strict>, ZodObject<{
   kind: ZodLiteral<"audio">;
@@ -3032,6 +3095,8 @@ const mediaBindingCallSchema: ZodDiscriminatedUnion<[ZodObject<{
         jpeg: ...;
         webp: ...;
      }>>;
+     spendLimitMilliunits: ZodOptional<ZodNumber>;
+     batchRequestIds: ZodOptional<ZodArray<ZodLazy<...>>>;
    }, $strict>, ZodObject<{
      kind: ZodLiteral<"video">;
      requestId: ZodLazy<ZodString>;
@@ -3044,9 +3109,11 @@ const mediaBindingCallSchema: ZodDiscriminatedUnion<[ZodObject<{
         durationSeconds: ...;
         generateAudio: ...;
         useVirtualAvatar: ...;
-        references: ...;
         audioReferences: ...;
+        references: ...;
      }, $strict>>;
+     spendLimitMilliunits: ZodOptional<ZodNumber>;
+     batchRequestIds: ZodOptional<ZodArray<ZodLazy<...>>>;
    }, $strict>, ZodObject<{
      kind: ZodLiteral<"audio">;
      requestId: ZodLazy<ZodString>;
@@ -3211,6 +3278,15 @@ const mediaImageSchema: ZodLazy<ZodObject<{
         height: ...;
      }, $strict>;
   }, $strict>], "kind">>>;
+  videoBilling: ZodOptional<ZodType<Readonly<{
+     inputSeconds: number;
+     outputSeconds: number;
+     inputImageCount: number;
+   }>, unknown, $ZodTypeInternals<Readonly<{
+     inputSeconds: number;
+     outputSeconds: number;
+     inputImageCount: number;
+  }>, unknown>>>;
 }, $strict>>;
 ```
 
@@ -3278,6 +3354,7 @@ const mediaRequestSchema: ZodObject<{
            first: ...;
            last: ...;
            reference: ...;
+           guide: ...;
         }>>;
      }, $strict>>>;
      audioReferences: ZodOptional<ZodArray<ZodObject<{
@@ -3336,26 +3413,26 @@ Quote the catalog defaults through the exact estimator used before dispatch.
 
 #### Returns
 
-| Name                         | Type                                                                                                                                  | Description                                                                           |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `kind`                       | `"estimate"`                                                                                                                          | An indicative quote, not an admitted generation receipt.                              |
-| `basis`                      | `"provider-cost"`                                                                                                                     | Provider cost before the host's billing policy.                                       |
-| `settings`                   | `object`                                                                                                                              | Catalog defaults and a one-character prompt; never references.                        |
-| `settings.model`             | `string`                                                                                                                              | Catalog model identifier.                                                             |
-| `settings.prompt`            | `string`                                                                                                                              | Trimmed generation prompt.                                                            |
-| `settings.width?`            | `number`                                                                                                                              | Requested image width or nominal video resolution/aspect selector; absent for audio.  |
-| `settings.height?`           | `number`                                                                                                                              | Requested image height or nominal video resolution/aspect selector; absent for audio. |
-| `settings.steps?`            | `number`                                                                                                                              | Model-specific inference steps.                                                       |
-| `settings.guidance?`         | `number`                                                                                                                              | Prompt guidance for models that take it; the catalog default when omitted.            |
-| `settings.durationSeconds?`  | `number`                                                                                                                              | Video and music models only: output length in whole seconds.                          |
-| `settings.targetMegapixels?` | `number`                                                                                                                              | Upscale only: the output size in megapixels.                                          |
-| `settings.voice?`            | `string`                                                                                                                              | Speech models only: the catalog voice that reads the prompt.                          |
-| `settings.resolution?`       | `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`                                                                               | Video resolution selector, normalized from the catalog.                               |
-| `settings.aspectRatio?`      | `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`                                                         | Requested video aspect; a first image may override it upstream.                       |
-| `settings.generateAudio?`    | `boolean`                                                                                                                             | Audio selection; omitted for Seedance when its default is undocumented.               |
-| `settings.useVirtualAvatar?` | `boolean`                                                                                                                             | Seedance only: the references are AI-generated or virtual characters.                 |
-| `settings.audioReferences?`  | readonly `Readonly`\<\{ `computerId`: `string`; `path`: `string`; `role?`: `"first-frame"` \| `"last-frame"` \| `"reference"`; \}\>[] | Host-authorized reference audio clips; video models declaring `audioReferences` only. |
-| `costMilliunits`             | `number`                                                                                                                              | Estimated provider milliunits of a cent for these exact settings.                     |
+| Name                         | Type                                                                                                                                                     | Description                                                                           |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `kind`                       | `"estimate"`                                                                                                                                             | An indicative quote, not an admitted generation receipt.                              |
+| `basis`                      | `"provider-cost"`                                                                                                                                        | Provider cost before the host's billing policy.                                       |
+| `settings`                   | `object`                                                                                                                                                 | Catalog defaults and a one-character prompt; never references.                        |
+| `settings.model`             | `string`                                                                                                                                                 | Catalog model identifier.                                                             |
+| `settings.prompt`            | `string`                                                                                                                                                 | Trimmed generation prompt.                                                            |
+| `settings.width?`            | `number`                                                                                                                                                 | Requested image width or nominal video resolution/aspect selector; absent for audio.  |
+| `settings.height?`           | `number`                                                                                                                                                 | Requested image height or nominal video resolution/aspect selector; absent for audio. |
+| `settings.steps?`            | `number`                                                                                                                                                 | Model-specific inference steps.                                                       |
+| `settings.guidance?`         | `number`                                                                                                                                                 | Prompt guidance for models that take it; the catalog default when omitted.            |
+| `settings.durationSeconds?`  | `number`                                                                                                                                                 | Video and music models only: output length in whole seconds.                          |
+| `settings.targetMegapixels?` | `number`                                                                                                                                                 | Upscale only: the output size in megapixels.                                          |
+| `settings.voice?`            | `string`                                                                                                                                                 | Speech models only: the catalog voice that reads the prompt.                          |
+| `settings.resolution?`       | `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`                                                                                                  | Video resolution selector, normalized from the catalog.                               |
+| `settings.aspectRatio?`      | `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`                                                                            | Requested video aspect; a first image may override it upstream.                       |
+| `settings.generateAudio?`    | `boolean`                                                                                                                                                | Audio selection; omitted for Seedance when its default is undocumented.               |
+| `settings.useVirtualAvatar?` | `boolean`                                                                                                                                                | Seedance only: the references are AI-generated or virtual characters.                 |
+| `settings.audioReferences?`  | readonly `Readonly`\<\{ `computerId`: `string`; `path`: `string`; `role?`: `"first-frame"` \| `"last-frame"` \| `"reference"` \| `"guide-video"`; \}\>[] | Host-authorized reference audio clips; video models declaring `audioReferences` only. |
+| `costMilliunits`             | `number`                                                                                                                                                 | Estimated provider milliunits of a cent for these exact settings.                     |
 
 ---
 
@@ -3383,21 +3460,66 @@ function createDailyMediaMetering(meter, limitMilliunits): MediaMetering;
 ### mediaUnits()
 
 ```ts
-function mediaUnits(settings, catalogue?): MediaUnits;
+function mediaUnits(settings, catalogue?, references?): MediaUnits;
 ```
 
 Billing units for validated settings; video bills its requested length.
 
 #### Parameters
 
-| Parameter   | Type                                                          | Default value |
-| ----------- | ------------------------------------------------------------- | ------------- |
-| `settings`  | [`MediaGenerationSettings`](index.md#mediagenerationsettings) | `undefined`   |
-| `catalogue` | [`MediaCatalogue`](index.md#mediacatalogue)                   | `mediaModels` |
+| Parameter     | Type                                                             | Default value |
+| ------------- | ---------------------------------------------------------------- | ------------- |
+| `settings`    | [`MediaGenerationSettings`](index.md#mediagenerationsettings)    | `undefined`   |
+| `catalogue`   | [`MediaCatalogue`](index.md#mediacatalogue)                      | `mediaModels` |
+| `references?` | readonly [`MediaReferenceBytes`](index.md#mediareferencebytes)[] | `undefined`   |
 
 #### Returns
 
 [`MediaUnits`](#mediaunits)
+
+---
+
+### readGuideVideoReference()
+
+```ts
+function readGuideVideoReference(bytes): Promise<MediaReferenceBytes>;
+```
+
+Read container and track facts with the maintained MP4 parser; never decode an
+MP4 as an image.
+
+#### Parameters
+
+| Parameter | Type         |
+| --------- | ------------ |
+| `bytes`   | `Uint8Array` |
+
+#### Returns
+
+`Promise`\<[`MediaReferenceBytes`](index.md#mediareferencebytes)\>
+
+---
+
+### videoConditioningUsage()
+
+```ts
+function videoConditioningUsage(
+  billing,
+): Pick<MediaVideoInputQuote, "seconds" | "referenceImages">;
+```
+
+Billable conditioning quantities; the first two images are free per task.
+
+#### Parameters
+
+| Parameter | Type                                              |
+| --------- | ------------------------------------------------- |
+| `billing` | [`MediaVideoBilling`](index.md#mediavideobilling) |
+
+#### Returns
+
+`Pick`\<[`MediaVideoInputQuote`](index.md#mediavideoinputquote), `"seconds"` \|
+`"referenceImages"`\>
 
 ---
 
@@ -3501,8 +3623,8 @@ function parseMediaBindingCall(raw):
               durationSeconds?: number;
               generateAudio?: boolean;
               useVirtualAvatar?: boolean;
-              references?: ...[];
               audioReferences?: ...[];
+              references?: ...[];
            };
          }
            | {
@@ -3523,6 +3645,19 @@ function parseMediaBindingCall(raw):
      | {
      operation: "generate";
      input:   | {
+        kind: "audio";
+        requestId: string;
+        libraryPath: string;
+        settings: {
+           model:   | "elevenlabs/eleven-multilingual-v2"
+              | "elevenlabs/eleven-v3"
+              | "elevenlabs/music-v2";
+           prompt: string;
+           voice?: string;
+           durationSeconds?: number;
+        };
+      }
+        | {
         kind: "image";
         requestId: string;
         libraryPath: string;
@@ -3541,6 +3676,8 @@ function parseMediaBindingCall(raw):
            steps?: number;
         };
         outputFormat?: "png" | "jpeg" | "webp";
+        spendLimitMilliunits?: number;
+        batchRequestIds?: string[];
       }
         | {
         kind: "video";
@@ -3560,22 +3697,11 @@ function parseMediaBindingCall(raw):
            durationSeconds?: number;
            generateAudio?: boolean;
            useVirtualAvatar?: boolean;
-           references?: object[];
            audioReferences?: object[];
+           references?: object[];
         };
-      }
-        | {
-        kind: "audio";
-        requestId: string;
-        libraryPath: string;
-        settings: {
-           model:   | "elevenlabs/eleven-multilingual-v2"
-              | "elevenlabs/eleven-v3"
-              | "elevenlabs/music-v2";
-           prompt: string;
-           voice?: string;
-           durationSeconds?: number;
-        };
+        spendLimitMilliunits?: number;
+        batchRequestIds?: string[];
       };
    }
      | {
@@ -3638,37 +3764,40 @@ Parsing and model refusal stay shared; authorization remains host-owned.
 \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \|
 `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`:
 `number`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`;
-`references?`: ...[]; `audioReferences?`: ...[]; \}; \} \| \{ `kind`: `"audio"`;
+`audioReferences?`: ...[]; `references?`: ...[]; \}; \} \| \{ `kind`: `"audio"`;
 `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \|
 `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \|
 `"elevenlabs/music-v2"`; `prompt`: `string`; `voice?`: `string`;
 `durationSeconds?`: `number`; \}; \}; \}; \} \| \{ `operation`: `"generate"`;
-`input`: \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`:
-`string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`:
-`number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \|
-`"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"`
-\| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`;
+`input`: \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`:
+`string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \|
+`"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`;
+`voice?`: `string`; `durationSeconds?`: `number`; \}; \} \| \{ `kind`:
+`"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{
+`model`: `string`; `prompt`: `string`; `guidance?`: `number`;
+`targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"`
+\| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \|
+`"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`;
 `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `width`: `number`;
 `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"`
-\| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`:
-`string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \|
+\| `"webp"`; `spendLimitMilliunits?`: `number`; `batchRequestIds?`: `string`[];
+\} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`;
+`settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \|
 `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \|
 `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"`
 \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"`
 \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \|
 `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`:
 `number`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`;
-`references?`: `object`[]; `audioReferences?`: `object`[]; \}; \} \| \{ `kind`:
-`"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{
-`model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \|
-`"elevenlabs/music-v2"`; `prompt`: `string`; `voice?`: `string`;
-`durationSeconds?`: `number`; \}; \}; \} \| \{ `operation`: `"assemble"`;
-`input`: \{ `requestId`: `string`; `libraryPath`: `string`; `assembly`: \| \{
-`kind`: `"dialogue"`; `sources`: `string`[]; `gapMs`: `number`; \} \| \{ `kind`:
-`"video-voice"`; `video`: `string`; `audio`: `string`; \}; \}; \} \| \{
-`operation`: `"voices.list"`; `input`: `Record`\<`string`, `never`\>; \} \| \{
-`operation`: `"voices.keep"`; `input`: \{ `presetId`: `string`; \}; \}; \}\> \|
-`Readonly`\<\{ `kind`: `"refused"`; `result`: `JSONType`; \}\>
+`audioReferences?`: `object`[]; `references?`: `object`[]; \};
+`spendLimitMilliunits?`: `number`; `batchRequestIds?`: `string`[]; \}; \} \| \{
+`operation`: `"assemble"`; `input`: \{ `requestId`: `string`; `libraryPath`:
+`string`; `assembly`: \| \{ `kind`: `"dialogue"`; `sources`: `string`[];
+`gapMs`: `number`; \} \| \{ `kind`: `"video-voice"`; `video`: `string`; `audio`:
+`string`; \}; \}; \} \| \{ `operation`: `"voices.list"`; `input`:
+`Record`\<`string`, `never`\>; \} \| \{ `operation`: `"voices.keep"`; `input`:
+\{ `presetId`: `string`; \}; \}; \}\> \| `Readonly`\<\{ `kind`: `"refused"`;
+`result`: `JSONType`; \}\>
 
 ---
 
@@ -3684,7 +3813,7 @@ Choose the same fixed filename on both hosts without a recursive App lookup.
 
 | Parameter    | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `input`      | \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `width`: `number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"` \| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \| `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"` \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \}; \} \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`; `voice?`: `string`; `durationSeconds?`: `number`; \}; \} |
+| `input`      | \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `width`: `number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"` \| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \| `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"` \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `audioReferences?`: `object`[]; `references?`: `object`[]; \}; \} \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`; `voice?`: `string`; `durationSeconds?`: `number`; \}; \} |
 | `computerId` | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 #### Returns
@@ -3703,11 +3832,11 @@ Decode bounded service replies once for both MEDIA host bindings.
 
 #### Parameters
 
-| Parameter    | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `input`      | \| \{ `operation`: `"models"`; `input`: \{ `quote?`: \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `width`: `number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"` \| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \| `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"` \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \}; \} \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`; `voice?`: `string`; `durationSeconds?`: `number`; \}; \}; \}; \} \| \{ `operation`: `"generate"`; `input`: \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `width`: `number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"` \| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \| `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"` \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `audioReferences?`: `object`[]; \}; \} \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`; `voice?`: `string`; `durationSeconds?`: `number`; \}; \}; \} \| \{ `operation`: `"assemble"`; `input`: \{ `requestId`: `string`; `libraryPath`: `string`; `assembly`: \| \{ `kind`: `"dialogue"`; `sources`: `string`[]; `gapMs`: `number`; \} \| \{ `kind`: `"video-voice"`; `video`: `string`; `audio`: `string`; \}; \}; \} \| \{ `operation`: `"voices.list"`; `input`: `Record`\<`string`, `never`\>; \} \| \{ `operation`: `"voices.keep"`; `input`: \{ `presetId`: `string`; \}; \} |
-| `computerId` | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `response`   | `Response`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Parameter    | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `input`      | \| \{ `operation`: `"models"`; `input`: \{ `quote?`: \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `width`: `number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"` \| `"webp"`; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \| `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"` \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `audioReferences?`: `object`[]; `references?`: `object`[]; \}; \} \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`; `voice?`: `string`; `durationSeconds?`: `number`; \}; \}; \}; \} \| \{ `operation`: `"generate"`; `input`: \| \{ `kind`: `"audio"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"elevenlabs/eleven-multilingual-v2"` \| `"elevenlabs/eleven-v3"` \| `"elevenlabs/music-v2"`; `prompt`: `string`; `voice?`: `string`; `durationSeconds?`: `number`; \}; \} \| \{ `kind`: `"image"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: `string`; `prompt`: `string`; `guidance?`: `number`; `targetMegapixels?`: `number`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `references?`: `object`[]; `width`: `number`; `height`: `number`; `steps?`: `number`; \}; `outputFormat?`: `"png"` \| `"jpeg"` \| `"webp"`; `spendLimitMilliunits?`: `number`; `batchRequestIds?`: `string`[]; \} \| \{ `kind`: `"video"`; `requestId`: `string`; `libraryPath`: `string`; `settings`: \{ `model`: \| `"bytedance/seedance-2.5"` \| `"bytedance/seedance-2.0"` \| `"bytedance/seedance-2.0-fast"` \| `"bytedance/seedance-2.0-mini"` \| `"google/veo-3.1"` \| `"google/veo-3.1-fast"` \| `"minimax/h3-max"`; `prompt`: `string`; `resolution?`: `"480p"` \| `"720p"` \| `"768p"` \| `"1080p"` \| `"4k"`; `aspectRatio?`: `"16:9"` \| `"4:3"` \| `"1:1"` \| `"3:4"` \| `"9:16"` \| `"21:9"` \| `"9:21"`; `durationSeconds?`: `number`; `generateAudio?`: `boolean`; `useVirtualAvatar?`: `boolean`; `audioReferences?`: `object`[]; `references?`: `object`[]; \}; `spendLimitMilliunits?`: `number`; `batchRequestIds?`: `string`[]; \}; \} \| \{ `operation`: `"assemble"`; `input`: \{ `requestId`: `string`; `libraryPath`: `string`; `assembly`: \| \{ `kind`: `"dialogue"`; `sources`: `string`[]; `gapMs`: `number`; \} \| \{ `kind`: `"video-voice"`; `video`: `string`; `audio`: `string`; \}; \}; \} \| \{ `operation`: `"voices.list"`; `input`: `Record`\<`string`, `never`\>; \} \| \{ `operation`: `"voices.keep"`; `input`: \{ `presetId`: `string`; \}; \} |
+| `computerId` | `string`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `response`   | `Response`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 #### Returns
 
@@ -3799,6 +3928,12 @@ function quoteMediaGeneration(
     Readonly<{
       unit: "image" | "video_second" | "audio_second" | "audio_character_block";
       units: number;
+      videoInput?: Readonly<{
+        seconds: number;
+        referenceImages: number;
+        inputSecondMilliunits: number;
+        referenceImageMilliunits: number;
+      }>;
     }> &
       object
   >
@@ -3809,7 +3944,8 @@ Quote one exact request: the same settings validation, estimator and billing
 units a generation uses at admission, run without dispatching anything. The
 reference pictures are read only when the quote depends on them; making the
 media reads and checks them all. A host applies its billing policy to this per
-unit, the way its metering does, so the number matches the charge.
+output unit plus separately priced conditioning, the way its metering does, so
+the quote and admission hold match for the same authorized files.
 
 #### Parameters
 
@@ -3836,8 +3972,10 @@ unit, the way its metering does, so the number matches the charge.
 #### Returns
 
 `Promise`\<`Readonly`\<`Readonly`\<\{ `unit`: `"image"` \| `"video_second"` \|
-`"audio_second"` \| `"audio_character_block"`; `units`: `number`; \}\> &
-`object`\>\>
+`"audio_second"` \| `"audio_character_block"`; `units`: `number`; `videoInput?`:
+`Readonly`\<\{ `seconds`: `number`; `referenceImages`: `number`;
+`inputSecondMilliunits`: `number`; `referenceImageMilliunits`: `number`; \}\>;
+\}\> & `object`\>\>
 
 ---
 
@@ -3927,9 +4065,9 @@ raised before any provider dispatch.
 
 #### Parameters
 
-| Parameter | Type                                                                                                                                                                                                                               |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `input`   | `Readonly`\<\{ `reference`: [`MediaReference`](index.md#mediareference); `destinationId`: `string`; `kind`: `"image"` \| `"audio"`; `open`: (`path`) => `Promise`\<[`HostReferenceSource`](#hostreferencesource) \| `null`\>; \}\> |
+| Parameter | Type                                                                                                                                                                                                                                            |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `input`   | `Readonly`\<\{ `reference`: [`MediaReference`](index.md#mediareference); `destinationId`: `string`; `kind`: `"image"` \| `"audio"` \| `"video"`; `open`: (`path`) => `Promise`\<[`HostReferenceSource`](#hostreferencesource) \| `null`\>; \}\> |
 
 #### Returns
 
@@ -3997,6 +4135,7 @@ function retainedMedia(
     | "charging"
     | "written"
     | "succeeded";
+  costMilliunits: number | null;
   destinationPath: string;
   computerId: string;
   owner: string;
@@ -4006,6 +4145,7 @@ function retainedMedia(
     width?: number;
     height?: number;
     durationSeconds?: number;
+    guideVideo?: true;
     voice?: string;
   }> | null;
   assembly:
@@ -4032,6 +4172,11 @@ function retainedMedia(
     bytes: number;
     format: string;
     contentType: string;
+    videoBilling?: Readonly<{
+      inputSeconds: number;
+      outputSeconds: number;
+      inputImageCount: number;
+    }>;
   }> | null;
 }> | null>;
 ```
@@ -4051,16 +4196,18 @@ unrecorded. Null once erased. Refuses another namespace.
 
 `Promise`\< \| `Readonly`\<\{ `requestId`: `string`; `state`: \| `"interrupted"`
 \| `"admitted"` \| `"estimating"` \| `"generating"` \| `"writing"` \|
-`"charging"` \| `"written"` \| `"succeeded"`; `destinationPath`: `string`;
-`computerId`: `string`; `owner`: `string`; `generation`: \| `Readonly`\<\{
-`model`: `string`; `prompt`: `string`; `width?`: `number`; `height?`: `number`;
-`durationSeconds?`: `number`; `voice?`: `string`; \}\> \| `null`; `assembly`: \|
-\{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
-`kind`: `"dialogue"`; \} \| \{ `durationSeconds`: `number`; `timings`:
-`object`[]; `voices`: `string`[]; `kind`: `"video-voice"`; `video`: \{ `model`:
-`string`; `prompt`: `string`; `width`: `number`; `height`: `number`; \}; \} \|
-`null`; `output`: \| `Readonly`\<\{ `bytes`: `number`; `format`: `string`;
-`contentType`: `string`; \}\> \| `null`; \}\> \| `null`\>
+`"charging"` \| `"written"` \| `"succeeded"`; `costMilliunits`: `number` \|
+`null`; `destinationPath`: `string`; `computerId`: `string`; `owner`: `string`;
+`generation`: \| `Readonly`\<\{ `model`: `string`; `prompt`: `string`; `width?`:
+`number`; `height?`: `number`; `durationSeconds?`: `number`; `guideVideo?`:
+`true`; `voice?`: `string`; \}\> \| `null`; `assembly`: \| \{ `durationSeconds`:
+`number`; `timings`: `object`[]; `voices`: `string`[]; `kind`: `"dialogue"`; \}
+\| \{ `durationSeconds`: `number`; `timings`: `object`[]; `voices`: `string`[];
+`kind`: `"video-voice"`; `video`: \{ `model`: `string`; `prompt`: `string`;
+`width`: `number`; `height`: `number`; \}; \} \| `null`; `output`: \|
+`Readonly`\<\{ `bytes`: `number`; `format`: `string`; `contentType`: `string`;
+`videoBilling?`: `Readonly`\<\{ `inputSeconds`: `number`; `outputSeconds`:
+`number`; `inputImageCount`: `number`; \}\>; \}\> \| `null`; \}\> \| `null`\>
 
 ---
 
@@ -4228,6 +4375,12 @@ Adapt either host's native namespace without opening an object until it is used.
 [`VoicePort`](#voiceport)
 
 ## References
+
+### MediaVideoInputQuote
+
+Re-exports [MediaVideoInputQuote](index.md#mediavideoinputquote)
+
+---
 
 ### voiceSchema
 

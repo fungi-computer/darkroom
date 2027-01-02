@@ -38,6 +38,8 @@ export type MediaFailureStage = Exclude<
 
 /** Closed output-step codes; never supplier prose. */
 export const mediaOutputFailureCodeSchema = z.enum({
+  /** A guided result omitted or exceeded its required supplier billing evidence. */
+  VIDEO_BILLING_USAGE: "VIDEO_BILLING_USAGE",
   /** The completed result did not carry a usable video location. */
   VIDEO_RESULT_ENVELOPE: "VIDEO_RESULT_ENVELOPE",
   /** This pickup could not download the completed result. */

@@ -1,3 +1,4 @@
+import { readGuideVideoReference } from "../guide-video-file.js";
 import type {
   MediaReference,
   MediaReferenceBytes,
@@ -93,7 +94,7 @@ export function createR2MediaDestination(
       );
     await options.authorize?.(parsed.data);
   };
-  const read = (kind: "image" | "audio", reference: MediaReference) =>
+  const read = (kind: "image" | "audio" | "video", reference: MediaReference) =>
     readHostReference({
       reference,
       destinationId,
@@ -132,7 +133,9 @@ export function createR2MediaDestination(
       );
     },
     readReference: async (reference, model) => ({
-      ...(await fit(await read("image", reference), model)),
+      ...(reference.role === "guide-video"
+        ? await readGuideVideoReference(await read("video", reference))
+        : await fit(await read("image", reference), model)),
       filename: referenceFilename(reference),
     }),
     authorizeSourceRead: async (key) => {
