@@ -273,6 +273,7 @@
     "package/test/r2-destination.test.ts",
     "package/test/reference-image-size.test.ts",
     "package/test/reference-images-billing.test.ts",
+    "package/test/reference-images-format.test.ts",
     "package/test/reference-images.test.ts",
     "package/test/standalone.cloudflare.test.mjs",
     "package/test/standalone.worker.mjs",

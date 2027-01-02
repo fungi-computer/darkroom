@@ -1,5 +1,24 @@
 # @fungi.computer/darkroom
 
+## 0.17.24
+
+### Patch Changes
+
+- Changes since 0.17.23:
+
+  - fix(darkroom): restore bounded reference fitting
+  - fix(darkroom): preserve accepted reference image formats
+  - fix(darkroom): fit reference encoding at unchanged dimensions
+  - perf(prints): omit unused contract constructors from backends
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.69.3
+  - @fungi.computer/cairn@0.1.4
+  - @fungi.computer/puffball@0.31.2
+  - @fungi.computer/veil@0.18.12
+  - @fungi.computer/watchdog@0.6.1
+
 ## 0.17.23
 
 ### Patch Changes

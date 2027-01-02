@@ -110,29 +110,29 @@ export const mediaAudioBindingInputSchema = /* @__PURE__ */ z.strictObject({
   settings: mediaAudioSelectionSchema,
 });
 /** One generation identity, including the App-owned folder captured for replay. */
-export const mediaBindingGenerationSchema =
-  /* @__PURE__ */ z.discriminatedUnion("kind", [
+export const mediaBindingGenerationSchema = /* @__PURE__ */ (() =>
+  z.discriminatedUnion("kind", [
     mediaImageBindingInputSchema,
     mediaVideoBindingInputSchema,
     mediaAudioBindingInputSchema,
-  ]);
+  ]))();
 /** Parsed generation command consumed by either host. */
 export type MediaBindingGeneration = z.output<
   typeof mediaBindingGenerationSchema
 >;
 /** What one generation would cost the Team, in milliunits of a cent. */
-export const mediaBindingQuoteSchema = /* @__PURE__ */ z.strictObject({
-  /** The admission price under the host's billing policy. */
-  costMilliunits: /* @__PURE__ */ z
-    .number()
-    .int()
-    .nonnegative()
-    .max(Number.MAX_SAFE_INTEGER),
-});
+export const mediaBindingQuoteSchema = /* @__PURE__ */ (() =>
+  z.strictObject({
+    /** The admission price under the host's billing policy. */
+    costMilliunits: /* @__PURE__ */ z
+      .number()
+      .int()
+      .nonnegative()
+      .max(Number.MAX_SAFE_INTEGER),
+  }))();
 /** Maintained MEDIA grammar; reference selectors carry no Computer authority. */
-export const mediaBindingCallSchema = /* @__PURE__ */ z.discriminatedUnion(
-  "operation",
-  [
+export const mediaBindingCallSchema = /* @__PURE__ */ (() =>
+  z.discriminatedUnion("operation", [
     /* @__PURE__ */ z.strictObject({
       /** Read the model catalog, or one price, without dispatching generation. */
       operation: /* @__PURE__ */ z.literal("models"),
@@ -169,8 +169,7 @@ export const mediaBindingCallSchema = /* @__PURE__ */ z.discriminatedUnion(
       /** Supported preset selected by the App. */
       input: voicePresetSelectionSchema,
     }),
-  ],
-);
+  ]))();
 /** Parsed call consumed by host admission and transport. */
 export type MediaBindingCall = z.output<typeof mediaBindingCallSchema>;
 /** A voice request carries no Computer, actor or Team authority. */

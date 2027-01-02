@@ -15,6 +15,7 @@ import {
 } from "../index.js";
 import {
   referenceImageFormat,
+  referenceImageFormatIsAccepted,
   referenceImageTransform,
 } from "../reference-image-size.js";
 
@@ -130,7 +131,8 @@ export function createImagesReferenceFitter(
     if (
       info.width !== transform.width ||
       info.height !== transform.height ||
-      (target === "image/webp" && info.format !== target)
+      (target === "image/webp" && info.format !== target) ||
+      !referenceImageFormatIsAccepted(model, formats[info.format])
     ) {
       const output = await images
         .input(stream(bytes))

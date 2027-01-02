@@ -11,7 +11,7 @@ export const MAX_ASSEMBLED_MEDIA_BYTES = 32 * 1024 * 1024;
 export const MAX_ASSEMBLED_MEDIA_SECONDS = 1200;
 
 /** A local composition names only retained operations; paths and provider identities grant no read authority. */
-export const mediaAssemblyRecipeSchema = z.lazy(() =>
+export const mediaAssemblyRecipeSchema = /* @__PURE__ */ z.lazy(() =>
   z.discriminatedUnion("kind", [
     z.strictObject({
       /** Which retained-media composition to perform. */
@@ -35,7 +35,7 @@ export const mediaAssemblyRecipeSchema = z.lazy(() =>
 export type MediaAssemblyRecipe = z.output<typeof mediaAssemblyRecipeSchema>;
 
 /** Bounded trusted metadata retained beside the assembled bytes for exact replay. */
-export const mediaAssemblyMetadataSchema = z.lazy(() => {
+export const mediaAssemblyMetadataSchema = /* @__PURE__ */ z.lazy(() => {
   const metadataFields = {
     /** Measured duration of the encoded output, in seconds. */
     durationSeconds: z.number().positive().max(MAX_ASSEMBLED_MEDIA_SECONDS),
@@ -96,7 +96,7 @@ export type MediaAssemblyMetadata = z.output<
 >;
 
 /** An App chooses its folder; the admitted host supplies Computer and owner authority. */
-export const mediaAssemblyBindingInputSchema = z.lazy(() =>
+export const mediaAssemblyBindingInputSchema = /* @__PURE__ */ z.lazy(() =>
   z.strictObject({
     /** Canonical operation identity, reused for exact replay. */
     requestId: mediaRequestIdSchema,
@@ -112,7 +112,7 @@ export const mediaAssemblyBindingInputSchema = z.lazy(() =>
   }),
 );
 /** Saved local composition, with no invented provider model or extra provider charge. */
-export const mediaAssemblyResultSchema = z.lazy(() =>
+export const mediaAssemblyResultSchema = /* @__PURE__ */ z.lazy(() =>
   z.strictObject({
     /** Written output size in bytes. */
     bytes: z.number().int().positive(),
@@ -132,7 +132,7 @@ export const mediaAssemblyResultSchema = z.lazy(() =>
   }),
 );
 /** The scoped binding's composition result. */
-export const appMediaAssemblyResultSchema = z.lazy(() =>
+export const appMediaAssemblyResultSchema = /* @__PURE__ */ z.lazy(() =>
   mediaAssemblyResultSchema
     .unwrap()
     .omit({ path: true })

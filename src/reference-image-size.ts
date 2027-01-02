@@ -4,6 +4,7 @@ import {
   type MediaCatalogue,
 } from "./model-catalog.js";
 import { MediaSettingsError } from "./settings-error.js";
+import type { ImageFormat } from "./index.js";
 
 const MIN_VIDEO_REFERENCE_DIMENSION = 320;
 
@@ -53,6 +54,27 @@ export function referenceImageSizeIsValid(
   return rule.edge === "short"
     ? Math.min(width, height) >= rule.dimension
     : Math.max(width, height) <= rule.dimension;
+}
+
+/**
+ * Accepted input, not preferred encoding. Transform facts come from the catalog;
+ * GPT Image's GIF refusal comes from gateway-models.ts. The other provider paths
+ * forward all four decoded formats as MIME-tagged bytes or base64; their role
+ * admission does not impose another format restriction.
+ */
+export function referenceImageFormatIsAccepted(
+  modelId: string,
+  format: ImageFormat,
+  catalogue: MediaCatalogue = mediaModels,
+): boolean {
+  const model = getMediaModel(modelId, catalogue);
+  if (model === undefined)
+    throw new MediaSettingsError("unknown_model", "unknown Media model");
+  if (model.transform !== null)
+    return model.transform.source.formats.some(
+      (accepted) => accepted === format,
+    );
+  return model.id !== "openai/gpt-image-2" || format !== "gif";
 }
 
 /** The encoding the selected model's fitted references are sent in. */

@@ -10,34 +10,36 @@ export { voiceRefSchema } from "./voice-identity.js";
 export type { VoiceStorage } from "./voice-store.js";
 
 /** The Team voice projection available to Apps; provider routing remains private. */
-export const voiceSchema = voiceRecordSchema.omit({
-  recipe: true,
-  providerVoiceId: true,
-  createdBy: true,
-});
+export const voiceSchema = /* @__PURE__ */ (() =>
+  voiceRecordSchema.omit({
+    recipe: true,
+    providerVoiceId: true,
+    createdBy: true,
+  }))();
 /** Safe Team voice metadata. */
 export type Voice = z.output<typeof voiceSchema>;
 const projectVoice = (record: VoiceRecord): Voice =>
   voiceSchema.strip().parse(record);
 
 /** Refusals cross RPC as data, preserving their cause through native Error serialization. */
-export const voiceRefusalSchema = z.strictObject({
-  /** This operation was refused. */
-  kind: z.literal("refused"),
-  /** Stable cause, independent of presentation copy. */
-  code: z.enum({
-    /** The requested preset or reference is malformed or unsupported. */
-    INVALID_ARGUMENT: "INVALID_ARGUMENT",
-    /** This Team does not own the saved reference. */
-    VOICE_NOT_FOUND: "VOICE_NOT_FOUND",
-    /** The voice or library cannot be used. */
-    VOICE_UNAVAILABLE: "VOICE_UNAVAILABLE",
-    /** Unexpected host failure; the message carries a public reference. */
-    HOST_FAILURE: "HOST_FAILURE",
-  }),
-  /** Safe explanation shown by the App. */
-  message: z.string().min(1).max(512),
-});
+export const voiceRefusalSchema = /* @__PURE__ */ (() =>
+  z.strictObject({
+    /** This operation was refused. */
+    kind: z.literal("refused"),
+    /** Stable cause, independent of presentation copy. */
+    code: z.enum({
+      /** The requested preset or reference is malformed or unsupported. */
+      INVALID_ARGUMENT: "INVALID_ARGUMENT",
+      /** This Team does not own the saved reference. */
+      VOICE_NOT_FOUND: "VOICE_NOT_FOUND",
+      /** The voice or library cannot be used. */
+      VOICE_UNAVAILABLE: "VOICE_UNAVAILABLE",
+      /** Unexpected host failure; the message carries a public reference. */
+      HOST_FAILURE: "HOST_FAILURE",
+    }),
+    /** Safe explanation shown by the App. */
+    message: z.string().min(1).max(512),
+  }))();
 /** A serializable voice operation result. */
 export type VoiceReply<T> =
   | Readonly<{
@@ -48,35 +50,38 @@ export type VoiceReply<T> =
     }>
   | z.output<typeof voiceRefusalSchema>;
 /** Decode the public library reply. */
-export const voiceListReplySchema = z.union([
-  z.strictObject({
-    /** The library was read. */
-    kind: z.literal("accepted"),
-    /** Safe saved voices in this Team. */
-    value: z.array(voiceSchema),
-  }),
-  voiceRefusalSchema,
-]);
+export const voiceListReplySchema = /* @__PURE__ */ (() =>
+  z.union([
+    z.strictObject({
+      /** The library was read. */
+      kind: z.literal("accepted"),
+      /** Safe saved voices in this Team. */
+      value: z.array(voiceSchema),
+    }),
+    voiceRefusalSchema,
+  ]))();
 /** Decode a saved voice reply. */
-export const voiceKeepReplySchema = z.union([
-  z.strictObject({
-    /** The selection was kept or replayed. */
-    kind: z.literal("accepted"),
-    /** Safe metadata for the kept voice. */
-    value: voiceSchema,
-  }),
-  voiceRefusalSchema,
-]);
+export const voiceKeepReplySchema = /* @__PURE__ */ (() =>
+  z.union([
+    z.strictObject({
+      /** The selection was kept or replayed. */
+      kind: z.literal("accepted"),
+      /** Safe metadata for the kept voice. */
+      value: voiceSchema,
+    }),
+    voiceRefusalSchema,
+  ]))();
 /** Decode server-only provider resolution, never returned to an App. */
-export const voiceResolveReplySchema = z.union([
-  z.strictObject({
-    /** The host resolved this reference. */
-    kind: z.literal("accepted"),
-    /** Private provider identity for dispatch only. */
-    value: z.string().min(1).max(64),
-  }),
-  voiceRefusalSchema,
-]);
+export const voiceResolveReplySchema = /* @__PURE__ */ (() =>
+  z.union([
+    z.strictObject({
+      /** The host resolved this reference. */
+      kind: z.literal("accepted"),
+      /** Private provider identity for dispatch only. */
+      value: z.string().min(1).max(64),
+    }),
+    voiceRefusalSchema,
+  ]))();
 
 /** A bounded refusal that the host can expose without provider credentials. */
 export class VoiceError extends Error {
@@ -113,14 +118,16 @@ export function voiceRefusalPolicy(
 }
 
 /** A preset selection from an App; the host supplies the member identity. */
-export const voicePresetSelectionSchema = z.strictObject({
-  /** One supported preset from the model catalog. */
-  presetId: z.string().min(1).max(64),
-});
-const keepInput = voicePresetSelectionSchema.extend({
-  /** Identity supplied by the admitted host, never by an App. */
-  createdBy: z.string().min(1).max(256),
-});
+export const voicePresetSelectionSchema = /* @__PURE__ */ (() =>
+  z.strictObject({
+    /** One supported preset from the model catalog. */
+    presetId: z.string().min(1).max(64),
+  }))();
+const keepInput = /* @__PURE__ */ (() =>
+  voicePresetSelectionSchema.extend({
+    /** Identity supplied by the admitted host, never by an App. */
+    createdBy: z.string().min(1).max(256),
+  }))();
 
 /** Trusted host RPC port to the already selected Team voice object. */
 export type VoicePort = Readonly<{

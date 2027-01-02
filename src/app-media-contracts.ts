@@ -17,28 +17,29 @@ import { appMediaProviderDiagnosticSchema } from "@fungi.computer/agar/errors";
 import { mediaGenerationSettingsSchema } from "./index.js";
 
 /** A labelled estimate for one explicitly described generation, never a receipt. */
-export const mediaModelPriceEstimateSchema = /* @__PURE__ */ z.strictObject({
-  /** Quotes are indicative; the admitted generation owns its charge. */
-  kind: /* @__PURE__ */ z.literal("estimate"),
-  /** Unmetered hosts pay provider cost; funded hosts apply their billing policy. */
-  basis: /* @__PURE__ */ z.enum({
-    /** Provider cost before the host's billing policy. */
-    "provider-cost": "provider-cost",
-    /** Team charge estimate after the host's billing policy. */
-    "team-price": "team-price",
-  }),
-  /** Milliunits of a cent, at the quoted settings. */
-  costMilliunits: /* @__PURE__ */ z
-    .number()
-    .int()
-    .nonnegative()
-    .max(Number.MAX_SAFE_INTEGER),
-  /** Defaults and a one-character prompt; catalog estimates never include references. */
-  settings: mediaGenerationSettingsSchema.omit({
-    references: true,
-    audioReferences: true,
-  }),
-});
+export const mediaModelPriceEstimateSchema = /* @__PURE__ */ (() =>
+  z.strictObject({
+    /** Quotes are indicative; the admitted generation owns its charge. */
+    kind: /* @__PURE__ */ z.literal("estimate"),
+    /** Unmetered hosts pay provider cost; funded hosts apply their billing policy. */
+    basis: /* @__PURE__ */ z.enum({
+      /** Provider cost before the host's billing policy. */
+      "provider-cost": "provider-cost",
+      /** Team charge estimate after the host's billing policy. */
+      "team-price": "team-price",
+    }),
+    /** Milliunits of a cent, at the quoted settings. */
+    costMilliunits: /* @__PURE__ */ z
+      .number()
+      .int()
+      .nonnegative()
+      .max(Number.MAX_SAFE_INTEGER),
+    /** Defaults and a one-character prompt; catalog estimates never include references. */
+    settings: mediaGenerationSettingsSchema.omit({
+      references: true,
+      audioReferences: true,
+    }),
+  }))();
 /** Host catalog projection; provider metadata remains owned by the sole catalog. */
 export const mediaCatalogModelSchema = /* @__PURE__ */ mediaModelSchema
   .unwrap()
@@ -62,27 +63,27 @@ export const destinationSchema = /* @__PURE__ */ z.strictObject({
 });
 
 /** Completed App generation output, with its admitted Computer destination. */
-export const appMediaGenerationResultSchema = /* @__PURE__ */ mediaResultSchema
-  .omit({ path: true })
-  .extend({
+export const appMediaGenerationResultSchema = /* @__PURE__ */ (() =>
+  mediaResultSchema.omit({ path: true }).extend({
     /** Admitted Computer and absolute output path. */
     destination: destinationSchema,
-  });
+  }))();
 
 /** Authority refusals emitted by Media admission before a host call. */
-export const appMediaAdmissionErrorSchema = /* @__PURE__ */ z.strictObject({
-  /** Existing admission refusal code. */
-  error: /* @__PURE__ */ z.enum({
-    /** The captured App selection or attachment changed. */
-    revoked: "revoked",
-    /** The caller does not hold this Media grant. */
-    not_granted: "not_granted",
-    /** The attachment's grantor no longer holds authority. */
-    grantor_lost_authority: "grantor_lost_authority",
-    /** Admission could not resolve the current resource. */
-    unavailable: "unavailable",
-  }),
-});
+export const appMediaAdmissionErrorSchema = /* @__PURE__ */ (() =>
+  z.strictObject({
+    /** Existing admission refusal code. */
+    error: /* @__PURE__ */ z.enum({
+      /** The captured App selection or attachment changed. */
+      revoked: "revoked",
+      /** The caller does not hold this Media grant. */
+      not_granted: "not_granted",
+      /** The attachment's grantor no longer holds authority. */
+      grantor_lost_authority: "grantor_lost_authority",
+      /** Admission could not resolve the current resource. */
+      unavailable: "unavailable",
+    }),
+  }))();
 
 /** Attachment budget refusal emitted by the Media reservation owner. */
 export const appMediaBudgetRefusalSchema = /* @__PURE__ */ z.lazy(() =>
@@ -103,8 +104,8 @@ export const appMediaAdmissionRefusalSchema = /* @__PURE__ */ z.union([
 ]);
 
 /** Admission errors plus invalid/oversized inputs emitted directly by the broker. */
-export const appMediaBrokerErrorSchema =
-  /* @__PURE__ */ appMediaAdmissionErrorSchema.extend({
+export const appMediaBrokerErrorSchema = /* @__PURE__ */ (() =>
+  appMediaAdmissionErrorSchema.extend({
     /** Existing broker refusal code. */
     error: /* @__PURE__ */ z.enum({
       ...appMediaAdmissionErrorSchema.shape.error.enum,
@@ -113,7 +114,7 @@ export const appMediaBrokerErrorSchema =
       /** The input exceeds the existing broker byte ceiling. */
       too_large: "too_large",
     }),
-  });
+  }))();
 
 /** Missing-library refusal decoded and returned by the App media broker. */
 export const agentAppMediaLibraryFailureSchema = /* @__PURE__ */ z.lazy(() =>
@@ -126,22 +127,23 @@ export const agentAppMediaLibraryFailureSchema = /* @__PURE__ */ z.lazy(() =>
 );
 
 /** Broker projection of an HTTP failure: code becomes error and error becomes message. */
-export const appMediaBrokerFailureSchema = /* @__PURE__ */ z.strictObject({
-  /** Original typed HTTP failure code. */
-  error: platformFailureCodeSchema,
-  /** Original HTTP failure presentation copy. */
-  message: mediaFailureSchema.shape.error,
-  /** Original failure stage. */
-  stage: platformFailureCodeSchema,
-  /** Original retry truth. */
-  retryable: mediaFailureSchema.shape.retryable,
-  /** Original bounded provider facts, when available. */
-  provider: appMediaProviderDiagnosticSchema.optional(),
-  /** Original stated cause, when the host named one. */
-  reason: platformFailureCodeSchema.optional(),
-  /** Original host log reference, for the host's own failure. */
-  ref: mediaFailureSchema.shape.ref,
-});
+export const appMediaBrokerFailureSchema = /* @__PURE__ */ (() =>
+  z.strictObject({
+    /** Original typed HTTP failure code. */
+    error: platformFailureCodeSchema,
+    /** Original HTTP failure presentation copy. */
+    message: mediaFailureSchema.shape.error,
+    /** Original failure stage. */
+    stage: platformFailureCodeSchema,
+    /** Original retry truth. */
+    retryable: mediaFailureSchema.shape.retryable,
+    /** Original bounded provider facts, when available. */
+    provider: appMediaProviderDiagnosticSchema.optional(),
+    /** Original stated cause, when the host named one. */
+    reason: platformFailureCodeSchema.optional(),
+    /** Original host log reference, for the host's own failure. */
+    ref: mediaFailureSchema.shape.ref,
+  }))();
 
 /** Refusal payloads emitted by the App media broker, separate from transport errors. */
 export const appMediaRefusalSchema = /* @__PURE__ */ z.union([
@@ -176,8 +178,9 @@ export const appMediaVoiceKeepOutcomeSchema = /* @__PURE__ */ z.union([
 ]);
 
 /** Saved local composition, durable polling, or an existing admission refusal. */
-export const appMediaAssemblyOutcomeSchema = z.union([
-  appMediaAssemblyResultSchema,
-  pendingSchema,
-  appMediaRefusalSchema,
-]);
+export const appMediaAssemblyOutcomeSchema = /* @__PURE__ */ (() =>
+  z.union([
+    appMediaAssemblyResultSchema,
+    pendingSchema,
+    appMediaRefusalSchema,
+  ]))();
