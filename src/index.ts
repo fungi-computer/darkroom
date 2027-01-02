@@ -582,7 +582,7 @@ function normalizeGenerationSettings<
     )
       throw new MediaSettingsError(
         "invalid_settings",
-        `${model.id} does not take video settings or frame roles`,
+        'For a picture pass references:[{path:"..."}] without role; roles are only for video. Omit video settings.',
       );
     if (input.durationSeconds !== undefined)
       throw new MediaSettingsError(

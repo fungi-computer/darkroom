@@ -1,5 +1,14 @@
 # @fungi.computer/darkroom
 
+## 0.17.25
+
+### Patch Changes
+
+- Changes since 0.17.24:
+
+  - fix(prints): keep the role schema unchanged so saved Workflows do not drift
+  - fix(prints): correct picture reference roles before approval
+
 ## 0.17.24
 
 ### Patch Changes
